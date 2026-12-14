@@ -1894,27 +1894,30 @@ function buildTown() {
   cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
   const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
   stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
-  // service drops: every pole wires to the closest building, sagging like a
-  // real catenary (9-point parabola) from the crossarm to the roof ridge
-  const served = [
-    [-12, -12.8, 6.6], [-21.5, -12.3, 5.2], [24, -12.3, 5.4], [-22, 12.8, 5.6],
-    [-10, 10.8, 4.6], [8.9, 11.8, 4.6], [22, 12.8, 4.8], [42, 12.8, 6.2],
-    [-65, -35, 4.4], [-11, -42, 4.2], [10.8, -26, 4.4], [-22, -23.5, 4.4],
-  ];
+  // service drops: exactly ONE wire per building — from the closest pole to
+  // the roof ridge, sagging like a real catenary. A building never gets a
+  // second drop, and no building is left unconnected.
   const wireM = new THREE.LineBasicMaterial({ color: '#222222' });
-  for (const [px, pz] of [...cafePoles, ...stPoles]) {
-    let bx = served[0][0], bz = served[0][1], bh = served[0][2], bd = Infinity;
-    for (const [sx, sz, sh] of served) {
-      const d = (sx - px) ** 2 + (sz - pz) ** 2;
-      if (d < bd) { bd = d; bx = sx; bz = sz; bh = sh; }
+  const poles = [...cafePoles, ...stPoles];
+  const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.2, 'Sento': 5.6, 'Post Office': 5.4,
+    'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4 };
+  for (const r of World.mapRects) {
+    const h = r.c === '#a89878' ? 4.6 : bhOf[r.label];
+    if (!h) continue;
+    let px = poles[0][0], pz = poles[0][1], bd = Infinity;
+    for (const [qx, qz] of poles) {
+      const d = (qx - r.x) ** 2 + (qz - r.z) ** 2;
+      if (d < bd) { bd = d; px = qx; pz = qz; }
     }
+    const span = Math.sqrt(bd);
+    const sag = 0.6 + span * 0.03;
     const pts = [];
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
       pts.push(new THREE.Vector3(
-        px + (bx - px) * t,
-        6.2 + (bh - 6.2) * t - 0.8 * 4 * t * (1 - t),
-        pz + (bz - pz) * t));
+        px + (r.x - px) * t,
+        6.2 + (h - 6.2) * t - sag * 4 * t * (1 - t),
+        pz + (r.z - pz) * t));
     }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
   }
