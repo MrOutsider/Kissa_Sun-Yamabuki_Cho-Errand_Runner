@@ -1,2 +1,3 @@
-three.module.js
-.build_*.mjs
+tools/.screenshot_build.mjs
+tests/.build_body.mjs
+tests/.build_test.mjs
