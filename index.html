@@ -1890,7 +1890,9 @@ function buildTown() {
 
   // power poles: along the Cafe St verge, and on the Station Rd shoulder —
   // never in the carriageway; wires chain within each run only
-  const cafePoles = [[-40, 5], [-24, 5], [-8, 5], [8, 5], [24, 5], [40, 5], [56, 5]];
+  // lead pole stands by the station forecourt (West Road east sidewalk) so
+  // the station's own drop is a short span instead of a 65 m line
+  const cafePoles = [[-50, -30], [-40, 5], [-24, 5], [-8, 5], [8, 5], [24, 5], [40, 5], [56, 5]];
   cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
   const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
   stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
