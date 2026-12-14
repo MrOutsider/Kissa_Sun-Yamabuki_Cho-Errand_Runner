@@ -1139,8 +1139,8 @@ function buildTown() {
   B(scene, 0.8, 0.9, 200, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
   // colliders on the banks (split at the bridge span so it stays crossable)
   for (const bx of [-40.5, -29.5]) {
-    solid(scene, 0.8, 95.4, bx, -52.3);
-    solid(scene, 0.8, 95.4, bx, 52.3);
+    solid(scene, 0.8, 91, bx, -54.5);
+    solid(scene, 0.8, 91, bx, 54.5);
   }
   // rocks in the river (water is impassable, so rocks are safe scenery)
   [[-37, -18], [-33.5, -12], [-36, 9], [-33, 16], [-38, 24], [-34.5, -28], [-37, 34]].forEach(([rx, rz], i) => {
@@ -1155,8 +1155,10 @@ function buildTown() {
   for (let i = 0; i < 16; i++) {
     const bx = -42.5 + i; // segment centre
     const top = bridgeY(bx);
-    B(scene, 1.04, 0.25, 9, M('asphalt', 1, 2), bx, top - 0.125, 0);
-    for (const pz of [4.55, -4.55]) {
+    B(scene, 1.04, 0.25, 8, M('asphalt', 1, 2), bx, top - 0.125, 0);       // carriageway
+    for (const sz of [6.4, -6.4])
+      B(scene, 1.04, 0.25, 4.8, M('paving', 1, 2), bx, top - 0.125, sz);   // sidewalk strips
+    for (const pz of [8.85, -8.85]) {
       B(scene, 1.04, 0.5, 0.3, stoneMat, bx, top + 0.25, pz);              // parapet
       B(scene, 1.04, 0.09, 0.44, flatMat('#7a7e84'), bx, top + 0.54, pz);  // coping
     }
@@ -1168,25 +1170,25 @@ function buildTown() {
         -35 + 5.3 * Math.cos(th), 0.05 + 0.95 * Math.sin(th), az);
     }
   }
-  B(scene, 1.4, 0.9, 9.2, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
-  B(scene, 1.4, 0.9, 9.2, stoneMat, -29.2, -0.05, 0); // east abutment
+  B(scene, 1.4, 0.9, 17.6, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
+  B(scene, 1.4, 0.9, 17.6, stoneMat, -29.2, -0.05, 0); // east abutment
   // rail colliders keep the player on the bridge deck
-  solid(scene, 16.4, 0.3, -35, 4.62);
-  solid(scene, 16.4, 0.3, -35, -4.62);
+  solid(scene, 16.4, 0.3, -35, 8.95);
+  solid(scene, 16.4, 0.3, -35, -8.95);
 
   // Road from the bridge's west end out to the station platform:
   // west leg along z=0, then north along x=-71.5 to the platform's south end
   groundPlane(scene, 32.5, 8, M('asphalt', 5, 1), -59.25, 0, 0.02);
   groundPlane(scene, 8, 19, M('asphalt', 1, 4), -71.5, -13.5, 0.02);
-  // 2m paving sidewalks along the station road (segments butt-joined, no overlaps)
+  // 4.8m paving sidewalks (same width as the town sidewalks) along the station
+  // road; no strip on the north leg's west side — the rails run through there
   const swM = (lx, lz) => M('paving', Math.max(1, Math.round(lx / 3.2)), Math.max(1, Math.round(lz / 3.2)));
-  groundPlane(scene, 24.5, 2, swM(24.5, 2), -55.25, -5, 0.028); // west leg, north side
-  groundPlane(scene, 32.5, 2, swM(32.5, 2), -59.25, 5, 0.028);  // west leg, south side
-  groundPlane(scene, 2, 19, swM(2, 19), -76.5, -13.5, 0.028);   // north leg, west side
-  groundPlane(scene, 2, 17, swM(2, 17), -66.5, -14.5, 0.028);   // north leg, east side
+  groundPlane(scene, 24.5, 4.8, swM(24.5, 4.8), -55.25, -6.4, 0.028); // west leg, north side
+  groundPlane(scene, 32.5, 4.8, swM(32.5, 4.8), -59.25, 6.4, 0.028);  // west leg, south side
+  groundPlane(scene, 4.8, 14.2, swM(4.8, 14.2), -65.1, -15.9, 0.028); // north leg, east side
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
-  solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
-  solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
+  solid(scene, 11.2, 91, -35, -54.5); // north stretch: z -100 .. -9
+  solid(scene, 11.2, 91, -35, 54.5);  // south stretch: z 9 .. 100
   mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
 
   // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
@@ -1631,9 +1633,10 @@ function buildTown() {
   hill(scene, 40, -80, 18, 12, 1); hill(scene, -85, 35, 15, 10, 0);
 
   // --- Trees, poles, lamps ---
-  [[-18, -6], [-6, -18], [10, -8], [-26, 6.5], [18, 6.5], [30, 6.5], [-45, 8], [-58, -24],
-   [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-40, -50], [6, -50], [24, -58],
-   [-60, 10], [52, -8], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
+  // scattered trees — kept off roads, sidewalks, water and the paddies
+  [[-30, -8], [-12, -20], [12, -11], [-44, 14], [18, 10], [30, 10], [-45, 11], [-58, -24],
+   [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-46, -50], [11, -50], [20, -58],
+   [-60, 10], [52, -11], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
 
   // --- Forest ring against the mountains + invisible boundary wall ---
   {
@@ -1643,13 +1646,14 @@ function buildTown() {
     };
     const blocked = (x, z) =>
       Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
-      Math.hypot(x + 59, z + 72) < 12 ||               // rice paddies
+      (x > -75 && x < -43 && z > -92 && z < -52) ||    // west rice paddy
+      (x > 23 && x < 67 && z > -62 && z < -28) ||      // east rice paddy
       Math.hypot(x - 15, z + 64) < 14 ||               // shrine precinct
-      (Math.abs(z) <= 7 && x <= -38 && x >= -78) ||    // station road + sidewalks, west leg
-      (Math.abs(x + 71.5) <= 8 && z <= 6 && z >= -28) || // station road + sidewalks, north leg
+      (Math.abs(z) <= 9.5 && x <= -40 && x >= -82) ||  // station road + sidewalks, west leg
+      (Math.abs(x + 71.5) <= 10.5 && z <= 7 && z >= -25) || // station road + sidewalks, north leg
       (Math.abs(x - 15) <= 4 && z <= -4) ||            // shrine path
-      (Math.abs(x) <= 6 && Math.abs(z) >= 40) ||       // Station Rd beyond town
-      (Math.abs(z) <= 5 && x >= 38) ||                 // Cafe St east beyond town
+      (Math.abs(x) <= 9.5 && Math.abs(z) >= 40) ||     // Station Rd beyond town
+      (Math.abs(z) <= 9.5 && x >= 38) ||               // Cafe St east beyond town
       Math.abs(x + 35) <= 8;                           // river corridor
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2599,7 +2603,7 @@ function updatePlayer(dt) {
       // the balcony lift only applies when already up there (spawned onto it
       // from the flat) — pedestrians on the sidewalk below stay on the ground
       if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
-      else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 4.5) y = bridgeY(p.x);
+      else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 8.8) y = bridgeY(p.x);
       // station platform (raised 0.5m slab)
       else if (p.x > -74.5 && p.x < -68.5 && p.z > -47 && p.z < -23) y = 0.5;
     }
