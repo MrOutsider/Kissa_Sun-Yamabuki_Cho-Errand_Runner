@@ -327,6 +327,22 @@ const TextureFactory = {
     });
   },
 
+  stairsdown() {
+    return this._make('stairsdown', 64, 64, (g) => {
+      g.fillStyle = '#241a10'; g.fillRect(0, 0, 64, 64);      // dark stairwell
+      // wooden frame around the opening
+      g.fillStyle = '#6a4e30';
+      g.fillRect(0, 0, 64, 7); g.fillRect(0, 57, 64, 7);
+      g.fillRect(0, 0, 7, 64); g.fillRect(57, 0, 7, 64);
+      // steps descending into shadow
+      const cols = ['#8a6a48', '#6f5439', '#55402b', '#3d2e1e', '#2c2013'];
+      cols.forEach((c, i) => { g.fillStyle = c; g.fillRect(9, 9 + i * 9, 46, 7); });
+      // cream down-arrow
+      g.fillStyle = '#ffe9b0';
+      g.beginPath(); g.moveTo(24, 24); g.lineTo(40, 24); g.lineTo(32, 40); g.closePath(); g.fill();
+    });
+  },
+
   noren(char, bg = '#2a4a7a') {
     return this._make('noren' + char + bg, 64, 64, (g) => {
       g.fillStyle = bg; g.fillRect(0, 0, 64, 64);
@@ -1037,6 +1053,7 @@ function makeSteam(scene, x, y, z, count = 12, size = 0.6) {
 function buildInteriors() {
   buildCafe1F();
   buildApartment2F();
+  buildBalcony();
   buildMart();
   buildPostOffice();
   buildSento();
@@ -1202,11 +1219,65 @@ function buildApartment2F() {
   poster(s, -5.85, 1.9, -1.0, '#d8a060', Math.PI / 2);
   ceilingLamp(s, 0, 0, H, '#ffedc8', 0.65);
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
-  World.doors.apartment2f.push({ x: 0, z: -3.6, r: 1.4, label: 'BALCONY / TOWN', dest: 'town', sx: -13.6, sz: -5.6, sr: 0 });
+  // sliding glass doors lead out to the balcony (and back)
+  World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT TO BALCONY', dest: 'balcony', sx: 0, sz: 0.3, sr: Math.PI });
   // stairs down
   for (let i = 0; i < 6; i++) B(s, 1.2, 0.25, 0.5, M('wood', 1, 1), 5, 0.13 + i * 0.25, 1.0 + i * 0.5);
+  // floor decal marking the stairwell down to the cafe
+  const sdDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.MeshLambertMaterial({ map: TextureFactory.stairsdown() }));
+  sdDecal.rotation.x = -Math.PI / 2;
+  sdDecal.position.set(4.1, 0.025, 0.2);
+  s.add(sdDecal);
   World.doors.apartment2f.push({ x: 5, z: 0.2, r: 1.4, label: 'GO DOWN TO CAFE', dest: 'cafe1f', sx: 5.4, sz: 0.5, sr: 0 });
   registerInterior('apartment2f', s, 3.2);
+}
+
+function buildBalcony() {
+  const s = newScene('#ffd9a8', 0.006);
+  // wood deck (matches the cafe's 2F balcony in town)
+  B(s, 6, 0.16, 2.4, M('wood', 3, 1), 0, -0.08, 0);
+  // cafe wall on the south with the sliding doors you came through
+  B(s, 6, 3.2, 0.2, M('plaster', 2, 1), 0, 1.6, 1.3, { solid: true });
+  B(s, 2.1, 1.9, 0.08, M('wood', 1, 1), 0, 1.35, 1.18);
+  B(s, 1.8, 1.6, 0.1, M('shoji', 1, 1), 0, 1.3, 1.14);
+  // railings on the open sides
+  const railM = M('wood', 1, 1);
+  for (let i = -3; i <= 3; i += 1) B(s, 0.08, 0.95, 0.08, railM, i, 0.47, -1.15);
+  B(s, 6.2, 0.09, 0.1, railM, 0, 0.95, -1.15);
+  B(s, 6.2, 0.07, 0.1, railM, 0, 0.45, -1.15);
+  for (const sx of [-3, 3]) {
+    for (const sz of [-0.4, 0.5]) B(s, 0.08, 0.95, 0.08, railM, sx, 0.47, sz);
+    B(s, 0.1, 0.09, 2.4, railM, sx, 0.95, 0);
+    B(s, 0.1, 0.07, 2.4, railM, sx, 0.45, 0);
+  }
+  // keep the player on the deck
+  solid(s, 6.4, 0.3, 0, -1.15);
+  solid(s, 0.3, 2.6, -3, 0);
+  solid(s, 0.3, 2.6, 3, 0);
+  // planters + a drying shirt on the rail
+  [[-2.2], [2.2]].forEach(([px]) => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.28, 6), flatMat('#a05a30'));
+    pot.position.set(px, 0.14, -0.9); s.add(pot);
+    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), flatMat('#4a7a3a'));
+    bush.position.set(px, 0.5, -0.9); s.add(bush);
+  });
+  const shirt = B(s, 0.55, 0.65, 0.05, flatMat('#5080d0'), -1.2, 0.62, -1.2);
+  World.animated.push({ update(dt, t) { shirt.rotation.x = Math.sin(t * 1.3) * 0.14; } });
+  // view to the north: the town + hills far below the 2F balcony
+  const below = new THREE.Group();
+  below.position.y = -4.6;
+  s.add(below);
+  groundPlane(below, 300, 200, M('grass', 30, 20), 0, -60, 0);
+  hill(below, -18, -85, 22, 14, 0); hill(below, 20, -95, 28, 18, 2); hill(below, -60, -105, 26, 15, 1);
+  tree(below, -14, -25, 1.6); tree(below, 9, -32, 2.2); tree(below, 26, -20, 1.4); tree(below, -30, -38, 2.0);
+  // a couple of rooftops peeking up from below
+  B(below, 6, 2.5, 5, M('plaster', 1, 1), -20, 1.25, -45);
+  prismRoof(below, 6.6, 5.6, 1.5, M('rooftile', 2, 1), -20, 2.5, -45);
+  B(below, 5, 2.5, 4.5, M('plaster', 1, 1), 16, 1.25, -52);
+  prismRoof(below, 5.6, 5.1, 1.4, M('corrugated', 2, 1), 16, 2.5, -52);
+  World.scenes.balcony = { scene: s, spawn: { x: 0, z: 0.3, ry: Math.PI }, outdoor: true };
+  World.doors.balcony = [{ x: 0, z: 0.7, r: 1.4, label: 'GO INSIDE', dest: 'apartment2f', sx: 0, sz: -3.3, sr: 0 }];
 }
 
 function buildMart() {

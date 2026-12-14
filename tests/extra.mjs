@@ -104,9 +104,21 @@ UI.interact(); step(2);
 T('stairs lead up to the apartment', () => {
   assert.strictEqual(currentSceneName, 'apartment2f');
 });
-Player.mesh.position.set(0, 0, -3.6); step(2); updateFocus();
-T('balcony trigger is reachable', () => {
-  assert.ok(focus && focus.label === 'BALCONY / TOWN', 'focus=' + (focus && focus.label));
+Player.mesh.position.set(0, 0, -3.9); step(2); updateFocus();
+T('sliding door trigger is reachable', () => {
+  assert.ok(focus && focus.label === 'STEP OUT TO BALCONY', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('sliding door leads out to the balcony', () => {
+  assert.strictEqual(currentSceneName, 'balcony');
+});
+Player.mesh.position.set(0, 0, 0.7); step(2); updateFocus();
+T('balcony door prompt is reachable', () => {
+  assert.ok(focus && focus.label === 'GO INSIDE', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('balcony door leads back inside', () => {
+  assert.strictEqual(currentSceneName, 'apartment2f');
 });
 Player.mesh.position.set(5, 0, 0.2); step(2); updateFocus();
 T('stairs-down trigger is reachable', () => {
