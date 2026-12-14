@@ -1607,6 +1607,19 @@ function buildTown() {
     // platform east of the tracks + yellow safety line at the track edge (ref art)
     B(scene, 6, 0.5, 24, M('tile', 2, 8), x + 6.5, 0.25, z, { solid: false });
     B(scene, 0.45, 0.06, 24, flatMat('#e8c830'), x + 3.8, 0.53, z);
+    // half-height steps at both platform ends so the raise can be climbed
+    B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z - 12.35);
+    B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z + 12.35);
+    // tunnel portals where the rails run into the hillsides at each map end
+    for (const tz of [-80, 80]) {
+      const sgn = Math.sign(tz);
+      hill(scene, x, tz, 9, 7, tz < 0 ? 1 : 2);
+      const pz = tz - sgn * 8.6; // cone face towards town
+      B(scene, 1.2, 4.2, 1.2, flatMat('#6a6a62'), x - 2.6, 2.1, pz);
+      B(scene, 1.2, 4.2, 1.2, flatMat('#6a6a62'), x + 2.6, 2.1, pz);
+      B(scene, 6.4, 1.2, 1.2, flatMat('#6a6a62'), x, 4.4, pz);
+      B(scene, 4.4, 3.8, 0.3, flatMat('#0a0a0c'), x, 1.9, pz + sgn * 0.5); // dark mouth
+    }
     // catenary poles west of the tracks
     [z - 10, z, z + 10].forEach((cz) => {
       const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 5), flatMat('#5a6a5a'));
@@ -1621,6 +1634,19 @@ function buildTown() {
     const stSign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.12),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI STATION', '#20408a', '#ffffff', 160, 28, 13) }));
     stSign.position.set(x + 10.44, 2.6, z); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
+    // visible entrance on the platform-side (west) wall: frame, leaf, knob,
+    // step stone — the trigger alone was invisible from outside
+    B(scene, 0.14, 2.3, 1.3, M('wood', 1, 1), x + 10.46, 1.15, z);
+    B(scene, 0.1, 2.1, 1.0, M('wood', 2, 1), x + 10.4, 1.05, z);
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 10.34, 1.05, z + 0.35);
+    B(scene, 0.5, 0.09, 1.2, flatMat('#9a9a92'), x + 10.2, 0.045, z);
+    // station clock on the same wall so it reads from the platform
+    const clkFace = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12), flatMat('#f0f0e8'));
+    clkFace.rotation.z = Math.PI / 2; clkFace.position.set(x + 10.44, 2.3, z + 2.2); scene.add(clkFace);
+    const clkHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), flatMat('#222'));
+    clkHand.position.set(x + 10.38, 2.38, z + 2.2); scene.add(clkHand);
+    const clkHand2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.24), flatMat('#222'));
+    clkHand2.position.set(x + 10.38, 2.3, z + 2.3); scene.add(clkHand2);
     // covered platform roof + posts + benches
     B(scene, 4, 0.15, 14, M('corrugated', 1, 3), x + 6.5, 2.6, z);
     [z - 6, z, z + 6].forEach((cz) => {
@@ -1679,6 +1705,7 @@ function buildTown() {
     trainG.rotation.y = Math.PI / 2; // sit along the Z-running tracks
     trainG.position.set(x, 0.3, z + 4);
     scene.add(trainG);
+    solid(scene, 2.6, 12, x, z + 4); // one-car body: players can't walk through it
     // station clock on the house's west face
     const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), flatMat('#f0ece0'));
     clockFace.rotation.z = Math.PI / 2;
@@ -2995,7 +3022,9 @@ function updatePlayer(dt) {
       // from the flat) — pedestrians on the sidewalk below stay on the ground
       if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
       else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 8.8) y = bridgeY(p.x);
-      // station platform (raised 0.5m slab)
+      // station platform (raised 0.5m slab) with half-height end steps
+      else if (p.x > -74.5 && p.x < -68.5 && p.z > -47.7 && p.z < -47) y = 0.25;
+      else if (p.x > -74.5 && p.x < -68.5 && p.z > -23 && p.z < -22.3) y = 0.25;
       else if (p.x > -74.5 && p.x < -68.5 && p.z > -47 && p.z < -23) y = 0.5;
     }
     Player.baseY = y;
