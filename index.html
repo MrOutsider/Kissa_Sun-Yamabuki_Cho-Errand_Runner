@@ -881,7 +881,26 @@ function prismRoof(scene, w, d, h, material, x, y, z) {
   return m;
 }
 
+// True when a trunk at (x,z) would stand on any pavement, the bridge deck
+// or the river — trees are never planted there (canopy would overhang walks)
+function onPavement(x, z) {
+  const inRect = (x1, x2, z1, z2) => x > x1 && x < x2 && z > z1 && z < z2;
+  if (Math.abs(x + 35) <= 7.5) return true;                     // river
+  if (inRect(-44.5, -25.5, -10, 10)) return true;               // bridge deck + walks
+  if (inRect(-60, 74, -9.8, -3)) return true;                   // Cafe St north sidewalk
+  if (inRect(-60, 74, 3, 9.8)) return true;                     // Cafe St south sidewalk
+  if (inRect(-9.8, -3, -73, 53)) return true;                   // Station Rd west sidewalk
+  if (inRect(3, 9.8, -73, 53)) return true;                     // Station Rd east sidewalk
+  if (inRect(-65.8, -46.2, -44, 44)) return true;               // West Road + sidewalks
+  if (inRect(-27, 55, 30.2, 49.8)) return true;                 // South Road + sidewalks
+  if (inRect(-27, 5, -39.8, -33)) return true;                  // North Lane sidewalk
+  for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]])
+    if (Math.hypot(x - rx, z - rz) <= 9.5) return true;         // roundabout rings
+  return false;
+}
+
 function tree(scene, x, z, s = 1) {
+  if (onPavement(x, z)) return;
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 1.4 * s, 5), flatMat('#5a3a22'));
   trunk.position.set(x, 0.7 * s, z);
   scene.add(trunk);
@@ -897,6 +916,7 @@ function tree(scene, x, z, s = 1) {
 
 // Evergreen pine (dark stacked cones) — used at Yakushi Shrine per ref art
 function pine(scene, x, z, s = 1) {
+  if (onPavement(x, z)) return;
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 0.9 * s, 5), flatMat('#4a3220'));
   trunk.position.set(x, 0.45 * s, z);
   scene.add(trunk);
