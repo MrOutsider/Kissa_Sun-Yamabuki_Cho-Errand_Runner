@@ -117,7 +117,9 @@
       radial-gradient(circle at 50% 120%, rgba(106,74,110,0.30) 0%, transparent 55%),
       linear-gradient(rgba(8,10,22,0.08) 0%, rgba(8,10,22,0.42) 100%);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    color:#ffe9c4; text-align:center; cursor:pointer; overflow:hidden; }
+    color:#ffe9c4; text-align:center; cursor:pointer; overflow:hidden;
+    transition:opacity 0.5s ease; }
+  #title-screen.fade { opacity:0; pointer-events:none; }
   /* UI panel behind the title words so they read over the town */
   #title-screen .title-panel { position:relative; display:flex; flex-direction:column;
     align-items:center; background:rgba(8,10,20,0.72);
@@ -3192,11 +3194,9 @@ function startGame() {
   AudioSynth.init();
   AudioSynth.coinInsert();
   document.getElementById('hud').classList.remove('hidden');
-  // coin sound first; the CRT power-on animation swaps over to the town
-  setTimeout(() => {
-    document.getElementById('title-screen').classList.add('hidden');
-    crtPowerOn();
-  }, 520);
+  // coin sound first; the title panel simply fades away to reveal the town
+  document.getElementById('title-screen').classList.add('fade');
+  setTimeout(() => document.getElementById('title-screen').classList.add('hidden'), 520);
   // grab the mouse right away so the first click on the title screen also
   // enables mouse look (no second click on the canvas needed)
   if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
@@ -3208,34 +3208,6 @@ function startGame() {
 // middle of the screen, blooms outward into a full-screen flash, then a
 // scanline sweep fades through as the town is revealed — an old TV
 // warming up from a single point of light
-function crtPowerOn() {
-  const mk = (css) => {
-    const d = document.createElement('div');
-    d.style.cssText = css;
-    document.body.appendChild(d);
-    return d;
-  };
-  const cover = mk('position:fixed;inset:0;background:#000;z-index:9998;pointer-events:none;opacity:1;');
-  const bloom = mk('position:fixed;left:50%;top:50%;width:100vw;height:100vh;margin:-50vh 0 0 -50vw;background:#eaffff;box-shadow:0 0 40px 12px #9fdcff;z-index:9999;pointer-events:none;opacity:0;transform:scale(0);border-radius:50%;');
-  const scan = mk('position:fixed;inset:0;z-index:10001;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.4) 0 2px,rgba(255,255,255,.05) 2px 4px);');
-  // the dot pops into existence at the center
-  bloom.animate([
-    { opacity: 0, transform: 'scale(0)' },
-    { opacity: 1, transform: 'scale(0.02)', offset: 0.55 },
-    { opacity: 1, transform: 'scale(0.05)' },
-  ], { duration: 260, fill: 'forwards' });
-  setTimeout(() => {
-    // it blooms outward from the center into a full-screen flash
-    bloom.animate([
-      { transform: 'scale(0.05)', borderRadius: '50%', opacity: 1 },
-      { transform: 'scale(1)', borderRadius: '0%', opacity: 1, offset: 0.6 },
-      { transform: 'scale(1.06)', opacity: 0 },
-    ], { duration: 520, fill: 'forwards' });
-    cover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 750, delay: 300, fill: 'forwards' });
-    scan.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 950, delay: 700, fill: 'forwards' });
-  }, 260);
-  setTimeout(() => { cover.remove(); bloom.remove(); scan.remove(); }, 2000);
-}
 document.getElementById('title-screen').addEventListener('click', startGame);
 /* =====================================================================
    5. GAME STATE & QUEST DATABASE
