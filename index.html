@@ -1926,23 +1926,36 @@ function buildTown() {
   parkedCar(scene, 18, 46, '#e8e8e0');
   parkedCar(scene, 28, 46, '#b03030');
   parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
-  // Bike repair shop (ref map: south of the Koban)
+  // Bike repair shop: moved off the Station Rd sidewalk onto the grass
+  // beside it and yawed so the facade (with door, sign and bikes) faces
+  // the sidewalk; a service pole next door feeds its power drop
   {
-    const bx = -7.8, bz = 20.5;
-    B(scene, 4, 2.4, 3.5, M('plaster', 1, 1), bx, 1.2, bz, { solid: true });
-    prismRoof(scene, 4.5, 4, 1.3, M('corrugated', 2, 1), bx, 2.4, bz);
+    const bx = -10.9, bz = 20.5, RY = -Math.PI / 2;
+    const g = new THREE.Group();
+    g.position.set(bx, 0, bz);
+    g.rotation.y = RY;
+    B(g, 4, 2.4, 3.5, M('plaster', 1, 1), 0, 1.2, 0);
+    prismRoof(g, 4.5, 4, 1.3, M('corrugated', 2, 1), 0, 2.4, 0);
+    // door on the facade (local -Z), east end
+    B(g, 1.0, 2.1, 0.1, flatMat('#3a2a1a'), 1.1, 1.05, -1.76);
+    B(g, 0.8, 1.9, 0.12, flatMat('#6a4a2a'), 1.1, 0.95, -1.72);
+    B(g, 0.07, 0.07, 0.18, flatMat('#d8b26a'), 1.38, 1.0, -1.7);
     const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BIKE REPAIR', '#3a4a5a', '#ffe9b0', 128, 24, 13) }));
-    bikeSign.position.set(bx, 2.0, bz - 1.8); scene.add(bikeSign);
+    bikeSign.position.set(0, 2.0, -1.8); g.add(bikeSign);
     for (let i = 0; i < 2; i++) {
       const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 10), flatMat('#222'));
-      wheel.position.set(bx - 0.8 + i * 1.2, 0.3, bz - 2.2);
-      scene.add(wheel);
+      wheel.position.set(-1.4 + i * 1.2, 0.3, -2.2);
+      g.add(wheel);
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), flatMat(i ? '#c06020' : '#3070b0'));
-      frame.position.set(bx - 0.8 + i * 1.2, 0.5, bz - 2.2);
-      scene.add(frame);
+      frame.position.set(-1.4 + i * 1.2, 0.5, -2.2);
+      g.add(frame);
     }
-    mapRect(bx, bz, 4, 3.5, '#90a0b0', 'Bike Repair');
+    scene.add(g);
+    // oriented collider for the rotated footprint
+    scene.userData.colliders.push({ obb: true, ox: bx, oz: bz, hw: 2, hd: 1.75,
+      cos: Math.cos(RY), sin: Math.sin(RY) });
+    mapRect(bx, bz, 3.5, 4, '#90a0b0', 'Bike Repair');
   }
 
   // --- Hills ringing the town (ref: low-poly mountains on the horizon) ---
@@ -2008,7 +2021,7 @@ function buildTown() {
       [-26, 4, -34, -26], [-26, 46, 36, 44], [-43, -27, -8.8, 8.8],
     ];
     const ringPos = [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]];
-    const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station'];
+    const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station', 'Bike Repair'];
     const bldRects = World.mapRects.filter((r) => r.c === '#a89878' || bldNames.includes(r.label));
     bldRects.push({ x: 15, z: -68, w: 6, d: 5 }); // shrine honden only — the precinct pines stay
     for (const t of World.trees || []) {
@@ -2033,13 +2046,15 @@ function buildTown() {
   cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
   const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
   stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
+  // service pole for the bike repair shop (kept out of the sidewalk)
+  powerPole(scene, -13.6, 20.5);
   // service drops: exactly ONE wire per building — from the closest pole to
   // the roof ridge, sagging like a real catenary. A building never gets a
   // second drop, and no building is left unconnected.
   const wireM = new THREE.LineBasicMaterial({ color: '#222222' });
   const poles = [...cafePoles, ...stPoles];
   const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.2, 'Sento': 5.6, 'Post Office': 5.4,
-    'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4 };
+    'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4, 'Bike Repair': 3.7 };
   for (const r of World.mapRects) {
     const h = r.c === '#a89878' ? 4.6 : bhOf[r.label];
     if (!h) continue;
