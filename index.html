@@ -22,7 +22,7 @@
 
   /* #hud is a fixed 960x540 design surface, scaled by JS (layoutHud) to fit
      the letterboxed game render box — UI scales proportionally with the window */
-  #hud { position:absolute; width:960px; height:540px; transform-origin:0 0;
+  #hud { position:absolute; width:1280px; height:720px; transform-origin:0 0;
     pointer-events:none; z-index:50; color:#fff; overflow:hidden; }
   .badge { background:linear-gradient(rgba(24,18,12,0.92), rgba(12,9,6,0.88));
     border:1px solid #8a6f4a; border-radius:8px;
@@ -141,7 +141,7 @@
 
   /* ============ 3. TOWN MAP MODAL ============ */
   /* 960x540 design surface, scaled by JS to the game render box */
-  #town-map-modal { position:absolute; width:960px; height:540px; transform-origin:0 0;
+  #town-map-modal { position:absolute; width:1280px; height:720px; transform-origin:0 0;
     z-index:70; pointer-events:auto; background:rgba(6,8,14,0.55); overflow:hidden; }
   #map-panel { position:absolute; right:0; top:0; bottom:0; width:360px; max-width:100%;
     background:linear-gradient(rgba(16,18,30,0.97), rgba(10,11,20,0.97));
@@ -792,9 +792,10 @@ function layoutHud() {
   const s = Math.min(ww / 480, wh / 270);
   const w = 480 * s, h = 270 * s;
   const left = (ww - w) / 2, top = (wh - h) / 2;
-  // scale the 960x540 HUD design surface to the game box (same 16:9 aspect,
-  // so one uniform scale factor fits both axes)
-  const k = w / 960;
+  // scale the 1280x720 HUD design surface to the game box (same 16:9 aspect,
+  // so one uniform scale factor fits both axes); the larger design surface
+  // makes every element render 25% smaller on screen
+  const k = w / 1280;
   for (const id of ['hud', 'town-map-modal']) {
     const el = document.getElementById(id);
     el.style.left = left + 'px'; el.style.top = top + 'px';
