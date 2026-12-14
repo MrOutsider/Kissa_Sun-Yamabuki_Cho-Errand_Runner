@@ -1783,8 +1783,12 @@ function buildCafe1F() {
   B(s, 0.12, 2.3, 0.14, M('wood', 1, 1), 5.0, 2.6, -4.78); // door frame
   B(s, 0.12, 2.3, 0.14, M('wood', 1, 1), 6.6, 2.6, -4.78);
   B(s, 1.72, 0.12, 0.14, M('wood', 1, 1), 5.8, 3.72, -4.78);
-  const rail = B(s, 0.08, 0.08, 3.3, M('wood', 1, 1), 5.05, 1.75, -2.75); // handrail down the stairs
-  rail.rotation.x = 0.42;
+  // handrail down the open (west) side of the stairs: three posts + sloped rail
+  B(s, 0.09, 1.1, 0.09, M('wood', 1, 1), 5.05, 0.55, -1.35);  // low post (foot of stairs)
+  B(s, 0.07, 1.5, 0.07, M('wood', 1, 1), 5.05, 0.75, -2.75);  // mid post
+  B(s, 0.09, 1.9, 0.09, M('wood', 1, 1), 5.05, 0.95, -4.15);  // tall post (landing)
+  const rail = B(s, 0.09, 0.09, 2.95, M('wood', 1, 1), 5.05, 1.5, -2.75);
+  rail.rotation.x = 0.28; // runs post-top to post-top along the stair pitch
   // collider so the player can't walk through the staircase (prompt at the foot still works)
   solid(s, 1.7, 3.7, 5.8, -3.0);
   if (!World.doors.cafe1f) World.doors.cafe1f = [];
