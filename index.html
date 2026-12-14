@@ -947,19 +947,26 @@ function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false, rot = 0, fe
   B(g, 0.55, 0.09, 0.4, flatMat('#9a9a92'), dx, 0.045, fzWall + fz * 0.32);
   // downpipe in the corner
   B(g, 0.09, 3, 0.09, flatMat('#8a8a92'), -w / 2 + 0.07, 1.5, fz * (d / 2 - 0.06));
-  // garden plot fence: two thin rails + corner posts (visual only)
+  // garden plot fence: chest-high rails + posts (visual only), with the front
+  // left open at the door path so the fence never blocks the entrance
   if (fence) {
     const fw = w + 2.4, fd = d + 2.4;
     const railM = flatMat('#a86838');
-    for (const ry of [0.42, 0.28]) {
-      B(g, fw, 0.06, 0.06, railM, 0, ry, -fd / 2);
-      B(g, fw, 0.06, 0.06, railM, 0, ry, fd / 2);
-      B(g, 0.06, 0.06, fd, railM, -fw / 2, ry, 0);
-      B(g, 0.06, 0.06, fd, railM, fw / 2, ry, 0);
+    const fz2 = fz * fd / 2; // front edge (door side)
+    const gz0 = dx - 0.9, gz1 = dx + 0.9; // gate gap around the door path
+    for (const ry of [0.85, 0.55]) {
+      B(g, fw, 0.07, 0.07, railM, 0, ry, -fz2); // back
+      B(g, 0.07, 0.07, fd, railM, -fw / 2, ry, 0);
+      B(g, 0.07, 0.07, fd, railM, fw / 2, ry, 0);
+      // front: two segments either side of the gate gap
+      if (gz0 - -fw / 2 > 0.1) B(g, gz0 + fw / 2, 0.07, 0.07, railM, (-fw / 2 + gz0) / 2, ry, fz2);
+      if (fw / 2 - gz1 > 0.1) B(g, fw / 2 - gz1, 0.07, 0.07, railM, (gz1 + fw / 2) / 2, ry, fz2);
     }
     const postM = flatMat('#7a4a24');
     for (const [px, pz] of [[-fw / 2, -fd / 2], [fw / 2, -fd / 2], [-fw / 2, fd / 2], [fw / 2, fd / 2]])
-      B(g, 0.09, 0.55, 0.09, postM, px, 0.27, pz);
+      B(g, 0.1, 1.0, 0.1, postM, px, 0.5, pz);
+    B(g, 0.1, 1.0, 0.1, postM, gz0, 0.5, fz2);
+    B(g, 0.1, 1.0, 0.1, postM, gz1, 0.5, fz2);
   }
   g.position.set(x, 0, z);
   g.rotation.y = rot;
@@ -977,11 +984,14 @@ function parkedCar(scene, x, z, color, rot = 0) {
   B(g, 0.9, 0.1, 0.72, flatMat(color), -0.08, 0.98, 0);        // roof
   for (const [wx, wz] of [[-0.55, 0.42], [0.55, 0.42], [-0.55, -0.42], [0.55, -0.42]])
     B(g, 0.3, 0.3, 0.12, flatMat('#1a1a1a'), wx, 0.15, wz);    // wheels
+  g.scale.set(3, 3, 3); // chunky plan-scale cars
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   scene.add(g);
+  // solid collider for the scaled footprint (5.1 x 2.7 m before rotation)
   const cc = Math.abs(Math.cos(rot)), ss = Math.abs(Math.sin(rot));
-  solid(scene, 1.7 * cc + 0.9 * ss, 1.7 * ss + 0.9 * cc, x, z);
+  const L = 1.7 * 3, W = 0.9 * 3;
+  solid(scene, L * cc + W * ss, L * ss + W * cc, x, z);
 }
 
 function powerPole(scene, x, z, wireTo) {
@@ -1732,7 +1742,7 @@ function buildTown() {
   parkedCar(scene, 12.5, 33, '#e8e8e0');
   parkedCar(scene, 28, 33, '#b03030');
   parkedCar(scene, 36.5, 33, '#e8e8e0');
-  parkedCar(scene, 51, 25, '#4080a0');
+  parkedCar(scene, 54, 25, '#4080a0');
   parkedCar(scene, 18, 46, '#e8e8e0');
   parkedCar(scene, 28, 46, '#b03030');
   parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
