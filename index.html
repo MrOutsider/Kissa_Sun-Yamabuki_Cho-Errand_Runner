@@ -320,26 +320,13 @@ const TextureFactory = {
   asphalt() {
     return this._make('asphalt', 128, 128, (g) => {
       g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 128, 128);
-      // patch repairs with sealed edges
-      g.fillStyle = 'rgba(28,29,34,0.5)';
-      g.fillRect(16, 40, 36, 28); g.fillRect(86, 6, 28, 22); g.fillRect(58, 92, 30, 24);
-      g.strokeStyle = 'rgba(18,19,23,0.8)'; g.lineWidth = 1;
-      g.strokeRect(16.5, 40.5, 36, 28); g.strokeRect(86.5, 6.5, 28, 22); g.strokeRect(58.5, 92.5, 30, 24);
-      // tar-filled cracks (random walks)
-      g.strokeStyle = 'rgba(24,25,29,0.75)';
-      for (let i = 0; i < 6; i++) {
-        let x = Math.random() * 128 | 0, y = Math.random() * 128 | 0;
-        g.beginPath(); g.moveTo(x, y);
-        for (let s = 0; s < 6; s++) { x += (Math.random() * 16 - 8) | 0; y += (Math.random() * 12 - 6) | 0; g.lineTo(x, y); }
-        g.stroke();
-      }
-      // gravel speckle in two tones
-      for (let i = 0; i < 900; i++) {
-        g.fillStyle = Math.random() > 0.5 ? '#46484f' : '#34363c';
+      // gentle gravel speckle in two tones (no patches or cracks — kept clean)
+      for (let i = 0; i < 700; i++) {
+        g.fillStyle = Math.random() > 0.5 ? '#44464d' : '#36383e';
         g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
       }
-      for (let i = 0; i < 160; i++) {
-        g.fillStyle = 'rgba(96,98,106,0.45)';
+      for (let i = 0; i < 100; i++) {
+        g.fillStyle = 'rgba(96,98,106,0.35)';
         g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
       }
     });
@@ -505,12 +492,6 @@ const TextureFactory = {
           g.fillRect(Math.random() * 128 | 0, y + 3 + (Math.random() * 11 | 0), 10 + Math.random() * 34 | 0, 1);
         }
       }
-      // knots
-      for (let i = 0; i < 4; i++) {
-        const kx = 4 + (Math.random() * 120 | 0), ky = 4 + (Math.random() * 120 | 0);
-        g.fillStyle = 'rgba(60,35,15,0.35)'; g.fillRect(kx - 2, ky - 1, 7, 4);
-        g.fillStyle = 'rgba(50,28,12,0.7)'; g.fillRect(kx, ky, 3, 2);
-      }
     });
   },
 
@@ -579,17 +560,6 @@ const TextureFactory = {
         g.fillStyle = 'rgba(90,70,50,0.45)'; g.fillRect(0, y, 128, 1);
         g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, y + 1, 128, 1);
       }
-      // weather stains dripping from the bottom
-      g.fillStyle = 'rgba(80,70,50,0.10)';
-      for (let i = 0; i < 7; i++) {
-        g.fillRect(Math.random() * 128 | 0, 92 + (Math.random() * 24 | 0), 3 + (Math.random() * 9 | 0), 36);
-      }
-      // hairline crack
-      g.strokeStyle = 'rgba(70,60,45,0.5)'; g.lineWidth = 1;
-      let x = 16 + (Math.random() * 90 | 0), y = 6;
-      g.beginPath(); g.moveTo(x, y);
-      for (let s = 0; s < 6; s++) { x += (Math.random() * 12 - 6) | 0; y += 9 + (Math.random() * 9 | 0); g.lineTo(x, y); }
-      g.stroke();
     });
   },
 
