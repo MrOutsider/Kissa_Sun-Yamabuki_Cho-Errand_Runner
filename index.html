@@ -1697,6 +1697,24 @@ function buildCafe1F() {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshLambertMaterial({ color: '#d8ecf4', transparent: true, opacity: 0.3 }));
   dome.position.set(1.8, 1.14, -2.5); s.add(dome);
+  // espresso machine on the counter (right end, clear of the cake dome)
+  {
+    const EX = 2.7, EY = 1.1; // counter-top height
+    B(s, 0.75, 0.12, 0.5, flatMat('#3a3e46'), EX, EY + 0.06, -2.55);  // base
+    B(s, 0.75, 0.55, 0.5, flatMat('#b8bcc2'), EX, EY + 0.395, -2.55); // chrome body
+    B(s, 0.78, 0.08, 0.52, flatMat('#8a8e96'), EX, EY + 0.71, -2.55); // top warming tray
+    B(s, 0.55, 0.05, 0.16, flatMat('#d8d8dc'), EX, EY + 0.145, -2.3); // drip tray
+    for (const gx of [-0.18, 0.18]) {
+      B(s, 0.13, 0.16, 0.14, flatMat('#6a6e76'), EX + gx, EY + 0.3, -2.27);  // group head
+      B(s, 0.05, 0.05, 0.16, flatMat('#2a1e14'), EX + gx, EY + 0.24, -2.15); // portafilter handle
+    }
+    const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 5), flatMat('#c8ccd2'));
+    wand.position.set(EX + 0.33, EY + 0.24, -2.33); wand.rotation.z = 0.35; s.add(wand);
+    for (const cx of [-0.2, 0.05, 0.28]) { // cups warming on top
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.09, 7), flatMat('#f0ece0'));
+      cup.position.set(EX + cx, EY + 0.795, -2.55); s.add(cup);
+    }
+  }
   // red bar stools in front of the counter
   [-2.4, -1.4, -0.4, 0.6].forEach((sx) => barStool(s, sx, -1.35));
   s.userData.coffeeCounter = { x: 2.4, z: -1.4 };
@@ -1714,6 +1732,22 @@ function buildCafe1F() {
       const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 7), flatMat('#a8845a'));
       jar.position.set(gx, 2.36, -4.68); s.add(jar);
     }
+  }
+  // upright glass-door fridge behind the counter (between shelving & menu)
+  {
+    const FX = 0.85;
+    B(s, 1.2, 1.9, 0.7, flatMat('#c8ccd2'), FX, 0.95, -4.45, { solid: true });
+    B(s, 0.95, 1.5, 0.04, flatMat('#2a3038'), FX, 1.05, -4.08);       // dark interior
+    for (let t = 0; t < 3; t++) {
+      B(s, 0.9, 0.04, 0.06, flatMat('#d8d8d4'), FX, 0.62 + t * 0.45, -4.05); // shelves
+      for (let i = 0; i < 4; i++)
+        B(s, 0.11, 0.22, 0.08, flatMat(['#e05050', '#40a060', '#4080d0', '#e0a020'][(i + t) % 4]),
+          FX - 0.33 + i * 0.22, 0.75 + t * 0.45, -4.03);              // bottles
+    }
+    B(s, 1.0, 1.55, 0.03, new THREE.MeshLambertMaterial({ color: '#cfe8f4', transparent: true, opacity: 0.3 }),
+      FX, 1.05, -3.995);                                              // glass door
+    B(s, 0.05, 0.6, 0.05, flatMat('#8a8a92'), FX + 0.47, 1.1, -3.96); // handle
+    B(s, 1.1, 0.16, 0.05, flatMat('#9aa0a8'), FX, 0.12, -4.08);       // vent grille
   }
   // menu chalkboard + wall clock on north wall
   const menu = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 0.1),
