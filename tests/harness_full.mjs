@@ -41,6 +41,7 @@ T('player moved toward cafe door', () => {
 });
 press('KeyE');
 T('entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
+T('player mesh re-parented into interior scene', () => assert.strictEqual(Player.mesh.parent, World.scenes.cafe1f.scene));
 
 console.log('== talk to master, get coffee order ==');
 Player.mesh.position.set(0, 0, -1.4); step(3); // stand at counter, master in reach

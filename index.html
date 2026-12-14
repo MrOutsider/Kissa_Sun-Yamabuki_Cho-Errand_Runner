@@ -1437,6 +1437,9 @@ function switchScene(name, sx, sz, sr) {
   if (!target) return;
   currentSceneName = name;
   currentScene = target.scene;
+  // re-parent the player mesh into the target scene (Three.js objects
+  // can only live in one scene graph at a time)
+  target.scene.add(Player.mesh);
   Player.mesh.position.set(sx ?? target.spawn.x, 0, sz ?? target.spawn.z);
   Player.facing = sr ?? target.spawn.ry;
   Player.mesh.rotation.y = Player.facing;
