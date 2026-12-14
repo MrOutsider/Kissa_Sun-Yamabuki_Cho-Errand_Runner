@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kissa Sun - Yamabuki-cho Errand Runner</title>
+<style>
+  /* ============ 1. RETRO VIEWPORT / CRT / HUD ============ */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; background:#000; overflow:hidden;
+    font-family:'Courier New', monospace; }
+  #game-wrap { position:absolute; inset:0; display:flex; align-items:center;
+    justify-content:center; background:#000; }
+  #game-canvas { width:100%; height:100%; object-fit:contain;
+    image-rendering:pixelated; image-rendering:crisp-edges; background:#000; }
+  /* CRT scanline overlay */
+  #crt { position:absolute; inset:0; pointer-events:none; z-index:40;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px, rgba(0,0,0,0.12) 3px); mix-blend-mode:multiply; }
+  #vignette { position:absolute; inset:0; pointer-events:none; z-index:41;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(20,10,0,0.38) 100%); }
+
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:50; color:#fff; }
+  .badge { background:rgba(10,8,6,0.82); border:2px solid #d8b26a;
+    border-radius:6px; box-shadow:0 3px 0 rgba(0,0,0,0.6), inset 0 0 0 1px rgba(0,0,0,0.8);
+    text-shadow:2px 2px 0 #000; letter-spacing:1px; }
+
+  #status-bar { position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    padding:6px 18px; font-size:15px; font-weight:bold; color:#ffe9c4; white-space:nowrap; }
+  #status-bar .yen { color:#ffd54a; }
+
+  #quest-tracker { position:absolute; top:52px; left:50%; transform:translateX(-50%);
+    padding:4px 14px; font-size:12px; color:#bfe3ff; max-width:70vw; text-align:center; }
+
+  #minimap-container { position:absolute; left:14px; bottom:14px; padding:5px; }
+  #minimap { display:block; border-radius:50%; background:#1a2416; }
+
+  #inventory-bar { position:absolute; right:14px; bottom:14px; display:flex; gap:6px; padding:6px; }
+  .inv-slot { width:44px; height:44px; background:rgba(30,24,18,0.85);
+    border:2px solid #8a6f4a; border-radius:6px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; font-size:20px; }
+  .inv-slot span { font-size:8px; color:#d8c9a8; text-align:center; line-height:9px; }
+
+  #action-prompt { position:absolute; bottom:80px; left:50%; transform:translateX(-50%);
+    padding:7px 20px; font-size:15px; font-weight:bold; color:#fff; }
+  #action-prompt .key { display:inline-block; background:#e8e0cc; color:#20180f;
+    border-radius:4px; padding:0 7px; margin-right:6px; box-shadow:0 2px 0 #555;
+    text-shadow:none; font-weight:bold; }
+
+  #toast-stack { position:absolute; top:96px; right:18px; display:flex;
+    flex-direction:column; gap:6px; align-items:flex-end; }
+  .toast { padding:6px 14px; font-size:13px; color:#fff8e0; animation:toastIn .25s ease-out; }
+  .toast.reward { color:#ffd54a; }
+  @keyframes toastIn { from { transform:translateX(30px); opacity:0; } to { transform:none; opacity:1; } }
+
+  .hidden { display:none !important; }
+
+  /* ============ 2. DIALOGUE BOX ============ */
+  #dialogue-box { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
+    width:min(720px, 92vw); z-index:60; pointer-events:auto; cursor:pointer; }
+  #dlg-nameplate { position:absolute; top:-16px; left:14px; padding:3px 16px;
+    background:#7a4a1e; border:2px solid #ffd9a0; border-radius:6px;
+    font-size:13px; font-weight:bold; color:#fff3dd; text-shadow:1px 1px 0 #000; }
+  #dlg-inner { background:linear-gradient(#26314d, #1a2138); border:3px solid #d8d8e8;
+    border-radius:10px; padding:16px 18px 14px; min-height:96px;
+    box-shadow:0 5px 0 rgba(0,0,0,0.55), inset 0 0 0 2px #4a5578; }
+  #dlg-text { font-size:16px; line-height:1.55; color:#f2f2fa; min-height:52px;
+    text-shadow:1px 1px 0 #000; }
+  #dlg-next { position:absolute; right:16px; bottom:10px; font-size:13px; color:#ffd54a;
+    animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* Title / help overlay */
+  #title-screen { position:absolute; inset:0; z-index:80; background:
+      radial-gradient(circle at 50% 35%, #3a4a6e 0%, #1a2038 60%, #0a0c18 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#ffe9c4; text-align:center; cursor:pointer; }
+  #title-screen h1 { font-size:52px; letter-spacing:4px; color:#ffdf9a;
+    text-shadow:3px 3px 0 #7a3a10, 6px 6px 0 rgba(0,0,0,0.5); margin-bottom:6px; }
+  #title-screen h2 { font-size:16px; letter-spacing:3px; color:#a8c4e8; margin-bottom:34px; }
+  #title-screen .press-start { font-size:18px; animation:blink 1.2s steps(2) infinite; }
+  #title-screen .controls { margin-top:28px; font-size:12px; color:#8fa0c0; line-height:1.9; }
+
+  /* ============ 3. TOWN MAP MODAL ============ */
+  #town-map-modal { position:absolute; inset:0; z-index:70; pointer-events:auto;
+    background:rgba(6,8,14,0.55); }
+  #map-panel { position:absolute; right:0; top:0; bottom:0; width:min(360px, 85vw);
+    background:rgba(12,14,22,0.94); border-left:3px solid #d8b26a; padding:18px;
+    overflow-y:auto; color:#e8e0cc; }
+  #map-panel h3 { color:#ffdf9a; font-size:17px; letter-spacing:2px; margin-bottom:12px;
+    border-bottom:2px solid #7a5a30; padding-bottom:6px; }
+  .map-angle-btn { display:block; width:100%; text-align:left; margin:5px 0; padding:8px 12px;
+    background:#22304e; color:#cfe0ff; border:2px solid #50679a; border-radius:6px;
+    font-family:inherit; font-size:13px; cursor:pointer; }
+  .map-angle-btn:hover, .map-angle-btn.active { background:#3a5488; border-color:#ffd54a; color:#fff; }
+  #quest-log { margin-top:16px; font-size:12px; line-height:1.7; }
+  #quest-log .q { padding:7px 9px; margin:6px 0; background:rgba(40,34,22,0.7);
+    border-left:3px solid #ffd54a; border-radius:0 5px 5px 0; }
+  #quest-log .q.done { border-left-color:#5ad06a; color:#9adfa6; }
+  #map-hint { position:absolute; left:16px; top:16px; font-size:12px; color:#cfe0ff;
+    background:rgba(10,12,20,0.8); padding:8px 14px; border-radius:6px; border:1px solid #50679a; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="game-wrap"><canvas id="game-canvas"></canvas></div>
+<div id="crt"></div>
+<div id="vignette"></div>
+
+<!-- Retro HUD Overlay -->
+<div id="hud">
+  <div id="status-bar" class="badge">--:-- --- | YAMABUKI-CHO | <span class="yen">¥500</span></div>
+  <div id="quest-tracker" class="badge hidden"></div>
+  <div id="minimap-container" class="badge"><canvas id="minimap" width="150" height="150"></canvas></div>
+  <div id="inventory-bar" class="badge"></div>
+  <div id="toast-stack"></div>
+  <div id="action-prompt" class="badge hidden"><span class="key">E</span><span id="action-prompt-text">TALK</span></div>
+</div>
+
+<!-- Dialogue & Map Modals -->
+<div id="dialogue-box" class="hidden">
+  <div id="dlg-nameplate">???</div>
+  <div id="dlg-inner">
+    <div id="dlg-text"></div>
+    <div id="dlg-next">▼ E</div>
+  </div>
+</div>
+
+<div id="town-map-modal" class="hidden">
+  <div id="map-hint">TOWN MAP — Press <b>M</b> or <b>ESC</b> to return &nbsp;|&nbsp; <b>1-4</b> camera angles</div>
+  <div id="map-panel">
+    <h3>山吹町 YAMABUKI-CHO</h3>
+    <div id="map-angles"></div>
+    <h3 style="margin-top:18px">QUEST LOG</h3>
+    <div id="quest-log"></div>
+    <div style="margin-top:16px; font-size:12px;">
+      <button class="map-angle-btn" id="btn-unstuck">↩ Return to Kissa Sun (Unstuck)</button>
+    </div>
+  </div>
+</div>
+
+<div id="title-screen">
+  <h1>喫茶サン</h1>
+  <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
+  <div class="press-start">— PRESS E TO START —</div>
+  <div class="controls">
+    WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Run &nbsp;•&nbsp; E / SPACE: Interact<br/>
+    M / TAB: Town Map &nbsp;•&nbsp; Click dialogue to advance
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   1. AUDIO SYNTHESIZER — procedural Web Audio: cicadas, footsteps,
+      coffee pour, e-piano chords, quest chime, river rumble
+   ===================================================================== */
+const AudioSynth = {
+  ctx: null, master: null, started: false,
+  cicadaGain: null, riverGain: null, ambienceOn: false,
+
+  init() {
+    if (this.started) return;
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.55;
+    this.master.connect(this.ctx.destination);
+    this.started = true;
+    this._buildAmbience();
+    this._playAmbientChordLoop();
+  },
+
+  _noiseBuffer(seconds = 2) {
+    const len = this.ctx.sampleRate * seconds;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  },
+
+  _buildAmbience() {
+    // Cicadas: band-passed noise pulsing with an LFO
+    const cicSrc = this.ctx.createBufferSource();
+    cicSrc.buffer = this._noiseBuffer(3); cicSrc.loop = true;
+    const cicBP = this.ctx.createBiquadFilter();
+    cicBP.type = 'bandpass'; cicBP.frequency.value = 5200; cicBP.Q.value = 14;
+    this.cicadaGain = this.ctx.createGain(); this.cicadaGain.gain.value = 0.012;
+    const lfo = this.ctx.createOscillator(); lfo.frequency.value = 7.3;
+    const lfoAmt = this.ctx.createGain(); lfoAmt.gain.value = 0.008;
+    lfo.connect(lfoAmt); lfoAmt.connect(this.cicadaGain.gain);
+    cicSrc.connect(cicBP); cicBP.connect(this.cicadaGain);
+    this.cicadaGain.connect(this.master);
+    cicSrc.start(); lfo.start();
+
+    // River rumble: low-passed noise
+    const rivSrc = this.ctx.createBufferSource();
+    rivSrc.buffer = this._noiseBuffer(4); rivSrc.loop = true;
+    const rivLP = this.ctx.createBiquadFilter();
+    rivLP.type = 'lowpass'; rivLP.frequency.value = 320;
+    this.riverGain = this.ctx.createGain(); this.riverGain.gain.value = 0.02;
+    rivSrc.connect(rivLP); rivLP.connect(this.riverGain);
+    this.riverGain.connect(this.master);
+    rivSrc.start();
+  },
+
+  setRiverIntensity(v) { // louder near the river
+    if (this.riverGain) this.riverGain.gain.linearRampToValueAtTime(0.02 + v * 0.06, this.ctx.currentTime + 0.3);
+  },
+  setCicadaIntensity(v) {
+    if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
+  },
+
+  tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
+    if (!this.started) return;
+    const t = this.ctx.currentTime + when;
+    const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = freq;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+
+  footstep(wood = false) {
+    if (!this.started) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuffer(0.08);
+    const f = this.ctx.createBiquadFilter();
+    f.type = wood ? 'lowpass' : 'bandpass';
+    f.frequency.value = wood ? 220 : 700;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(wood ? 0.10 : 0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t);
+  },
+
+  coffeePour() {
+    if (!this.started) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuffer(0.9);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(2400, t + 0.8); f.Q.value = 3;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.09, t + 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t);
+  },
+
+  chime() { // quest complete
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.16, i * 0.09));
+  },
+  pickup() { this.tone(660, 0.12, 'square', 0.10); this.tone(880, 0.18, 'square', 0.10, 0.09); },
+  doorOpen() { this.tone(392, 0.14, 'sine', 0.12); this.tone(523.25, 0.2, 'sine', 0.12, 0.1); },
+
+  _chordTimer: null,
+  _playAmbientChordLoop() {
+    // Cozy electric-piano chords: Fmaj7 - Am7 - Dm7 - Gm7 loop
+    const chords = [
+      [174.61, 220.00, 261.63, 329.63],
+      [220.00, 261.63, 329.63, 392.00],
+      [146.83, 220.00, 261.63, 349.23],
+      [196.00, 233.08, 293.66, 349.23],
+    ];
+    let idx = 0;
+    const play = () => {
+      if (!this.started) return;
+      const c = chords[idx % chords.length]; idx++;
+      c.forEach((f, i) => {
+        this.tone(f, 2.6, 'sine', 0.045, i * 0.04);
+        this.tone(f * 2, 1.8, 'sine', 0.012, i * 0.04);
+      });
+    };
+    play();
+    this._chordTimer = setInterval(play, 3400);
+  }
+};
+
+/* =====================================================================
+   2. TEXTURE FACTORY — procedural canvas textures (PS1 aesthetic)
+   ===================================================================== */
+const TextureFactory = {
+  cache: {},
+
+  _make(key, w, h, draw) {
+    if (this.cache[key]) return this.cache[key];
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    draw(g, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.cache[key] = tex;
+    return tex;
+  },
+
+  asphalt() {
+    return this._make('asphalt', 64, 64, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 260; i++) {
+        g.fillStyle = Math.random() > 0.5 ? '#46484f' : '#34363c';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+      }
+    });
+  },
+
+  crosswalk() {
+    return this._make('crosswalk', 64, 64, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#e8e8e8';
+      for (let x = 2; x < 64; x += 12) g.fillRect(x, 8, 7, 48);
+      for (let i = 0; i < 120; i++) {
+        g.fillStyle = 'rgba(61,63,69,0.5)';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+      }
+    });
+  },
+
+  roadCenterLine() {
+    return this._make('roadline', 64, 16, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 16);
+      g.fillStyle = '#e0c840'; g.fillRect(0, 7, 34, 3);
+    });
+  },
+
+  grass() {
+    return this._make('grass', 64, 64, (g) => {
+      g.fillStyle = '#5a8a3c'; g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 420; i++) {
+        const shades = ['#4e7c33', '#649a44', '#6fa54c', '#547f38'];
+        g.fillStyle = shades[Math.random() * 4 | 0];
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1 + (Math.random() * 2 | 0), 1);
+      }
+    });
+  },
+
+  ricePaddy() {
+    return this._make('paddy', 64, 64, (g) => {
+      g.fillStyle = '#7ab04a'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#8fc45c'; g.lineWidth = 1;
+      for (let y = 2; y < 64; y += 5) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke();
+      }
+      for (let i = 0; i < 100; i++) {
+        g.fillStyle = '#9ad066';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 2);
+      }
+    });
+  },
+
+  water() {
+    return this._make('water', 64, 64, (g) => {
+      g.fillStyle = '#2e6a8f'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = 'rgba(160,220,240,0.5)'; g.lineWidth = 1;
+      for (let i = 0; i < 10; i++) {
+        const y = Math.random() * 64 | 0;
+        g.beginPath(); g.moveTo(0, y);
+        for (let x = 0; x <= 64; x += 8) g.lineTo(x, y + (Math.random() * 3 - 1.5 | 0));
+        g.stroke();
+      }
+      for (let i = 0; i < 60; i++) {
+        g.fillStyle = 'rgba(200,235,250,0.35)';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 2, 1);
+      }
+    });
+  },
+
+  wood(dark = false) {
+    return this._make('wood' + dark, 64, 64, (g) => {
+      const base = dark ? '#5a3a22' : '#9a6b3f';
+      g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+      for (let y = 0; y < 64; y += 8) {
+        g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y, 64, 1);
+        for (let i = 0; i < 10; i++) {
+          g.fillStyle = 'rgba(0,0,0,0.06)';
+          g.fillRect(Math.random() * 64 | 0, y + 2 + (Math.random() * 5 | 0), 8 + Math.random() * 20 | 0, 1);
+        }
+      }
+    });
+  },
+
+  tatami() {
+    return this._make('tatami', 64, 64, (g) => {
+      g.fillStyle = '#b8a86a'; g.fillRect(0, 0, 64, 64);
+      for (let y = 0; y < 64; y += 3) {
+        g.fillStyle = y % 6 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.05)';
+        g.fillRect(0, y, 64, 1);
+      }
+      g.fillStyle = '#3a5a3a';
+      g.fillRect(0, 0, 3, 64); g.fillRect(61, 0, 3, 64);
+    });
+  },
+
+  tile(color = '#cfd8dc') {
+    return this._make('tile' + color, 64, 64, (g) => {
+      g.fillStyle = color; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = 'rgba(0,0,0,0.25)';
+      for (let x = 0; x <= 64; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 64); g.stroke(); }
+      for (let y = 0; y <= 64; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
+      for (let i = 0; i < 60; i++) {
+        g.fillStyle = 'rgba(0,0,0,0.05)';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 2, 2);
+      }
+    });
+  },
+
+  brick() {
+    return this._make('brick', 64, 64, (g) => {
+      g.fillStyle = '#8a4a3a'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#a05a46';
+      for (let y = 0; y < 64; y += 8) {
+        const off = (y / 8) % 2 ? 8 : 0;
+        for (let x = -8; x < 64; x += 16) g.fillRect(x + off + 1, y + 1, 14, 6);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.15)';
+      for (let i = 0; i < 50; i++) g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+    });
+  },
+
+  plaster(color = '#e8dcc0') {
+    return this._make('plaster' + color, 64, 64, (g) => {
+      g.fillStyle = color; g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 220; i++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+      }
+      g.fillStyle = 'rgba(90,70,50,0.5)';
+      for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 1);
+    });
+  },
+
+  corrugated() {
+    return this._make('corrugated', 64, 64, (g) => {
+      g.fillStyle = '#9aa4ac'; g.fillRect(0, 0, 64, 64);
+      for (let x = 0; x < 64; x += 6) {
+        g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x, 0, 2, 64);
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, 0, 2, 64);
+      }
+    });
+  },
+
+  roofTile() {
+    return this._make('rooftile', 64, 64, (g) => {
+      g.fillStyle = '#4a5a6e'; g.fillRect(0, 0, 64, 64);
+      for (let y = 0; y < 64; y += 10) {
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, y, 64, 2);
+        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y + 2, 64, 2);
+      }
+    });
+  },
+
+  shoji() {
+    return this._make('shoji', 64, 64, (g) => {
+      g.fillStyle = '#f2ecd8'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#7a5a38'; g.lineWidth = 2;
+      for (let x = 0; x <= 64; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 64); g.stroke(); }
+      for (let y = 0; y <= 64; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
+      g.lineWidth = 4; g.strokeRect(0, 0, 64, 64);
+    });
+  },
+
+  sign(text, bg = '#2a3a2a', fg = '#ffe9b0', w = 128, h = 48, font = 26) {
+    return this._make('sign:' + text + bg, w, h, (g) => {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6);
+      g.fillStyle = fg; g.font = `bold ${font}px 'Courier New', monospace`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, w / 2, h / 2 + 1);
+    });
+  },
+
+  noren(char, bg = '#2a4a7a') {
+    return this._make('noren' + char + bg, 64, 64, (g) => {
+      g.fillStyle = bg; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#fff'; g.font = "bold 40px serif";
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(char, 32, 34);
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, 60, 64, 4);
+    });
+  },
+
+  awning() {
+    return this._make('awning', 64, 32, (g) => {
+      for (let x = 0; x < 64; x += 8) {
+        g.fillStyle = (x / 8) % 2 ? '#e8e0cc' : '#3a7a4a';
+        g.fillRect(x, 0, 8, 32);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, 28, 64, 4);
+    });
+  },
+
+  vending() {
+    return this._make('vending', 64, 128, (g) => {
+      g.fillStyle = '#b02828'; g.fillRect(0, 0, 64, 128);
+      g.fillStyle = '#f0f0f0'; g.fillRect(6, 8, 52, 62);
+      const cols = ['#e04040', '#4080e0', '#40c060', '#e0a020', '#9040c0', '#e07020'];
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) {
+        g.fillStyle = cols[(r * 5 + c) % 6];
+        g.fillRect(9 + c * 10, 12 + r * 20, 7, 14);
+      }
+      g.fillStyle = '#301010'; g.fillRect(8, 80, 48, 14);
+      g.fillStyle = '#802020'; g.fillRect(6, 100, 52, 22);
+      g.fillStyle = '#fff'; g.font = 'bold 9px monospace'; g.textAlign = 'center';
+      g.fillText('ドリンク', 32, 90);
+    });
+  },
+
+  fujiMural() {
+    return this._make('fujimural', 128, 64, (g) => {
+      const sky = g.createLinearGradient(0, 0, 0, 64);
+      sky.addColorStop(0, '#7ab0d8'); sky.addColorStop(1, '#d8e8f0');
+      g.fillStyle = sky; g.fillRect(0, 0, 128, 64);
+      g.fillStyle = '#5a6a8a';
+      g.beginPath(); g.moveTo(24, 64); g.lineTo(64, 12); g.lineTo(104, 64); g.closePath(); g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath(); g.moveTo(52, 28); g.lineTo(64, 12); g.lineTo(76, 28);
+      g.lineTo(70, 24); g.lineTo(64, 30); g.lineTo(58, 24); g.closePath(); g.fill();
+      g.fillStyle = '#4a7a4a'; g.fillRect(0, 56, 128, 8);
+    });
+  },
+
+  chalkboard() {
+    return this._make('chalk', 64, 96, (g) => {
+      g.fillStyle = '#6a4a2a'; g.fillRect(0, 0, 64, 96);
+      g.fillStyle = '#20301f'; g.fillRect(5, 5, 54, 86);
+      g.fillStyle = '#e8e8d8'; g.font = 'bold 10px monospace'; g.textAlign = 'center';
+      g.fillText('MENU', 32, 20);
+      g.font = '8px monospace';
+      g.fillText('DRIP ¥350', 32, 36); g.fillText('CAFE ¥400', 32, 48);
+      g.fillText('PARFAIT', 32, 60); g.fillText('¥450', 32, 70);
+    });
+  },
+
+  timetable() {
+    return this._make('timetable', 96, 64, (g) => {
+      g.fillStyle = '#e8e4d0'; g.fillRect(0, 0, 96, 64);
+      g.fillStyle = '#b02828'; g.fillRect(0, 0, 96, 12);
+      g.fillStyle = '#fff'; g.font = 'bold 9px monospace'; g.textAlign = 'center';
+      g.fillText('山吹駅 YAMABUKI', 48, 9);
+      g.fillStyle = '#333'; g.font = '7px monospace'; g.textAlign = 'left';
+      const rows = ['6:12  SAKURA', '8:45  LOCAL ', '12:03 LOCAL ', '17:30  LOCAL ', '19:55  LOCAL '];
+      rows.forEach((r, i) => g.fillText(r, 8, 24 + i * 9));
+    });
+  },
+};
+
+/* =====================================================================
+   3. TEMPORARY PHASE-1 SCENE (replaced by world builder in later phases)
+   ===================================================================== */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setSize(480, 270, false);
+renderer.shadowMap.enabled = false;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ffd9a8');
+scene.fog = new THREE.FogExp2('#ffd9a8', 0.012);
+
+const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 300);
+camera.position.set(8, 6, 12);
+camera.lookAt(0, 0, 0);
+
+const sun = new THREE.DirectionalLight('#ffdfba', 1.6);
+sun.position.set(-30, 45, 20);
+scene.add(sun);
+scene.add(new THREE.AmbientLight('#c0d0ff', 0.75));
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshLambertMaterial({ map: TextureFactory.grass() })
+);
+ground.material.map.repeat.set(40, 40);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const testBox = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 2, 2),
+  new THREE.MeshLambertMaterial({ map: TextureFactory.wood(), flatShading: true })
+);
+testBox.position.y = 1;
+scene.add(testBox);
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  testBox.rotation.y += dt * 0.6;
+  renderer.render(scene, camera);
+}
+animate();
+
+// == PHASE_MARKER_2_3_4_5 ==
+</script>
+</body>
+</html>
