@@ -1715,6 +1715,12 @@ function buildCafe1F() {
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.09, 7), flatMat('#f0ece0'));
       cup.position.set(EX + cx, EY + 0.795, -2.55); s.add(cup);
     }
+    // nested stack of spare cups on the counter beside the machine
+    for (let i = 0; i < 5; i++) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.09, 7),
+        flatMat(i % 2 ? '#e8e2d2' : '#f0ece0'));
+      cup.position.set(EX - 0.53, EY + 0.05 + i * 0.055, -2.62); s.add(cup);
+    }
   }
   // red bar stools in front of the counter
   [-2.4, -1.4, -0.4, 0.6].forEach((sx) => barStool(s, sx, -1.35));
