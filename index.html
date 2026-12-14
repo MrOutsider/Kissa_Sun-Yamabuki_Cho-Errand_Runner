@@ -1052,8 +1052,9 @@ function buildTown() {
   paveSeg(-15.5, 4.8, 23, SW); paveSeg(38.5, 4.8, 69, SW);
   kerb(-15.65, -4.06, 22.7, 0.22); kerb(38.65, -4.06, 68.7, 0.22);
   kerb(-15.65, 4.06, 22.7, 0.22); kerb(38.65, 4.06, 68.7, 0.22);
-  // Station Rd (N-S, z -85..45): west strip gaps around the attached row house
-  paveSeg(-4.8, -50.15, SW, 69.7); paveSeg(-4.8, -7.15, SW, 3.1); paveSeg(-4.8, 25.3, SW, 39.4);
+  // Station Rd (N-S, z -85..45): west strip continuous (the old row house
+  // that forced a gap here was removed)
+  paveSeg(-4.8, -45.3, SW, 79.4); paveSeg(-4.8, 25.3, SW, 39.4);
   paveSeg(4.8, -45.3, SW, 79.4); paveSeg(4.8, 25.3, SW, 39.4);
   kerb(-4.06, -44.65, 0.22, 80.7); kerb(-4.06, 24.65, 0.22, 40.7);
   kerb(4.06, -44.65, 0.22, 80.7); kerb(4.06, 24.65, 0.22, 40.7);
