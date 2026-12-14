@@ -669,7 +669,8 @@ function buildTown() {
     awn.rotation.x = 0.28;
     const signM = new THREE.MeshBasicMaterial({ map: TextureFactory.sign('COFFEE', '#2a5a3a', '#ffe9b0', 128, 36, 22) });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
-    sign.position.set(x, 3.55, z + d / 2 + 0.12); scene.add(sign);
+    // hung on the balcony railing so the balcony doesn't block it
+    sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
     // KISSA SUN vertical sign
     const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.3),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('喫茶サン', '#7a2a1a', '#ffe9b0', 48, 128, 20) }));
@@ -1044,8 +1045,11 @@ function buildInteriors() {
 
 function registerInterior(name, scene, spawnZ = 3.6, townSpawn = { x: 0, z: 0, ry: 0 }) {
   World.scenes[name] = { scene, spawn: { x: 0, z: spawnZ, ry: Math.PI }, outdoor: false };
+  // Prepend the LEAVE door but KEEP any doors the room already pushed
+  // (e.g. cafe stairs up, apartment balcony / stairs down).
+  const extra = World.doors[name] || [];
   World.doors[name] = [{ x: 0, z: 4.6, r: 1.5, label: 'LEAVE', dest: 'town',
-    sx: townSpawn.x, sz: townSpawn.z, sr: townSpawn.ry }];
+    sx: townSpawn.x, sz: townSpawn.z, sr: townSpawn.ry }, ...extra];
 }
 
 // ---- interior furniture helpers (ref-art pass) ----
@@ -1426,6 +1430,35 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
 
+/* ---------- Mouse look: pointer lock (click) or click-drag fallback ---------- */
+let mouseDrag = null;
+function applyMouseLook(dx, dy) {
+  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
+  Cam.yaw -= dx * 0.0042;
+  Cam.pitch = Math.max(0.10, Math.min(1.30, Cam.pitch + dy * 0.0032));
+  Cam.manual = true;
+}
+canvas.addEventListener('mousedown', (e) => {
+  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
+  mouseDrag = { x: e.clientX, y: e.clientY };
+  if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+    try { canvas.requestPointerLock(); } catch (err) { /* not available; drag still works */ }
+  }
+});
+window.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement === canvas) {
+    applyMouseLook(e.movementX || 0, e.movementY || 0);
+  } else if (mouseDrag) {
+    applyMouseLook(e.clientX - mouseDrag.x, e.clientY - mouseDrag.y);
+    mouseDrag = { x: e.clientX, y: e.clientY };
+  }
+});
+window.addEventListener('mouseup', () => { mouseDrag = null; });
+window.addEventListener('wheel', (e) => {
+  if (!gameStarted || UI.Map.open) return;
+  Cam.dist = Math.max(2.5, Math.min(Cam.maxDist, Cam.dist + e.deltaY * 0.005));
+}, { passive: true });
+
 /* ---------- Player: low-poly child with backpack ---------- */
 function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColor = '#5a3a22') {
   const g = new THREE.Group();
@@ -1533,11 +1566,20 @@ NPC_DEFS.forEach((def) => {
 
 /* ---------- Camera Controller ---------- */
 const Cam = {
-  yaw: Math.PI, pitch: 0.42, dist: 7, height: 4.4,
+  yaw: Math.PI, pitch: 0.42, dist: 7.5, maxDist: 14,
+  manual: false, // true once the player has used mouse look
   pos: new THREE.Vector3(-12, 5, 4),
   look: new THREE.Vector3(-12, 1, -4),
   shake: 0,
 };
+
+// Orbit-camera position for the current yaw/pitch/dist around a world point.
+function camDesired(p, outdoor = World.scenes[currentSceneName].outdoor) {
+  const hr = Cam.dist * Math.cos(Cam.pitch);
+  let hy = 1.2 + Cam.dist * Math.sin(Cam.pitch);
+  if (!outdoor) hy = Math.min(hy, 2.9); // stay under the indoor ceiling
+  return new THREE.Vector3(p.x + Math.sin(Cam.yaw) * hr, hy, p.z + Math.cos(Cam.yaw) * hr);
+}
 
 function lerpAngle(a, b, t) {
   let d = (b - a) % (Math.PI * 2);
@@ -1547,13 +1589,12 @@ function lerpAngle(a, b, t) {
 }
 
 function updateCamera(dt, outdoor) {
-  Cam.dist = outdoor ? 7.5 : 4.6;
-  Cam.height = outdoor ? 4.6 : 3.0;
-  const targetYaw = Player.facing + Math.PI; // behind player
-  Cam.yaw = lerpAngle(Cam.yaw, targetYaw, 1 - Math.pow(0.02, dt));
   const p = Player.mesh.position;
-  const fx = Math.sin(Cam.yaw), fz = Math.cos(Cam.yaw);
-  const desired = new THREE.Vector3(p.x + fx * Cam.dist, Cam.height, p.z + fz * Cam.dist);
+  if (!Cam.manual) {
+    const targetYaw = Player.facing + Math.PI; // behind player
+    Cam.yaw = lerpAngle(Cam.yaw, targetYaw, 1 - Math.pow(0.02, dt));
+  }
+  const desired = camDesired(p, outdoor);
   Cam.pos.lerp(desired, 1 - Math.pow(0.001, dt));
   Cam.look.lerp(new THREE.Vector3(p.x, 1.2, p.z), 1 - Math.pow(0.0005, dt));
   camera.position.copy(Cam.pos);
@@ -1610,10 +1651,12 @@ function switchScene(name, sx, sz, sr) {
   Player.mesh.position.set(sx ?? target.spawn.x, 0, sz ?? target.spawn.z);
   Player.facing = sr ?? target.spawn.ry;
   Player.mesh.rotation.y = Player.facing;
-  // teleport camera instantly
-  const fx = Math.sin(Player.facing + Math.PI), fz = Math.cos(Player.facing + Math.PI);
+  // teleport camera instantly behind the player, back to auto-follow
+  Cam.manual = false;
+  Cam.dist = target.outdoor ? 7.5 : 4.6;
+  Cam.maxDist = target.outdoor ? 14 : 6.5;
   Cam.yaw = Player.facing + Math.PI;
-  Cam.pos.set(Player.mesh.position.x + fx * Cam.dist, Cam.height, Player.mesh.position.z + fz * Cam.dist);
+  Cam.pos.copy(camDesired(Player.mesh.position));
   Cam.look.set(Player.mesh.position.x, 1.2, Player.mesh.position.z);
   AudioSynth.doorOpen();
 }
@@ -1756,6 +1799,9 @@ function animate() {
 
   if (gameStarted && !UI.Dialogue.active && !UI.Map.open) {
     updatePlayer(dt);
+  }
+  if ((UI.Dialogue.active || UI.Map.open) && document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock(); // free the cursor for UI clicks
   }
   if (gameStarted) GameLoop.tick(dt, !UI.Dialogue.active && !UI.Map.open);
   updateFocus();

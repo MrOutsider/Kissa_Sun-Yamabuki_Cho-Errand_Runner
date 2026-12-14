@@ -834,7 +834,8 @@ function buildTown() {
     awn.rotation.x = 0.28;
     const signM = new THREE.MeshBasicMaterial({ map: TextureFactory.sign('COFFEE', '#2a5a3a', '#ffe9b0', 128, 36, 22) });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
-    sign.position.set(x, 3.55, z + d / 2 + 0.12); scene.add(sign);
+    // hung on the balcony railing so the balcony doesn't block it
+    sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
     // KISSA SUN vertical sign
     const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.3),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('喫茶サン', '#7a2a1a', '#ffe9b0', 48, 128, 20) }));
