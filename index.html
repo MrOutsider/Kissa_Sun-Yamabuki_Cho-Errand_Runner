@@ -118,13 +118,12 @@
       linear-gradient(rgba(8,10,22,0.08) 0%, rgba(8,10,22,0.42) 100%);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     color:#ffe9c4; text-align:center; cursor:pointer; overflow:hidden; }
-  /* rising sun disc behind the title */
-  #title-screen::before { content:''; position:absolute; left:50%; top:30%;
-    width:340px; height:340px; transform:translate(-50%,-50%); border-radius:50%;
-    background:radial-gradient(circle, rgba(255,190,90,0.5) 0%, rgba(255,140,60,0.28) 45%, transparent 70%);
-    animation:sunPulse 5s ease-in-out infinite; pointer-events:none; }
-  @keyframes sunPulse { 0%,100% { opacity:0.8; transform:translate(-50%,-50%) scale(1); }
-    50% { opacity:1; transform:translate(-50%,-50%) scale(1.06); } }
+  /* UI panel behind the title words so they read over the town */
+  #title-screen .title-panel { position:relative; display:flex; flex-direction:column;
+    align-items:center; background:rgba(8,10,20,0.72);
+    border:1px solid rgba(255,217,160,0.30); border-radius:18px;
+    padding:30px 54px; box-shadow:0 12px 44px rgba(0,0,0,0.55),
+      inset 0 1px 0 rgba(255,255,255,0.08); }
   #title-screen h1 { position:relative; font-size:64px; letter-spacing:10px; color:#ffdf9a;
     text-shadow:0 0 24px rgba(255,170,60,0.55), 3px 3px 0 #7a3a10, 7px 7px 0 rgba(0,0,0,0.55);
     margin-bottom:10px; }
@@ -134,10 +133,8 @@
   #title-screen .press-start { position:relative; font-size:18px; margin-top:30px;
     color:#ffe9c4; animation:blink 1.2s steps(2) infinite;
     text-shadow:0 0 10px rgba(255,213,74,0.5); }
-  #title-screen .controls { position:relative; margin-top:34px; font-size:12px; color:#9fb0d0;
-    line-height:2.0; background:rgba(10,12,24,0.55); border:1px solid rgba(120,140,190,0.35);
-    border-radius:10px; padding:14px 26px;
-    box-shadow:0 6px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08); }
+  #title-screen .controls { position:relative; margin-top:26px; font-size:12px; color:#9fb0d0;
+    line-height:2.0; border-top:1px solid rgba(120,140,190,0.35); padding:12px 6px 0; }
 
   /* ============ 3. TOWN MAP MODAL ============ */
   /* 960x540 design surface, scaled by JS to the game render box */
@@ -183,7 +180,7 @@
 <div id="vignette"></div>
 
 <!-- Retro HUD Overlay -->
-<div id="hud">
+<div id="hud" class="hidden">
   <div id="status-bar" class="badge">--:-- --- | YAMABUKI-CHO | <span class="yen">¥500</span></div>
   <div id="quest-tracker" class="badge hidden"></div>
   <div id="coffee-wrap" class="badge hidden">☕ COFFEE <div id="coffee-bar-bg"><div id="coffee-bar"></div></div></div>
@@ -215,13 +212,15 @@
 </div>
 
 <div id="title-screen">
-  <h1>喫茶サン</h1>
-  <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
-  <div class="press-start">— CLICK TO START —</div>
-  <div class="controls">
-    WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Run &nbsp;•&nbsp; E / SPACE: Interact<br/>
-    MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
-    M / TAB: Town Map &nbsp;•&nbsp; Click dialogue to advance
+  <div class="title-panel">
+    <h1>喫茶サン</h1>
+    <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
+    <div class="press-start">— CLICK TO START —</div>
+    <div class="controls">
+      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Run &nbsp;•&nbsp; E / SPACE: Interact<br/>
+      MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
+      M / TAB: Town Map &nbsp;•&nbsp; Click dialogue to advance
+    </div>
   </div>
 </div>
 
@@ -3192,6 +3191,7 @@ function startGame() {
   Cam.look.set(0, 0, -10);
   AudioSynth.init();
   AudioSynth.coinInsert();
+  document.getElementById('hud').classList.remove('hidden');
   // coin sound first; the CRT power-on animation swaps over to the town
   setTimeout(() => {
     document.getElementById('title-screen').classList.add('hidden');
