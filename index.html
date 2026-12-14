@@ -1532,7 +1532,6 @@ function buildTown() {
   // --- Ref-map layout: buildings lining the streets ---
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
   rowHouse(scene, -21.5, -12, 5.5, 7, 0);        // attached neighbor west of cafe
-  rowHouse(scene, 8.3, -13, 5, 5, 2);            // between cafe and post office (clear of Station Rd)
   rowHouse(scene, -8, -24, 5, 5, 3);             // up Station Road
   rowHouse(scene, 8.2, -26, 5, 4.5, 4);            // up Station Road, east side
   // South side of Cafe Street (filling gaps between services)
@@ -2027,6 +2026,20 @@ function buildPostOffice() {
   B(s, 0.55, 0.35, 0.42, flatMat('#e8c020'), 2.2, 1.18, -2.0);
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), flatMat('#d8b040'));
   bell.position.set(-1.2, 1.02, -1.75); s.add(bell);
+  // stationery & supplies shelving: envelopes on the east wall unit,
+  // boxed stationery + wrapped parcels on the south wall unit
+  {
+    const envCols = ['#f0ece0', '#e8d8b8', '#d0e0f0', '#f0d0d0', '#e0f0d8'];
+    B(s, 0.6, 1.9, 3.2, flatMat('#e6e2d6'), 5.5, 0.95, 1.9, { solid: true });
+    for (let tier = 0; tier < 3; tier++)
+      for (let i = 0; i < 6; i++)
+        B(s, 0.3, 0.3, 0.42, flatMat(envCols[(i + tier) % 5]), 5.1, 0.75 + tier * 0.55, 0.7 + i * 0.46);
+    const boxCols = ['#d8b060', '#b8905a', '#c8a870', '#e0c890', '#a88850'];
+    B(s, 2.8, 1.9, 0.55, flatMat('#e6e2d6'), -3.6, 0.95, 4.55, { solid: true });
+    for (let tier = 0; tier < 3; tier++)
+      for (let i = 0; i < 5; i++)
+        B(s, 0.42, 0.3, 0.3, flatMat(boxCols[(i + tier) % 5]), -4.7 + i * 0.55, 0.75 + tier * 0.55, 4.15);
+  }
   // stamp display board on the west wall
   B(s, 0.06, 1.3, 1.7, flatMat('#f0ece0'), -5.8, 1.9, 1.5);
   const stampCols = ['#d06060', '#60a0d0', '#60b070', '#d0a040', '#a070c0', '#e08040'];
