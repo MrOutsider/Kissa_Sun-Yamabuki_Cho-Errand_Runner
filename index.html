@@ -1046,9 +1046,10 @@ function buildInteriors() {
   buildStationRoom();
 }
 
-function registerInterior(name, scene, spawnZ = 3.6) {
+function registerInterior(name, scene, spawnZ = 3.6, townSpawn = { x: 0, z: 0, ry: 0 }) {
   World.scenes[name] = { scene, spawn: { x: 0, z: spawnZ, ry: Math.PI }, outdoor: false };
-  World.doors[name] = [{ x: 0, z: 4.6, r: 1.5, label: 'LEAVE', dest: 'town', sx: 0, sz: 0, sr: 0 }];
+  World.doors[name] = [{ x: 0, z: 4.6, r: 1.5, label: 'LEAVE', dest: 'town',
+    sx: townSpawn.x, sz: townSpawn.z, sr: townSpawn.ry }];
 }
 
 function buildCafe1F() {
@@ -1079,7 +1080,7 @@ function buildCafe1F() {
   for (let i = 0; i < 6; i++) B(s, 1.4, 0.25, 0.5, M('wood', 1, 1), 5.8, 0.13 + i * 0.25, -1.5 - i * 0.5);
   if (!World.doors.cafe1f) World.doors.cafe1f = [];
   World.doors.cafe1f.push({ x: 5.8, z: -0.5, r: 1.5, label: 'GO UP TO 2F', dest: 'apartment2f', sx: 0, sz: 2.5, sr: 0 });
-  registerInterior('cafe1f', s);
+  registerInterior('cafe1f', s, 3.6, { x: -13.6, z: -6.2, ry: 0 });
 }
 
 function buildApartment2F() {
@@ -1103,7 +1104,7 @@ function buildApartment2F() {
     new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BALECONY', '#5a3a1a', '#ffe9b0', 96, 20, 12) }));
   bsign.position.set(0, 2.35, -4.4); s.add(bsign);
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
-  World.doors.apartment2f.push({ x: 0, z: -3.6, r: 1.4, label: 'BALCONY / TOWN', dest: 'town', sx: -13.6, sz: -5.6, sr: Math.PI });
+  World.doors.apartment2f.push({ x: 0, z: -3.6, r: 1.4, label: 'BALCONY / TOWN', dest: 'town', sx: -13.6, sz: -5.6, sr: 0 });
   // stairs down
   for (let i = 0; i < 6; i++) B(s, 1.2, 0.25, 0.5, M('wood', 1, 1), 5, 0.13 + i * 0.25, 1.0 + i * 0.5);
   World.doors.apartment2f.push({ x: 5, z: 0.2, r: 1.4, label: 'GO DOWN TO CAFE', dest: 'cafe1f', sx: 5.4, sz: 0.5, sr: 0 });
@@ -1135,7 +1136,7 @@ function buildMart() {
   B(s, 2.8, 0.5, 0.8, flatMat('#d8c8a0'), 3, 1.15, 4.2);
   s.userData.martCounter = { x: 3, z: 3.2 };
   s.userData.milkSpot = { x: 6.0, z: -2 };
-  registerInterior('mart', s);
+  registerInterior('mart', s, 3.6, { x: 24.6, z: 8.2, ry: Math.PI });
 }
 
 function buildPostOffice() {
@@ -1155,7 +1156,7 @@ function buildPostOffice() {
     B(s, sz, sz, sz, flatMat('#b8905a'), px, py + sz / 2 - (py > 1 ? 0.5 : 0), pz, i < 3 ? { solid: true } : {});
   });
   s.userData.parcelSpot = { x: 3.5, z: -2.4 };
-  registerInterior('postoffice', s);
+  registerInterior('postoffice', s, 3.6, { x: 14, z: -8.7, ry: 0 });
 }
 
 function buildSento() {
@@ -1183,7 +1184,7 @@ function buildSento() {
     B(s, 0.5, 0.15, 0.5, flatMat('#a0c0d0'), 6.4, 0.75, z);
   }
   s.userData.sentoSpot = { x: 3.5, z: 2 };
-  registerInterior('sento', s);
+  registerInterior('sento', s, 3.6, { x: -22, z: 8.2, ry: Math.PI });
 }
 
 function buildStationRoom() {
@@ -1206,9 +1207,379 @@ function buildStationRoom() {
   B(s, 2.5, 1.0, 0.8, M('wood', 2, 1), 0, 0.5, -3.6, { solid: true });
   B(s, 2.5, 1.0, 0.06, flatMat('#c8dce8'), 0, 1.6, -3.6);
   s.userData.ticketWindow = { x: 0, z: -2.6 };
-  registerInterior('station', s);
+  registerInterior('station', s, 3.6, { x: -71, z: -35.2, ry: Math.PI });
 }
 
 /* ---- Build the whole world ---- */
 buildTown();
 buildInteriors();// == PHASE_MARKER_2_3_4_5 ==
+/* =====================================================================
+   4. ENTITY MANAGER — Player child, town NPCs, follow camera, input
+   ===================================================================== */
+
+/* ---------- Input ---------- */
+const Keys = {};
+let gameStarted = false;
+window.addEventListener('keydown', (e) => {
+  Keys[e.code] = true;
+  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!gameStarted) { startGame(); return; }
+  if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
+    if (UI.Dialogue.active) UI.Dialogue.advance();
+    else if (!UI.Map.open) UI.interact();
+  }
+  if (e.code === 'KeyM' || e.code === 'Tab') {
+    if (!UI.Dialogue.active) UI.toggleMap();
+  }
+  if (e.code === 'Escape') {
+    if (UI.Map.open) UI.toggleMap();
+  }
+  if (UI.Map.open && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+    UI.Map.setAngle(parseInt(e.code.slice(-1)) - 1);
+  }
+});
+window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
+
+/* ---------- Player: low-poly child with backpack ---------- */
+function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColor = '#5a3a22') {
+  const g = new THREE.Group();
+  const skin = flatMat('#e8b890');
+  // legs (pivot groups at hip)
+  const legs = [];
+  [-0.13, 0.13].forEach((ox) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 0.52, 0);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.16), skin);
+    leg.position.y = -0.2;
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.24), flatMat('#d0d0d0'));
+    shoe.position.set(0, -0.44, 0.03);
+    pivot.add(leg, shoe);
+    g.add(pivot); legs.push(pivot);
+  });
+  // torso (white t-shirt) + shorts
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.26), flatMat(shirtColor));
+  torso.position.y = 0.78;
+  const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.25), flatMat(shortsColor));
+  shorts.position.y = 0.56;
+  g.add(torso, shorts);
+  // arms (pivot at shoulder)
+  const arms = [];
+  [-0.29, 0.29].forEach((ox) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 0.98, 0);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.12), flatMat(shirtColor));
+    arm.position.y = -0.18;
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), skin);
+    hand.position.y = -0.4;
+    pivot.add(arm, hand);
+    g.add(pivot); arms.push(pivot);
+  });
+  // head + hair
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.28), skin);
+  head.position.y = 1.22;
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.32), flatMat(hairColor));
+  hair.position.y = 1.36;
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.1), flatMat(hairColor));
+  hairBack.position.set(0, 1.26, -0.13);
+  g.add(head, hair, hairBack);
+  // signature brown leather backpack
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.18), flatMat('#7a4a28'));
+  pack.position.set(0, 0.85, -0.22);
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.2), flatMat('#6a3c20'));
+  flap.position.set(0, 1.0, -0.22);
+  g.add(pack, flap);
+  g.userData.limbs = { arms, legs };
+  return g;
+}
+
+const Player = {
+  mesh: makeChildMesh(),
+  radius: 0.38,
+  walkPhase: 0,
+  stepDist: 0,
+  speed: 0,
+  running: false,
+  energy: 100,
+  facing: 0, // radians, model faces +Z at 0
+};
+Player.mesh.position.set(-12, 0, -4);
+Player.mesh.rotation.y = Math.PI;
+World.scenes.town.scene.add(Player.mesh);
+
+/* ---------- NPCs ---------- */
+const NPC_DEFS = [
+  { id: 'master',   scene: 'cafe1f',      x: 0,    z: -3.8, name: 'マスター Master',  shirt: '#e8e0d0', hat: '#ffffff' },
+  { id: 'clerk',    scene: 'mart',        x: 3,    z: 5.2,  name: '店員 Clerk',        shirt: '#e07020', hat: '#e07020' },
+  { id: 'postmaster', scene: 'postoffice', x: 0,   z: -3.2, name: '局長 Postmaster',   shirt: '#20408a', hat: '#20408a' },
+  { id: 'attendant', scene: 'station',    x: 2.2,  z: -3.8, name: '駅員 Attendant',    shirt: '#303a4a', hat: '#303a4a' },
+  { id: 'stationmaster', scene: 'town',   x: -60,  z: -38,  name: '駅長 Station Master', shirt: '#303a4a', hat: '#303a4a' },
+  { id: 'nurse',    scene: 'town',        x: 8.5,  z: 9.5,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050' },
+  { id: 'grandma',  scene: 'town',        x: -19,  z: 9.0,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null },
+  { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null },
+];
+
+function makeNPCMesh(def) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.0, 7), flatMat(def.shirt));
+  body.position.y = 0.62;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flatMat('#e8b890'));
+  head.position.y = 1.35;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), flatMat('#3a3a3a'));
+  hair.position.y = 1.38;
+  g.add(body, head, hair);
+  if (def.hat) {
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.12, 8), flatMat(def.hat));
+    hat.position.y = 1.55;
+    g.add(hat);
+  }
+  g.userData.id = def.id;
+  return g;
+}
+
+const NPCs = {};
+NPC_DEFS.forEach((def) => {
+  const mesh = makeNPCMesh(def);
+  mesh.position.set(def.x, 0, def.z);
+  mesh.rotation.y = def.scene === 'town' ? 0 : Math.PI;
+  World.scenes[def.scene].scene.add(mesh);
+  NPCs[def.id] = { ...def, mesh, talkR: 2.5 };
+});
+
+/* ---------- Camera Controller ---------- */
+const Cam = {
+  yaw: Math.PI, pitch: 0.42, dist: 7, height: 4.4,
+  pos: new THREE.Vector3(-12, 5, 4),
+  look: new THREE.Vector3(-12, 1, -4),
+  shake: 0,
+};
+
+function lerpAngle(a, b, t) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+function updateCamera(dt, outdoor) {
+  Cam.dist = outdoor ? 7.5 : 4.6;
+  Cam.height = outdoor ? 4.6 : 3.0;
+  const targetYaw = Player.facing + Math.PI; // behind player
+  Cam.yaw = lerpAngle(Cam.yaw, targetYaw, 1 - Math.pow(0.02, dt));
+  const p = Player.mesh.position;
+  const fx = Math.sin(Cam.yaw), fz = Math.cos(Cam.yaw);
+  const desired = new THREE.Vector3(p.x + fx * Cam.dist, Cam.height, p.z + fz * Cam.dist);
+  Cam.pos.lerp(desired, 1 - Math.pow(0.001, dt));
+  Cam.look.lerp(new THREE.Vector3(p.x, 1.2, p.z), 1 - Math.pow(0.0005, dt));
+  camera.position.copy(Cam.pos);
+  if (Cam.shake > 0) {
+    Cam.shake = Math.max(0, Cam.shake - dt);
+    camera.position.x += (Math.random() - 0.5) * 0.03;
+    camera.position.y += (Math.random() - 0.5) * 0.03;
+  }
+  camera.lookAt(Cam.look);
+}
+
+/* ---------- AABB collision resolution ---------- */
+function resolveCollisions(scene, pos, radius) {
+  const cols = scene.userData.colliders || [];
+  for (const c of cols) {
+    const x1 = c.x1 - radius, x2 = c.x2 + radius;
+    const z1 = c.z1 - radius, z2 = c.z2 + radius;
+    if (pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) {
+      const dx1 = pos.x - x1, dx2 = x2 - pos.x;
+      const dz1 = pos.z - z1, dz2 = z2 - pos.z;
+      const m = Math.min(dx1, dx2, dz1, dz2);
+      if (m === dx1) pos.x = x1;
+      else if (m === dx2) pos.x = x2;
+      else if (m === dz1) pos.z = z1;
+      else pos.z = z2;
+    }
+  }
+  // NPC circle obstacles
+  for (const id in NPCs) {
+    const n = NPCs[id];
+    if (n.scene !== currentSceneName) continue;
+    const dx = pos.x - n.x, dz = pos.z - n.z;
+    const d2 = dx * dx + dz * dz, minD = radius + 0.45;
+    if (d2 < minD * minD && d2 > 0.0001) {
+      const d = Math.sqrt(d2);
+      pos.x = n.x + (dx / d) * minD;
+      pos.z = n.z + (dz / d) * minD;
+    }
+  }
+}
+
+/* ---------- Scene Manager ---------- */
+let currentSceneName = 'town';
+let currentScene = World.scenes.town.scene;
+
+function switchScene(name, sx, sz, sr) {
+  const target = World.scenes[name];
+  if (!target) return;
+  currentSceneName = name;
+  currentScene = target.scene;
+  Player.mesh.position.set(sx ?? target.spawn.x, 0, sz ?? target.spawn.z);
+  Player.facing = sr ?? target.spawn.ry;
+  Player.mesh.rotation.y = Player.facing;
+  // teleport camera instantly
+  const fx = Math.sin(Player.facing + Math.PI), fz = Math.cos(Player.facing + Math.PI);
+  Cam.yaw = Player.facing + Math.PI;
+  Cam.pos.set(Player.mesh.position.x + fx * Cam.dist, Cam.height, Player.mesh.position.z + fz * Cam.dist);
+  Cam.look.set(Player.mesh.position.x, 1.2, Player.mesh.position.z);
+  AudioSynth.doorOpen();
+}
+
+/* ---------- Player update: movement, animation, footsteps ---------- */
+function updatePlayer(dt) {
+  const scene = currentScene;
+  const outdoor = World.scenes[currentSceneName].outdoor;
+
+  // input vector relative to camera yaw
+  let ix = 0, iz = 0;
+  if (Keys['KeyW'] || Keys['ArrowUp']) iz -= 1;
+  if (Keys['KeyS'] || Keys['ArrowDown']) iz += 1;
+  if (Keys['KeyA'] || Keys['ArrowLeft']) ix -= 1;
+  if (Keys['KeyD'] || Keys['ArrowRight']) ix += 1;
+  const hasInput = (ix !== 0 || iz !== 0);
+
+  const wantRun = (Keys['ShiftLeft'] || Keys['ShiftRight'] || Keys['KeyK']) && Player.energy > 5;
+  Player.running = wantRun && hasInput;
+  const maxSpeed = Player.running ? 6.2 : 3.1;
+
+  if (hasInput) {
+    // rotate input by camera yaw (camera looks from behind)
+    const cy = Math.cos(Cam.yaw), sy = Math.sin(Cam.yaw);
+    // camera forward on XZ: (-sin(yaw), -cos(yaw)) since cam sits behind at +yaw
+    const fwdX = -Math.sin(Cam.yaw), fwdZ = -Math.cos(Cam.yaw);
+    const rightX = -fwdZ, rightZ = fwdX;
+    let mx = fwdX * -iz + rightX * ix;
+    let mz = fwdZ * -iz + rightZ * ix;
+    const len = Math.hypot(mx, mz);
+    mx /= len; mz /= len;
+    Player.mesh.position.x += mx * maxSpeed * dt;
+    Player.mesh.position.z += mz * maxSpeed * dt;
+    Player.speed = maxSpeed;
+    Player.facing = lerpAngle(Player.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0001, dt));
+    Player.mesh.rotation.y = Player.facing;
+  } else {
+    Player.speed = 0;
+  }
+
+  // energy drain/regen
+  if (Player.running) Player.energy = Math.max(0, Player.energy - dt * 7);
+  else Player.energy = Math.min(100, Player.energy + dt * 4);
+
+  // collisions
+  resolveCollisions(scene, Player.mesh.position, Player.radius);
+
+  // limb-swing animation tied to velocity
+  const m = Player.mesh;
+  if (Player.speed > 0) {
+    Player.walkPhase += dt * Player.speed * 2.4;
+    const s = Math.sin(Player.walkPhase) * (Player.running ? 0.85 : 0.55);
+    const { arms, legs } = m.userData.limbs;
+    arms[0].rotation.x = s; arms[1].rotation.x = -s;
+    legs[0].rotation.x = -s; legs[1].rotation.x = s;
+    m.position.y = Math.abs(Math.sin(Player.walkPhase)) * 0.06;
+    // footsteps
+    Player.stepDist += Player.speed * dt;
+    const stepLen = Player.running ? 1.5 : 1.2;
+    if (Player.stepDist > stepLen) {
+      Player.stepDist = 0;
+      AudioSynth.footstep(!outdoor);
+    }
+  } else {
+    const { arms, legs } = m.userData.limbs;
+    arms[0].rotation.x *= 0.85; arms[1].rotation.x *= 0.85;
+    legs[0].rotation.x *= 0.85; legs[1].rotation.x *= 0.85;
+    m.position.y = 0;
+  }
+
+  // ambience intensity
+  if (outdoor) {
+    const riverDist = Math.abs(Player.mesh.position.x + 35);
+    AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 25));
+    AudioSynth.setCicadaIntensity(0.7);
+  } else {
+    AudioSynth.setRiverIntensity(0);
+    AudioSynth.setCicadaIntensity(0.05);
+  }
+}
+
+/* ---------- Focus / interaction detection ---------- */
+let focus = null; // {type:'door'|'npc'|'obj', label, ref}
+
+function updateFocus() {
+  focus = null;
+  const p = Player.mesh.position;
+  const doors = World.doors[currentSceneName] || [];
+  let best = null, bestD = 1e9;
+  for (const d of doors) {
+    const dist = Math.hypot(p.x - d.x, p.z - d.z);
+    if (dist < d.r && dist < bestD) { best = { type: 'door', label: d.label, ref: d }; bestD = dist; }
+  }
+  for (const id in NPCs) {
+    const n = NPCs[id];
+    if (n.scene !== currentSceneName) continue;
+    const dist = Math.hypot(p.x - n.x, p.z - n.z);
+    if (dist < n.talkR && dist < bestD) { best = { type: 'npc', label: 'TALK', ref: n }; bestD = dist; }
+  }
+  // interactive objects registered per scene
+  const objs = currentScene.userData.interactiveObjects || [];
+  for (const o of objs) {
+    const dist = Math.hypot(p.x - o.x, p.z - o.z);
+    if (dist < (o.r || 1.8) && dist < bestD) { best = { type: 'obj', label: o.label, ref: o }; bestD = dist; }
+  }
+  focus = best;
+}
+
+// interactive objects (vending machine, sleep futon, counters, etc.)
+World.scenes.town.scene.userData.interactiveObjects = [
+  { x: World.scenes.town.scene.userData.vendingMachine.x, z: World.scenes.town.scene.userData.vendingMachine.z, label: 'USE VENDING MACHINE', id: 'vending' },
+];
+World.scenes.cafe1f.scene.userData.interactiveObjects = [
+  { ...World.scenes.cafe1f.scene.userData.coffeeCounter, label: 'CHECK ON MASTER', id: 'coffeeCounter' },
+];
+World.scenes.apartment2f.scene.userData.interactiveObjects = [
+  { ...World.scenes.apartment2f.scene.userData.sleepSpot, label: 'SLEEP (END DAY)', id: 'sleep' },
+];
+World.scenes.mart.scene.userData.interactiveObjects = [
+  { ...World.scenes.mart.scene.userData.milkSpot, label: 'GRAB MILK & SUGAR', id: 'milk' },
+];
+World.scenes.postoffice.scene.userData.interactiveObjects = [
+  { ...World.scenes.postoffice.scene.userData.parcelSpot, label: 'GRAB PARCEL', id: 'parcel' },
+];
+World.scenes.sento.scene.userData.interactiveObjects = [
+  { ...World.scenes.sento.scene.userData.sentoSpot, label: 'REST AT SENTO', id: 'sentoRest' },
+];
+World.scenes.station.scene.userData.interactiveObjects = [
+  { ...World.scenes.station.scene.userData.ticketWindow, label: 'TICKET WINDOW', id: 'tickets' },
+];
+
+/* =====================================================================
+   8. MAIN LOOP (Phase 3 version — full UI/quest wiring arrives later)
+   ===================================================================== */
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const t = clock.elapsedTime;
+
+  if (gameStarted && !UI.Dialogue.active && !UI.Map.open) {
+    updatePlayer(dt);
+  }
+  updateFocus();
+  UI.updatePrompt(focus);
+  updateCamera(dt, World.scenes[currentSceneName].outdoor);
+  World.animated.forEach((a) => a.update(dt, t));
+  renderer.render(currentScene, camera);
+}
+animate();
+
+function startGame() {
+  if (gameStarted) return;
+  gameStarted = true;
+  AudioSynth.init();
+  document.getElementById('title-screen').classList.add('hidden');
+}
+document.getElementById('title-screen').addEventListener('click', startGame);// == PHASE_MARKER_4_5 ==
