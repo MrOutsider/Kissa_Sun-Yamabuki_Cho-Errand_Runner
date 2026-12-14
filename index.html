@@ -299,17 +299,6 @@ const AudioSynth = {
     if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
   },
 
-  // Japanese level-crossing bell (fumikiri): the rapid metallic double-tone
-  // clatter that rings while a train passes the crossing
-  crossingBell() {
-    if (!this.started) return;
-    for (let i = 0; i < 10; i++) {
-      const w = i * 0.11;
-      this.tone(1850, 0.06, 'square', 0.07, w);
-      this.tone(2780, 0.05, 'square', 0.05, w);
-    }
-  },
-
   // arcade coin slot: slot clunk, coin ping, rattle down the mechanism, thud
   coinInsert() {
     if (!this.started) return;
@@ -1031,9 +1020,14 @@ function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false, rot = 0, fe
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   scene.add(g);
-  // axis-aligned collider for the rotated footprint
-  const cc = Math.abs(Math.cos(rot)), ss = Math.abs(Math.sin(rot));
-  solid(scene, w * cc + d * ss, w * ss + d * cc, x, z);
+  // rotated houses get a true oriented-box collider hugging the walls; an
+  // axis-aligned box would block invisible space at every corner
+  if (rot) {
+    scene.userData.colliders.push({ obb: true, ox: x, oz: z, hw: w / 2, hd: d / 2,
+      cos: Math.cos(rot), sin: Math.sin(rot) });
+  } else {
+    solid(scene, w, d, x, z);
+  }
   mapRect(x, z, w, d, '#a89878');
 }
 
@@ -1097,14 +1091,16 @@ function trashBin(scene, x, z, color = '#3a6a4a') {
 }
 
 function roadSign(scene, x, z) {
-  // post stops where the sign begins — the pole never crosses the plate
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), flatMat('#8a8a92'));
-  post.position.set(x, 0.75, z); scene.add(post);
+  // American-style stop sign: the pole stands BEHIND the plate (plate face
+  // offset towards the viewer so no sliver of pole pokes through), octagonal
+  // red plate carrying the Japanese stop symbol 止
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 6), flatMat('#8a8a92'));
+  post.position.set(x, 1.0, z); scene.add(post);
   const plate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8),
-    new THREE.MeshLambertMaterial({ color: '#c02828', side: THREE.DoubleSide }));
-  plate.position.set(x, 1.92, z); scene.add(plate);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.02), flatMat('#ffffff'));
-  bar.position.set(x, 1.92, z + 0.012); scene.add(bar);
+    new THREE.MeshLambertMaterial({ map: TextureFactory.sign('止', '#c02828', '#ffffff', 96, 96, 64), side: THREE.DoubleSide }));
+  plate.rotation.z = Math.PI / 8; // flat edge on top, like a real stop sign
+  plate.position.set(x, 1.92, z + 0.08);
+  scene.add(plate);
   solid(scene, 0.2, 0.2, x, z);
 }
 
@@ -2822,6 +2818,22 @@ function resolveCollisions(scene, pos, radius) {
   for (const c of cols) {
     // y-aware colliders (e.g. balcony railings) only block at their height
     if (c.yLo !== undefined && (pos.y < c.yLo || pos.y > c.yHi)) continue;
+    if (c.obb) {
+      // oriented box: work in the box's local frame, push out on the shallow
+      // local axis, then rotate the correction back to world space
+      const dx = pos.x - c.ox, dz = pos.z - c.oz;
+      let lx = c.cos * dx - c.sin * dz;
+      let lz = c.sin * dx + c.cos * dz;
+      const ex = c.hw + radius, ez = c.hd + radius;
+      if (lx > -ex && lx < ex && lz > -ez && lz < ez) {
+        const px = ex - Math.abs(lx), pz = ez - Math.abs(lz);
+        if (px < pz) lx = lx >= 0 ? ex : -ex;
+        else lz = lz >= 0 ? ez : -ez;
+        pos.x = c.ox + lx * c.cos + lz * c.sin;
+        pos.z = c.oz - lx * c.sin + lz * c.cos;
+      }
+      continue;
+    }
     const x1 = c.x1 - radius, x2 = c.x2 + radius;
     const z1 = c.z1 - radius, z2 = c.z2 + radius;
     if (pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) {
@@ -2875,7 +2887,6 @@ function switchScene(name, sx, sz, sr, sy) {
 }
 
 /* ---------- Player update: movement, animation, footsteps ---------- */
-let trainChimeTimer = 6; // first platform chime a few seconds after spawn
 function updatePlayer(dt) {
   const scene = currentScene;
   const outdoor = World.scenes[currentSceneName].outdoor;
@@ -2962,16 +2973,6 @@ function updatePlayer(dt) {
     const riverDist = Math.abs(Player.mesh.position.x + 35);
     AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 30));
     AudioSynth.setCicadaIntensity(0.7);
-    const pp = Player.mesh.position;
-    const trainDist = Math.hypot(pp.x + 78, pp.z + 31); // rail car at (-78, -31)
-    // the crossing bell clatters now and then while you're near the tracks
-    if (trainDist < 25) {
-      trainChimeTimer -= dt;
-      if (trainChimeTimer <= 0) {
-        AudioSynth.crossingBell();
-        trainChimeTimer = 18 + Math.random() * 8;
-      }
-    }
   } else {
     AudioSynth.setRiverIntensity(0);
     AudioSynth.setCicadaIntensity(0.05);

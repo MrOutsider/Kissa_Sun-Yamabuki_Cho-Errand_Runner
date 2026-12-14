@@ -202,6 +202,21 @@ T('scene switch restores auto-follow', () => {
   switchScene('cafe1f', 0, 3.6, 0);
   assert.strictEqual(Cam.manual, false);
 });
+T('rotated house obb blocks inside', () => {
+  // house at (5,-79) rot -0.62: local (1,1) is world (5.233,-77.605),
+  // inside the rotated walls — the resolver must shove the player out
+  switchScene('town', 5.233, -77.605, 0);
+  step(2);
+  const p = Player.mesh.position;
+  assert.ok(Math.hypot(p.x - 5.233, p.z + 77.605) > 1.0, 'player stuck inside obb');
+});
+T('rotated house obb leaves corner free', () => {
+  // old bounding-box collider blocked this corner; the obb must not
+  switchScene('town', 7.9, -76.5, 0);
+  step(2);
+  const p = Player.mesh.position;
+  assert.ok(Math.hypot(p.x - 7.9, p.z + 76.5) < 0.01, 'corner wrongly blocked');
+});
 
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);
