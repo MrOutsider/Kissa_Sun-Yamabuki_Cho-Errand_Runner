@@ -1188,17 +1188,18 @@ function buildTown() {
   groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, -30, 0.02);   // North Lane
   groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, 40, 0.02);    // South Road west
   groundPlane(scene, 33.5, 8, M('asphalt', 6, 1), 20.75, 40, 0.02); // South Road east
+  groundPlane(scene, 7.5, 8, M('asphalt', 1, 1), -55.75, 0, 0.02); // West Rd x Cafe St crossing patch
   groundPlane(scene, 52.5, 8, roadMat, 30.25, 0, 0.02);  // Cafe St east of Station Rd
   // asphalt apron links: roads stop at the ring outer edge and these short
   // plates carry them over the paving ring to the island disc, so the pale
   // ring never paints itself on top of a carriageway
-  groundPlane(scene, 1.5, 8, M('asphalt', 1, 1), -60.75, 0, 0.034);
-  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 57.5, 0, 0.034);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, -64.5, 0.034);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, 44.5, 0.034);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, -35.5, 0.034);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, 35.5, 0.034);
-  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 38.5, 40, 0.034);
+  groundPlane(scene, 2, 8, M('asphalt', 1, 1), -60.5, 0, 0.04); // reaches over the ring annulus band
+  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 57.5, 0, 0.04);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, -64.5, 0.04);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, 44.5, 0.04);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, -35.5, 0.04);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, 35.5, 0.04);
+  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 38.5, 40, 0.04);
   // roundabouts: paving ring with an asphalt disc on top
   for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]]) {
     const ring = new THREE.Mesh(new THREE.CircleGeometry(8.5, 28), M('paving', 5, 5));
