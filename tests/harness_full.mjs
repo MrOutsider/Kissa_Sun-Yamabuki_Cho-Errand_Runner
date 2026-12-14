@@ -225,6 +225,21 @@ T('player inside river is pushed out', () => {
   assert.ok(Math.abs(p.x + 35) > 5.0, 'pushed out of river collider, x=' + p.x.toFixed(1));
 });
 
+console.log('== bridge sidewalks ==');
+switchScene('town', -26, 6.4, -Math.PI / 2); step(2);
+Cam.yaw = Math.PI / 2; // walk west along the bridge's south sidewalk
+T('sidewalk rides the camber, not the river', () => {
+  key('KeyW'); step(120);
+  const midY = Player.baseY;
+  const midX = Player.mesh.position.x;
+  step(220); rel('KeyW');
+  const p = Player.mesh.position;
+  console.log('     mid x=', midX.toFixed(1), 'y=', midY.toFixed(2), '-> end x=', p.x.toFixed(1));
+  assert.ok(midX > -40 && midX < -30, 'sampled on the deck, x=' + midX.toFixed(1));
+  assert.ok(midY > 0.2, 'riding the camber on the sidewalk, y=' + midY.toFixed(2));
+  assert.ok(p.x < -40, 'crossed to the west bank, x=' + p.x.toFixed(1));
+});
+
 console.log('== interior door blocks the void ==');
 switchScene('mart', 0, 3.6, 0); step(2);
 Player.mesh.position.set(0, 0, 3); step(2);
