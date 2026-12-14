@@ -625,9 +625,9 @@ function B(scene, w, h, d, material, x, y, z, opts = {}) {
   return m;
 }
 
-function solid(scene, w, d, x, z) {
+function solid(scene, w, d, x, z, yLo, yHi) {
   if (!scene.userData.colliders) scene.userData.colliders = [];
-  scene.userData.colliders.push({ x1: x - w / 2, z1: z - d / 2, x2: x + w / 2, z2: z + d / 2 });
+  scene.userData.colliders.push({ x1: x - w / 2, z1: z - d / 2, x2: x + w / 2, z2: z + d / 2, yLo, yHi });
 }
 
 function newScene(bgColor, fogDensity) {
@@ -741,9 +741,9 @@ function streetLamp(scene, x, z) {
   solid(scene, 0.3, 0.3, x, z);
 }
 
-function addTownDoor(scene, x, z, label, dest, sx, sz, sr, r = 1.6) {
+function addTownDoor(scene, x, z, label, dest, sx, sz, sr, ty = 0, r = 1.6, sy = 0) {
   if (!World.doors.town) World.doors.town = [];
-  World.doors.town.push({ x, z, r, label, dest, sx, sz, sr });
+  World.doors.town.push({ x, z, r, label, dest, sx, sz, sr, ty, sy });
 }
 
 function mapRect(x, z, w, d, c, label) { World.mapRects.push({ x, z, w, d, c, label }); }
@@ -890,14 +890,26 @@ function buildTown() {
     ven.position.set(x - 3.6, 0.95, z + d / 2 + 0.6); scene.add(ven);
     solid(scene, 1.0, 0.8, x - 3.6, z + d / 2 + 0.6);
     scene.userData.vendingMachine = { x: x - 3.6, z: z + d / 2 + 1.4 };
-    // ground-floor door to the player's 2F room, right under the balcony
-    B(scene, 1.1, 2.1, 0.12, M('wood', 1, 2), x, 1.05, z + d / 2 + 0.1);
-    const roomSign = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 0.08),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('MY ROOM', '#7a2a1a', '#ffe9b0', 96, 24, 12) }));
-    roomSign.position.set(x, 2.45, z + d / 2 + 0.12); scene.add(roomSign);
+    // side railings so the balcony reads as enclosed (east side left open
+    // at the ladder); invisible y-aware colliders keep the player on it
+    for (const lz of [-0.7, 0.0]) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x - 2.95, 3.85, z + d / 2 + 0.8 + lz);
+    B(scene, 0.1, 0.1, 1.6, M('wood', 3, 1), x - 2.95, 4.25, z + d / 2 + 0.8);
+    B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + 2.95, 3.85, z + d / 2 + 0.35);
+    B(scene, 0.1, 0.1, 0.75, M('wood', 3, 1), x + 2.95, 4.25, z + d / 2 + 0.45);
+    solid(scene, 6.3, 0.15, x, z + d / 2 + 1.55, 3.3, 5.0);        // south rail
+    solid(scene, 0.15, 1.8, x - 3.02, z + d / 2 + 0.8, 3.3, 5.0);  // west rail
+    solid(scene, 0.15, 0.8, x + 3.02, z + d / 2 + 0.4, 3.3, 5.0);  // east rail (wall side)
+    // wooden ladder from the sidewalk up to the balcony (east end)
+    for (const lz of [-0.3, 0.3]) B(scene, 0.07, 4.1, 0.07, M('wood', 1, 1), x + 3.15, 2.05, z + d / 2 + 0.8 + lz);
+    for (let i = 0; i < 7; i++) B(scene, 0.05, 0.05, 0.66, M('wood', 1, 1), x + 3.15, 0.5 + i * 0.5, z + d / 2 + 0.8);
+    // the balcony itself: walkable footprint + triggers, all height-gated
+    scene.userData.balcony = { x1: x - 3.1, x2: x + 3.15, z1: z + d / 2 - 0.2, z2: z + d / 2 + 1.7, y: 3.44 };
+    // (x, z, label, dest, sx, sz, sr, triggerHeight, radius, spawnHeight)
+    addTownDoor(scene, x, z + d / 2 + 0.3, 'ENTER MY ROOM', 'apartment2f', 0, -3.3, 0, 3.44, 1.3);
+    addTownDoor(scene, x + 3.2, z + d / 2 + 0.9, 'CLIMB UP TO BALCONY', 'town', x + 1.8, z + d / 2 + 1.0, 0, 0, 1.1, 3.44);
+    addTownDoor(scene, x + 3.2, z + d / 2 + 0.25, 'CLIMB DOWN', 'town', x + 3.2, z + d / 2 + 2.6, 0.6, 3.44, 1.0);
     mapRect(x, z, w, d, '#c8a060', 'Kissa Sun');
     addTownDoor(scene, x - 1.6, z + d / 2 + 1.2, 'ENTER KISSA SUN', 'cafe1f', 0, 4.2, Math.PI);
-    addTownDoor(scene, x, z + d / 2 + 0.6, 'GO UP TO MY ROOM', 'apartment2f', 0, -3.3, 0, 1.5);
   }
 
   // --- Yamabuki Post Office (14, -14), faces +Z ---
@@ -1391,8 +1403,8 @@ function buildApartment2F() {
   poster(s, -5.85, 1.9, -1.0, '#d8a060', Math.PI / 2);
   ceilingLamp(s, 0, 0, H, '#ffedc8', 0.65);
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
-  // sliding glass doors lead outside — onto the street under the cafe balcony
-  World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUTSIDE', dest: 'town', sx: -12, sz: -5.0, sr: 0 });
+  // sliding glass doors lead out onto the balcony above the cafe
+  World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT ONTO BALCONY', dest: 'town', sx: -10.2, sz: -7.0, sy: 3.44, sr: 0 });
   // stair hatch down to the cafe: a framed floor opening (no protruding
   // staircase cluttering the room)
   const sdDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
@@ -1709,6 +1721,7 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
 const Player = {
   mesh: makeChildMesh(),
   radius: 0.38,
+  baseY: 0,          // floor height (0 = ground, 3.44 = cafe balcony)
   walkPhase: 0,
   stepDist: 0,
   speed: 0,
@@ -1771,7 +1784,7 @@ const Cam = {
 // Orbit-camera position for the current yaw/pitch/dist around a world point.
 function camDesired(p, outdoor = World.scenes[currentSceneName].outdoor) {
   const hr = Cam.dist * Math.cos(Cam.pitch);
-  let hy = 1.2 + Cam.dist * Math.sin(Cam.pitch);
+  let hy = p.y + 1.2 + Cam.dist * Math.sin(Cam.pitch);
   if (!outdoor) hy = Math.min(hy, 2.9); // stay under the indoor ceiling
   return new THREE.Vector3(p.x + Math.sin(Cam.yaw) * hr, hy, p.z + Math.cos(Cam.yaw) * hr);
 }
@@ -1791,7 +1804,7 @@ function updateCamera(dt, outdoor) {
   }
   const desired = camDesired(p, outdoor);
   Cam.pos.lerp(desired, 1 - Math.pow(0.001, dt));
-  Cam.look.lerp(new THREE.Vector3(p.x, 1.2, p.z), 1 - Math.pow(0.0005, dt));
+  Cam.look.lerp(new THREE.Vector3(p.x, p.y + 1.2, p.z), 1 - Math.pow(0.0005, dt));
   camera.position.copy(Cam.pos);
   if (Cam.shake > 0) {
     Cam.shake = Math.max(0, Cam.shake - dt);
@@ -1805,6 +1818,8 @@ function updateCamera(dt, outdoor) {
 function resolveCollisions(scene, pos, radius) {
   const cols = scene.userData.colliders || [];
   for (const c of cols) {
+    // y-aware colliders (e.g. balcony railings) only block at their height
+    if (c.yLo !== undefined && (pos.y < c.yLo || pos.y > c.yHi)) continue;
     const x1 = c.x1 - radius, x2 = c.x2 + radius;
     const z1 = c.z1 - radius, z2 = c.z2 + radius;
     if (pos.x > x1 && pos.x < x2 && pos.z > z1 && pos.z < z2) {
@@ -1835,7 +1850,7 @@ function resolveCollisions(scene, pos, radius) {
 let currentSceneName = 'town';
 let currentScene = World.scenes.town.scene;
 
-function switchScene(name, sx, sz, sr) {
+function switchScene(name, sx, sz, sr, sy) {
   const target = World.scenes[name];
   if (!target) return;
   currentSceneName = name;
@@ -1843,7 +1858,8 @@ function switchScene(name, sx, sz, sr) {
   // re-parent the player mesh into the target scene (Three.js objects
   // can only live in one scene graph at a time)
   target.scene.add(Player.mesh);
-  Player.mesh.position.set(sx ?? target.spawn.x, 0, sz ?? target.spawn.z);
+  Player.baseY = sy ?? 0;
+  Player.mesh.position.set(sx ?? target.spawn.x, Player.baseY, sz ?? target.spawn.z);
   Player.facing = sr ?? target.spawn.ry;
   Player.mesh.rotation.y = Player.facing;
   // teleport camera instantly behind the player, back to auto-follow
@@ -1852,7 +1868,7 @@ function switchScene(name, sx, sz, sr) {
   Cam.maxDist = target.outdoor ? 14 : 6.5;
   Cam.yaw = Player.facing + Math.PI;
   Cam.pos.copy(camDesired(Player.mesh.position));
-  Cam.look.set(Player.mesh.position.x, 1.2, Player.mesh.position.z);
+  Cam.look.set(Player.mesh.position.x, Player.baseY + 1.2, Player.mesh.position.z);
   AudioSynth.doorOpen();
 }
 
@@ -1907,7 +1923,7 @@ function updatePlayer(dt) {
     const { arms, legs } = m.userData.limbs;
     arms[0].rotation.x = s; arms[1].rotation.x = -s;
     legs[0].rotation.x = -s; legs[1].rotation.x = s;
-    m.position.y = Math.abs(Math.sin(Player.walkPhase)) * 0.06;
+    m.position.y = Player.baseY + Math.abs(Math.sin(Player.walkPhase)) * 0.06;
     // footsteps
     Player.stepDist += Player.speed * dt;
     const stepLen = Player.running ? 1.5 : 1.2;
@@ -1919,7 +1935,16 @@ function updatePlayer(dt) {
     const { arms, legs } = m.userData.limbs;
     arms[0].rotation.x *= 0.85; arms[1].rotation.x *= 0.85;
     legs[0].rotation.x *= 0.85; legs[1].rotation.x *= 0.85;
-    m.position.y = 0;
+    m.position.y = Player.baseY;
+  }
+
+  // safety net: never stand in mid-air (stepped off the balcony edge, etc.)
+  if (Player.baseY > 0) {
+    const p = Player.mesh.position;
+    const b = currentScene.userData.balcony;
+    const onBalcony = currentSceneName === 'town' && b &&
+      p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2;
+    if (!onBalcony) Player.baseY = 0;
   }
 
   // ambience intensity
@@ -1942,6 +1967,8 @@ function updateFocus() {
   const doors = World.doors[currentSceneName] || [];
   let best = null, bestD = 1e9;
   for (const d of doors) {
+    // elevated triggers (balcony) only fire at the right height
+    if (Math.abs((d.ty || 0) - p.y) > 1.5) continue;
     const dist = Math.hypot(p.x - d.x, p.z - d.z);
     if (dist < d.r && dist < bestD) { best = { type: 'door', label: d.label, ref: d }; bestD = dist; }
   }
@@ -1954,6 +1981,7 @@ function updateFocus() {
   // interactive objects registered per scene
   const objs = currentScene.userData.interactiveObjects || [];
   for (const o of objs) {
+    if (Math.abs((o.ty || 0) - p.y) > 1.5) continue;
     const dist = Math.hypot(p.x - o.x, p.z - o.z);
     if (dist < (o.r || 1.8) && dist < bestD) { best = { type: 'obj', label: o.label, ref: o }; bestD = dist; }
   }
@@ -2235,7 +2263,7 @@ const UI = {
     if (!focus) return;
     if (focus.type === 'door') {
       const d = focus.ref;
-      switchScene(d.dest, d.sx, d.sz, d.sr);
+      switchScene(d.dest, d.sx, d.sz, d.sr, d.sy);
       refreshTracker();
     } else if (focus.type === 'npc') {
       focus.ref.onTalk();

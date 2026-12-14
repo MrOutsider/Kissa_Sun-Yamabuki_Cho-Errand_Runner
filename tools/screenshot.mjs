@@ -103,6 +103,8 @@ const shots = [
   // Ground-level street view (like the reference stills)
   { name: 'street_cafe_st', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [-4, 2.2, 2], look: [-13, 2, -9] },
+  { name: 'street_balcony', scene: 'town', fov: 66, w: 480, h: 270,
+    pos: [-14.2, 5.2, -6.4], look: [2, 1.0, 12] },
   { name: 'street_bridge', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [-29, 2.6, 8], look: [-40, 0.6, -3] },
   { name: 'street_station', scene: 'town', fov: 60, w: 480, h: 270,

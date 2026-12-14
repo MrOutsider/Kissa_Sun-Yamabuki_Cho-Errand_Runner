@@ -248,21 +248,47 @@ T('stairs lead up to the apartment', () => {
 });
 Player.mesh.position.set(0, 0, -3.9); step(2); updateFocus();
 T('sliding door trigger is reachable', () => {
-  assert.ok(focus && focus.label === 'STEP OUTSIDE', 'focus=' + (focus && focus.label));
+  assert.ok(focus && focus.label === 'STEP OUT ONTO BALCONY', 'focus=' + (focus && focus.label));
 });
 UI.interact(); step(2);
-T('sliding door goes outside into town', () => {
+T('sliding door steps out onto the town balcony', () => {
   assert.strictEqual(currentSceneName, 'town');
+  assert.ok(Math.abs(Player.mesh.position.y - 3.44) < 0.01, 'y=' + Player.mesh.position.y);
 });
-Player.mesh.position.set(-12, 0, -7.0); step(2); updateFocus();
-T('room door under the town balcony is reachable', () => {
-  assert.ok(focus && focus.label === 'GO UP TO MY ROOM', 'focus=' + (focus && focus.label));
+Player.mesh.position.set(-12, 3.44, -7.0); step(2); updateFocus();
+T('balcony door prompt is reachable from the balcony', () => {
+  assert.ok(focus && focus.label === 'ENTER MY ROOM', 'focus=' + (focus && focus.label));
 });
 UI.interact(); step(2);
-T('town door leads back into the room', () => {
+T('balcony door leads into the room', () => {
   assert.strictEqual(currentSceneName, 'apartment2f');
+  assert.ok(Player.mesh.position.y < 0.01);
 });
-Player.mesh.position.set(5, 0, 0.2); step(2); updateFocus();
+// ground level: the ladder is the only way up; the room door is balcony-only
+switchScene('town', -8.8, -7.0, 0); step(2); updateFocus();
+T('ladder prompt is reachable from the street', () => {
+  assert.ok(focus && focus.label === 'CLIMB UP TO BALCONY', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('ladder leads up to the balcony', () => {
+  assert.strictEqual(currentSceneName, 'town');
+  assert.ok(Math.abs(Player.mesh.position.y - 3.44) < 0.01, 'y=' + Player.mesh.position.y);
+});
+Player.mesh.position.set(-9.3, 3.44, -7.3); step(2); updateFocus();
+T('climb down prompt is reachable on the balcony', () => {
+  assert.ok(focus && focus.label === 'CLIMB DOWN', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('climb down returns to the street', () => {
+  assert.strictEqual(currentSceneName, 'town');
+  assert.ok(Player.mesh.position.y < 0.01, 'y=' + Player.mesh.position.y);
+});
+// height gating: street-level prompts stay hidden while up on the balcony
+Player.mesh.position.set(-12, 3.44, -7.0); step(2); updateFocus();
+T('cafe door prompt does not fire from the balcony', () => {
+  assert.ok(!focus || focus.label !== 'ENTER KISSA SUN', 'focus=' + (focus && focus.label));
+});
+switchScene('apartment2f', 5, 0.2, 0); step(2); updateFocus();
 T('stairs-down trigger is reachable', () => {
   assert.ok(focus && focus.label === 'GO DOWN TO CAFE', 'focus=' + (focus && focus.label));
 });
