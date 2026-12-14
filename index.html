@@ -1004,13 +1004,13 @@ function parkedCar(scene, x, z, color, rot = 0) {
   B(g, 0.9, 0.1, 0.72, flatMat(color), -0.08, 0.98, 0);        // roof
   for (const [wx, wz] of [[-0.55, 0.42], [0.55, 0.42], [-0.55, -0.42], [0.55, -0.42]])
     B(g, 0.3, 0.3, 0.12, flatMat('#1a1a1a'), wx, 0.15, wz);    // wheels
-  g.scale.set(3, 3, 3); // chunky plan-scale cars
+  g.scale.set(1.5, 1.5, 1.5); // half the size of the 3x pass — still chunkier than stock
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   scene.add(g);
-  // solid collider for the scaled footprint (5.1 x 2.7 m before rotation)
+  // solid collider for the scaled footprint (2.55 x 1.35 m before rotation)
   const cc = Math.abs(Math.cos(rot)), ss = Math.abs(Math.sin(rot));
-  const L = 1.7 * 3, W = 0.9 * 3;
+  const L = 1.7 * 1.5, W = 0.9 * 1.5;
   solid(scene, L * cc + W * ss, L * ss + W * cc, x, z);
 }
 
@@ -1762,7 +1762,7 @@ function buildTown() {
   parkedCar(scene, 12.5, 33, '#e8e8e0');
   parkedCar(scene, 28, 33, '#b03030');
   parkedCar(scene, 36.5, 33, '#e8e8e0');
-  parkedCar(scene, 54, 25, '#4080a0');
+  parkedCar(scene, 52.5, 25, '#4080a0');
   parkedCar(scene, 18, 46, '#e8e8e0');
   parkedCar(scene, 28, 46, '#b03030');
   parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
