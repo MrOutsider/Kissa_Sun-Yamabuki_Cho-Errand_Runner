@@ -1209,8 +1209,11 @@ function buildInteriors() {
 
 function registerInterior(name, scene, spawnZ = 3.6, townSpawn = { x: 0, z: 0, ry: 0 }) {
   World.scenes[name] = { scene, spawn: { x: 0, z: spawnZ, ry: Math.PI }, outdoor: false };
+  // Prepend the LEAVE door but KEEP any doors the room already pushed
+  // (e.g. cafe stairs up, apartment balcony / stairs down).
+  const extra = World.doors[name] || [];
   World.doors[name] = [{ x: 0, z: 4.6, r: 1.5, label: 'LEAVE', dest: 'town',
-    sx: townSpawn.x, sz: townSpawn.z, sr: townSpawn.ry }];
+    sx: townSpawn.x, sz: townSpawn.z, sr: townSpawn.ry }, ...extra];
 }
 
 // ---- interior furniture helpers (ref-art pass) ----

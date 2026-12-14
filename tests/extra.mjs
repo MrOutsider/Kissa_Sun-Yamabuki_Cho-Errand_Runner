@@ -94,6 +94,29 @@ T('LEAVE prompt is reachable at the door', () => {
   assert.ok(focus && focus.label === 'LEAVE', 'focus=' + (focus && focus.label));
 });
 
+console.log('== stairs / balcony triggers survive registerInterior ==');
+switchScene('cafe1f', 0, 3.6, 0); step(2);
+Player.mesh.position.set(5.8, 0, -0.5); step(2); updateFocus();
+T('cafe stair trigger is reachable', () => {
+  assert.ok(focus && focus.label === 'GO UP TO 2F', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('stairs lead up to the apartment', () => {
+  assert.strictEqual(currentSceneName, 'apartment2f');
+});
+Player.mesh.position.set(0, 0, -3.6); step(2); updateFocus();
+T('balcony trigger is reachable', () => {
+  assert.ok(focus && focus.label === 'BALCONY / TOWN', 'focus=' + (focus && focus.label));
+});
+Player.mesh.position.set(5, 0, 0.2); step(2); updateFocus();
+T('stairs-down trigger is reachable', () => {
+  assert.ok(focus && focus.label === 'GO DOWN TO CAFE', 'focus=' + (focus && focus.label));
+});
+UI.interact(); step(2);
+T('stairs-down lead back to the cafe', () => {
+  assert.strictEqual(currentSceneName, 'cafe1f');
+});
+
 console.log('== mouse look ==');
 switchScene('town', 0, 20, 0); step(2);
 const yaw0 = Cam.yaw;
