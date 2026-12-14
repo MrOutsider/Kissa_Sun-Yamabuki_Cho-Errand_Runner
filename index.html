@@ -1298,8 +1298,12 @@ function buildTown() {
   paveSeg(-17.4, -36.4, 17.2, SW);
   // station access footpath: West Road ring -> platform
   paveSeg(-66.65, -35, 3.7, 3);
-  kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, 5, 0.22, 62);
-  kerb(4.06, -48.75, 0.22, 29.5); kerb(4.06, 5, 0.22, 62);
+  // Station Rd kerbs stop at the Cafe St crossing — no kerb runs through
+  // the intersection asphalt where the sidewalks turn the corner
+  kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, -17.4, 0.22, 17.2);
+  kerb(-4.06, 22.4, 0.22, 27.2);
+  kerb(4.06, -48.75, 0.22, 29.5); kerb(4.06, -17.4, 0.22, 17.2);
+  kerb(4.06, 22.4, 0.22, 27.2);
   // manhole covers on the carriageway
   const mhMat = new THREE.MeshLambertMaterial({ map: TextureFactory.manhole() });
   [[20, 1.5], [-15, -2], [1, -25], [-1.5, 20], [46, -1.5]].forEach(([mx, mz]) => {
