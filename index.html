@@ -747,9 +747,10 @@ function buildTown() {
   mapRect(0, -20, 8, 130, '#555', 'Station Rd');
 
   // --- Sayogawa River (x = -35, N-S) with bridge at z=0 ---
-  groundPlane(scene, 12, 200, flatMat('#6a7a5a'), -35, 0, -0.35); // riverbed
+  // NOTE: water must sit ABOVE the grass ground plane (y=0) or it is occluded.
+  // The opaque water texture hides the grass beneath it.
   const waterMat = M('water', 2, 30);
-  const water = groundPlane(scene, 10, 200, waterMat, -35, 0, -0.15);
+  const water = groundPlane(scene, 10.6, 200, waterMat, -35, 0, 0.06);
   World.animated.push({ update(dt) { waterMat.map.offset.y += dt * 0.12; } });
   // stone banks
   B(scene, 0.8, 0.7, 200, M('brick', 4, 20), -41.4, -0.1, 0);
