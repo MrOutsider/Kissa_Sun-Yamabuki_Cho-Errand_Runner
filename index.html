@@ -2521,7 +2521,16 @@ function updateFocus() {
   const objs = currentScene.userData.interactiveObjects || [];
   for (const o of objs) {
     if (Math.abs((o.ty || 0) - p.y) > 1.5) continue;
-    const dist = Math.hypot(p.x - o.x, p.z - o.z);
+    let dist;
+    if (o.around) {
+      // ring trigger: distance from the player to the edge of a rectangle
+      const a = o.around;
+      const dx = Math.max(a.x1 - p.x, 0, p.x - a.x2);
+      const dz = Math.max(a.z1 - p.z, 0, p.z - a.z2);
+      dist = Math.hypot(dx, dz);
+    } else {
+      dist = Math.hypot(p.x - o.x, p.z - o.z);
+    }
     if (dist < (o.r || 1.8) && dist < bestD) { best = { type: 'obj', label: o.label, ref: o }; bestD = dist; }
   }
   focus = best;
@@ -2544,7 +2553,9 @@ World.scenes.postoffice.scene.userData.interactiveObjects = [
   { ...World.scenes.postoffice.scene.userData.parcelSpot, label: 'GRAB PARCEL', id: 'parcel' },
 ];
 World.scenes.sento.scene.userData.interactiveObjects = [
-  { ...World.scenes.sento.scene.userData.sentoSpot, label: 'REST AT SENTO', id: 'sentoRest' },
+  // rest fires anywhere around the bath's perimeter (ring zone hugging the tub)
+  { ...World.scenes.sento.scene.userData.sentoSpot, label: 'REST AT SENTO', id: 'sentoRest',
+    around: { x1: -6.95, x2: -1.05, z1: -5.2, z2: 3.2 }, r: 1.6 },
 ];
 World.scenes.station.scene.userData.interactiveObjects = [
   { ...World.scenes.station.scene.userData.ticketWindow, label: 'TICKET WINDOW', id: 'tickets' },
