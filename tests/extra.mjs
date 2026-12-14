@@ -218,5 +218,19 @@ T('rotated house obb leaves corner free', () => {
   assert.ok(Math.hypot(p.x - 7.9, p.z + 76.5) < 0.01, 'corner wrongly blocked');
 });
 
+T('camera never sits inside a wall', () => {
+  // player just south of the Kissa Sun block; camera forced behind the
+  // player puts the wall between camera and player -> must pull in
+  switchScene('town', -12, -7.6, 0);
+  Player.facing = 0; // follow cam settles behind at -z, into the cafe wall
+  Cam.yaw = Math.PI;
+  step(12);
+  const sc = World.scenes.town.scene;
+  const c = camera.position;
+  assert.ok(!camBlockedAt(sc, c.x, c.y, c.z), 'camera inside cafe collider');
+  const head = new THREE.Vector3(Player.mesh.position.x, Player.mesh.position.y + 1.55, Player.mesh.position.z);
+  assert.ok(c.distanceTo(head) < 6.5, 'camera not pulled in: ' + c.distanceTo(head).toFixed(2));
+});
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);
