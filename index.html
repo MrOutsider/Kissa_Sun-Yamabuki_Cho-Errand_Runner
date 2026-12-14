@@ -114,8 +114,8 @@
 
   /* Title / help overlay */
   #title-screen { position:absolute; inset:0; z-index:80; background:
-      radial-gradient(circle at 50% 120%, #6a4a6e 0%, transparent 55%),
-      radial-gradient(circle at 50% 32%, #4a5a82 0%, #232a48 45%, #0c0e1c 100%);
+      radial-gradient(circle at 50% 120%, rgba(106,74,110,0.30) 0%, transparent 55%),
+      linear-gradient(rgba(8,10,22,0.08) 0%, rgba(8,10,22,0.42) 100%);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     color:#ffe9c4; text-align:center; cursor:pointer; overflow:hidden; }
   /* rising sun disc behind the title */
@@ -3161,6 +3161,7 @@ function animate() {
   updateFocus();
   UI.updatePrompt(focus);
   if (UI.Map.open) UI.Map.render(dt);
+  else if (!gameStarted) updateTitleCam(dt);
   else updateCamera(dt, World.scenes[currentSceneName].outdoor);
   World.animated.forEach((a) => a.update(dt, t));
   UI.Map.drawMinimap();
@@ -3168,9 +3169,25 @@ function animate() {
 }
 requestAnimationFrame(animate);
 
+// Cinematic title camera: a slow hovering orbit high over the town,
+// breathing in radius and height so the city drifts beneath the logo
+let titleT = 0;
+function updateTitleCam(dt) {
+  titleT += dt;
+  const R = 62 + Math.sin(titleT * 0.11) * 6;
+  const a = titleT * 0.045;
+  const h = 30 + Math.sin(titleT * 0.07) * 2.5;
+  camera.position.set(Math.sin(a) * R, h, Math.cos(a) * R - 10);
+  camera.lookAt(0, 0, -10);
+}
+
 function startGame() {
   if (gameStarted) return;
   gameStarted = true;
+  // hand the crane position over to the follow camera so the title orbit
+  // dives smoothly into gameplay instead of cutting
+  Cam.pos.copy(camera.position);
+  Cam.look.set(0, 0, -10);
   AudioSynth.init();
   AudioSynth.coinInsert();
   // coin sound first; the CRT power-on animation swaps over to the town
