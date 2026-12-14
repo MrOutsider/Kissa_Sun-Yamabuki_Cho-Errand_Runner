@@ -20,7 +20,8 @@
   #vignette { position:absolute; inset:0; pointer-events:none; z-index:41;
     background:radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(20,10,0,0.38) 100%); }
 
-  #hud { position:absolute; inset:0; pointer-events:none; z-index:50; color:#fff; }
+  /* #hud is sized by JS to the letterboxed game render box (see layoutHud) */
+  #hud { position:absolute; pointer-events:none; z-index:50; color:#fff; overflow:hidden; }
   .badge { background:linear-gradient(rgba(24,18,12,0.92), rgba(12,9,6,0.88));
     border:1px solid #8a6f4a; border-radius:8px;
     box-shadow:0 3px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,220,150,0.22),
@@ -94,7 +95,7 @@
 
   /* ============ 2. DIALOGUE BOX ============ */
   #dialogue-box { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
-    width:720px; z-index:60; pointer-events:auto; cursor:pointer; }
+    width:720px; max-width:calc(100% - 20px); z-index:60; pointer-events:auto; cursor:pointer; }
   #dlg-nameplate { position:absolute; top:-15px; left:16px; padding:4px 18px;
     background:linear-gradient(#9a5e28, #6e3f16); border:1px solid #ffd9a0; border-radius:6px;
     font-size:13px; font-weight:bold; color:#fff3dd; text-shadow:1px 1px 0 #000;
@@ -137,9 +138,10 @@
     box-shadow:0 6px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08); }
 
   /* ============ 3. TOWN MAP MODAL ============ */
-  #town-map-modal { position:absolute; inset:0; z-index:70; pointer-events:auto;
-    background:rgba(6,8,14,0.55); }
-  #map-panel { position:absolute; right:0; top:0; bottom:0; width:360px;
+  /* sized by JS to the game render box */
+  #town-map-modal { position:absolute; z-index:70; pointer-events:auto;
+    background:rgba(6,8,14,0.55); overflow:hidden; }
+  #map-panel { position:absolute; right:0; top:0; bottom:0; width:360px; max-width:100%;
     background:linear-gradient(rgba(16,18,30,0.97), rgba(10,11,20,0.97));
     border-left:2px solid #d8b26a; padding:20px; overflow-y:auto; color:#e8e0cc;
     box-shadow:-12px 0 32px rgba(0,0,0,0.6); }
@@ -188,14 +190,12 @@
   <div id="inventory-bar" class="badge"></div>
   <div id="toast-stack"></div>
   <div id="action-prompt" class="badge hidden"><span class="key">E</span><span id="action-prompt-text">TALK</span></div>
-</div>
-
-<!-- Dialogue & Map Modals -->
-<div id="dialogue-box" class="hidden">
-  <div id="dlg-nameplate">???</div>
-  <div id="dlg-inner">
-    <div id="dlg-text"></div>
-    <div id="dlg-next">▼ E</div>
+  <div id="dialogue-box" class="hidden">
+    <div id="dlg-nameplate">???</div>
+    <div id="dlg-inner">
+      <div id="dlg-text"></div>
+      <div id="dlg-next">▼ E</div>
+    </div>
   </div>
 </div>
 
@@ -781,6 +781,23 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 400);
 camera.position.set(0, 10, 20);
+
+/* The canvas is 480x270 upscaled with object-fit:contain, so the rendered
+   game image is letterboxed inside the window. Anchor the HUD, dialogue and
+   map modal to that box so UI never sits on the black bars. */
+function layoutHud() {
+  const ww = window.innerWidth || 1280, wh = window.innerHeight || 720;
+  const s = Math.min(ww / 480, wh / 270);
+  const w = 480 * s, h = 270 * s;
+  const left = (ww - w) / 2, top = (wh - h) / 2;
+  for (const id of ['hud', 'town-map-modal']) {
+    const el = document.getElementById(id);
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+  }
+}
+window.addEventListener('resize', layoutHud);
+layoutHud();
 
 /* =====================================================================
    3. WORLD BUILDER — Yamabuki-cho exterior + 6 interior rooms
