@@ -244,6 +244,7 @@ const AudioSynth = {
     this.master.connect(this.ctx.destination);
     this.started = true;
     this._buildAmbience();
+    this._buildTrain();
     this._playAmbientChordLoop();
   },
 
@@ -297,6 +298,33 @@ const AudioSynth = {
   },
   setCicadaIntensity(v) {
     if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
+  },
+
+  // Slow steam-engine idle for the rail car: a pre-rendered loop of three
+  // low thumps with steam hiss, ~1 Hz — the sound of wheels turning slowly
+  _buildTrain() {
+    const sr = this.ctx.sampleRate, dur = 3.2;
+    const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+    const d = buf.getChannelData(0);
+    for (let c = 0; c < 3; c++) {
+      const tc = c * (dur / 3);
+      const n = Math.floor(sr * 0.5);
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const thump = Math.sin(2 * Math.PI * 46 * t) * Math.exp(-t * 8) * 0.9;
+        const hiss = (Math.random() * 2 - 1) * Math.exp(-t * 16) * 0.3;
+        d[Math.floor(tc * sr) + i] += thump + hiss;
+      }
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    this.trainGain = this.ctx.createGain(); this.trainGain.gain.value = 0;
+    src.connect(this.trainGain); this.trainGain.connect(this.master);
+    src.start();
+  },
+
+  setTrainIntensity(v) { // audible near the rail car on the tracks
+    if (this.trainGain) this.trainGain.gain.linearRampToValueAtTime(v * 0.12, this.ctx.currentTime + 0.4);
   },
 
   tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
@@ -2935,9 +2963,13 @@ function updatePlayer(dt) {
     const riverDist = Math.abs(Player.mesh.position.x + 35);
     AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 30));
     AudioSynth.setCicadaIntensity(0.7);
+    const pp = Player.mesh.position;
+    const trainDist = Math.hypot(pp.x + 78, pp.z + 31); // rail car at (-78, -31)
+    AudioSynth.setTrainIntensity(Math.max(0, 1 - trainDist / 25));
   } else {
     AudioSynth.setRiverIntensity(0);
     AudioSynth.setCicadaIntensity(0.05);
+    AudioSynth.setTrainIntensity(0);
   }
 }
 
