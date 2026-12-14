@@ -822,6 +822,10 @@ function prismRoof(scene, w, d, h, material, x, y, z) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   scene.add(m);
+  // ridge cap along the top
+  const capM = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.36), flatMat('#39404c'));
+  capM.position.set(x, y + h + 0.02, z);
+  scene.add(capM);
   return m;
 }
 
@@ -870,10 +874,25 @@ function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false) {
   wallMat.color.set(cols[i % 5]); // tint the plaster texture per house
   B(scene, w, 3, d, wallMat, x, 1.5, z, { solid: true });
   prismRoof(scene, w + 0.5, d + 0.5, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), x, 3, z);
-  // window band + door facing the street side
+  // window band + door facing the street side, with trim
   const fz = faceS ? -1 : 1; // face south (-z) if on the south side of the road
-  B(scene, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), x - w * 0.12, 2.0, z + fz * (d / 2 + 0.05));
-  B(scene, 0.9, 1.9, 0.1, M('wood', 1, 1), x + w * 0.28, 0.95, z + fz * (d / 2 + 0.05));
+  const fzWall = z + fz * (d / 2 + 0.05);
+  // fascia board under the eaves
+  B(scene, w + 0.5, 0.16, 0.1, M('wood', 2, 1), x, 2.96, z + fz * (d / 2 + 0.3));
+  // window: frame, glass, mullion, sill
+  const wwx = x - w * 0.12;
+  B(scene, w * 0.6 + 0.2, 0.95, 0.08, M('wood', 2, 1), wwx, 2.0, fzWall - fz * 0.015);
+  B(scene, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), wwx, 2.0, fzWall);
+  B(scene, 0.07, 0.8, 0.14, M('wood', 1, 1), wwx, 2.0, fzWall);
+  B(scene, w * 0.6 + 0.26, 0.08, 0.16, flatMat('#b8b4a8'), wwx, 1.56, fzWall + fz * 0.03);
+  // door: frame, leaf, knob, step stone
+  const dx = x + w * 0.28;
+  B(scene, 1.1, 2.1, 0.07, M('wood', 1, 1), dx, 1.05, fzWall - fz * 0.015);
+  B(scene, 0.9, 1.9, 0.1, M('wood', 1, 2), dx, 0.95, fzWall + fz * 0.01);
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), dx + 0.3, 0.95, fzWall + fz * 0.08);
+  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), dx, 0.045, fzWall + fz * 0.32);
+  // downpipe in the corner
+  B(scene, 0.09, 3, 0.09, flatMat('#8a8a92'), x - w / 2 + 0.07, 1.5, z + fz * (d / 2 - 0.06));
   mapRect(x, z, w, d, '#a89878');
 }
 
@@ -883,6 +902,22 @@ function powerPole(scene, x, z, wireTo) {
   p.position.set(x, 3.5, z); scene.add(p);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), mat);
   arm.position.set(x, 6.3, z); scene.add(arm);
+  // lower arm + porcelain insulators
+  const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.1), mat);
+  arm2.position.set(x, 5.7, z); scene.add(arm2);
+  for (const s of [-0.7, 0, 0.7]) {
+    const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 5), flatMat('#7a9a8a'));
+    ins.position.set(x, 6.42, z + s); scene.add(ins);
+  }
+  // transformer can on every other pole
+  if (((Math.abs(x * 7 + z * 13)) | 0) % 2 === 0) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.85, 8), flatMat('#5a6a72'));
+    tr.position.set(x + 0.4, 4.9, z); scene.add(tr);
+    B(scene, 0.55, 0.07, 0.07, mat, x + 0.2, 5.35, z);
+  }
+  // diagonal ground strut
+  const strut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.7, 0.07), mat);
+  strut.position.set(x + 0.28, 0.8, z); strut.rotation.z = -0.32; scene.add(strut);
   if (wireTo) {
     const pts = [new THREE.Vector3(x, 6.3, z), new THREE.Vector3(wireTo[0], 6.3, wireTo[1])];
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
@@ -1039,6 +1074,12 @@ function buildTown() {
   B(scene, 16, 0.25, 9, M('asphalt', 3, 2), -35, 0.05, 0);
   B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, 4.6);
   B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, -4.6);
+  B(scene, 16.3, 0.1, 0.36, flatMat('#7a7e84'), -35, 1.2, 4.6);
+  B(scene, 16.3, 0.1, 0.36, flatMat('#7a7e84'), -35, 1.2, -4.6);
+  for (let i = -7; i <= 7; i += 3.5) {
+    B(scene, 0.14, 1.05, 0.14, flatMat('#8a8e94'), -35 + i, 0.55, 4.6);
+    B(scene, 0.14, 1.05, 0.14, flatMat('#8a8e94'), -35 + i, 0.55, -4.6);
+  }
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
   solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
   solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
@@ -1072,6 +1113,32 @@ function buildTown() {
     const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
     chb.position.set(x + 0.8, 0.75, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
+    // potted shrubs flanking the door + A-frame OPEN board
+    for (const px of [x - 2.8, x - 0.4]) {
+      B(scene, 0.4, 0.35, 0.4, flatMat('#8a5a30'), px, 0.17, z + d / 2 + 0.5);
+      const bush2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), flatMat('#4a7a3a'));
+      bush2.position.set(px, 0.58, z + d / 2 + 0.5); scene.add(bush2);
+      solid(scene, 0.45, 0.45, px, z + d / 2 + 0.5);
+    }
+    const aframe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.05),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('OPEN', '#2a5a3a', '#ffe9b0', 48, 48, 12) }));
+    aframe.position.set(x + 2.6, 0.42, z + d / 2 + 1.1);
+    aframe.rotation.x = -0.18; aframe.rotation.y = -0.35; scene.add(aframe);
+    // bicycle leaning by the east wall
+    {
+      const bike = new THREE.Group();
+      const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), flatMat('#222'));
+      const w2 = w1.clone();
+      w1.position.set(-0.4, 0.32, 0); w2.position.set(0.4, 0.32, 0);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat('#7040a0'));
+      frame.position.y = 0.55;
+      const bars = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.3), flatMat('#222'));
+      bars.position.set(0.42, 0.62, 0);
+      bike.add(w1, w2, frame, bars);
+      bike.position.set(x + w / 2 + 0.5, 0, z + 1.5);
+      bike.rotation.y = Math.PI / 2 - 0.15;
+      scene.add(bike);
+    }
     // 2F: balcony, railing, laundry, AC, sliding glass
     B(scene, 6, 0.18, 1.6, M('wood', 2, 1), x, 3.35, z + d / 2 + 0.8);
     for (let i = -3; i <= 3; i++) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + i * 0.9, 3.85, z + d / 2 + 1.5);
@@ -1129,6 +1196,11 @@ function buildTown() {
     const postal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.15),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('〒郵便', '#b02828', '#ffffff', 64, 64, 24) }));
     postal.position.set(x - 2.4, 2.4, z + d / 2 + 0.1); scene.add(postal);
+    // red post box on the corner
+    const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 10), flatMat('#c83030'));
+    postBox.position.set(x + 2.9, 0.55, z + d / 2 + 1.5); scene.add(postBox);
+    B(scene, 0.3, 0.06, 0.12, flatMat('#201818'), x + 2.9, 0.95, z + d / 2 + 1.72);
+    solid(scene, 0.5, 0.5, x + 2.9, z + d / 2 + 1.5);
     mapRect(x, z, w, d, '#d8b080', 'Post Office');
     addTownDoor(scene, x, z + d / 2 + 1.2, 'ENTER POST OFFICE', 'postoffice', 0, 4.2, Math.PI);
   }
@@ -1154,6 +1226,20 @@ function buildTown() {
     const steam = makeSteam(scene, x - 3.6, 6.2, z - 2, 14, 0.5);
     // wooden benches with elders' vibe
     B(scene, 2.2, 0.35, 0.5, M('wood', 2, 1), x + 3, 0.35, z - d / 2 - 0.8);
+    // water jar + wash buckets by the entrance
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 8), flatMat('#6a4a3a'));
+    jar.position.set(x + 1.9, 0.35, z - d / 2 - 0.6); scene.add(jar);
+    solid(scene, 0.8, 0.8, x + 1.9, z - d / 2 - 0.6);
+    for (const bxx of [x - 1.9, x - 1.5]) {
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 7), flatMat('#c8b080'));
+      bucket.position.set(bxx, 0.11, z - d / 2 - 0.5); scene.add(bucket);
+    }
+    // stepping stones from the sidewalk to the door
+    for (let i = 0; i < 4; i++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 7), flatMat('#9a9a92'));
+      st.position.set(x + (i % 2 ? 0.25 : -0.25), 0.03, z - d / 2 - 1.7 - i * 0.9);
+      scene.add(st);
+    }
     mapRect(x, z, w, d, '#8090b0', 'Sento');
     addTownDoor(scene, x, z - d / 2 - 1.2, 'ENTER SENTO', 'sento', 0, 4.2, 0);
   }
@@ -1189,6 +1275,10 @@ function buildTown() {
     const martSign = new THREE.Mesh(new THREE.BoxGeometry(5, 0.9, 0.2),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI MART', '#e07020', '#ffffff', 160, 32, 18) }));
     martSign.position.set(x, 3.1, z - d / 2 - 0.15); scene.add(martSign);
+    // stacked crates by the glass front
+    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.25, z - d / 2 - 0.7, { solid: true });
+    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.75, z - d / 2 - 0.7);
+    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 1.4, 0.25, z - d / 2 - 0.95, { solid: true });
     mapRect(x, z, w, d, '#e0a060', 'Mart');
     addTownDoor(scene, x + 2.6, z - d / 2 - 1.2, 'ENTER MART', 'mart', 0, 4.2, 0);
   }
@@ -1261,6 +1351,25 @@ function buildTown() {
     roofT.position.y = 3.1;
     // cream local with green stripe + dark front cab windows (ref art)
     trainG.add(body, stripe, roofT);
+    // bogies, wheels, headlights, roof vent
+    for (const bx of [-3.8, 3.8]) {
+      const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.0), flatMat('#2a2a2e'));
+      bogie.position.set(bx, 0.35, 0); trainG.add(bogie);
+      for (const wx of [-0.7, 0.7]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 8), flatMat('#1a1a1e'));
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(bx + wx, 0.3, 1.05); trainG.add(wheel);
+        const w2 = wheel.clone(); w2.position.z = -1.05; trainG.add(w2);
+      }
+    }
+    for (const lx of [-5.9, 5.9]) {
+      for (const lz of [0.7, -0.7]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.3), flatMat('#ffe9a0'));
+        hl.position.set(lx, 1.15, lz); trainG.add(hl);
+      }
+    }
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.4), flatMat('#8a8a90'));
+    vent.position.set(-2, 3.32, 0); trainG.add(vent);
     for (let i = -2; i <= 2; i++) {
       const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 2.5), flatMat('#1a2a3a'));
       win.position.set(i * 2.2, 2.2, 0); trainG.add(win);
@@ -1268,6 +1377,19 @@ function buildTown() {
     trainG.rotation.y = Math.PI / 2; // sit along the Z-running tracks
     trainG.position.set(x, 0.3, z + 4);
     scene.add(trainG);
+    // station clock on the house's west face
+    const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), flatMat('#f0ece0'));
+    clockFace.rotation.z = Math.PI / 2;
+    clockFace.position.set(x + 10.46, 3.5, z - 2.6); scene.add(clockFace);
+    B(scene, 0.04, 0.28, 0.05, flatMat('#20242c'), x + 10.4, 3.58, z - 2.6);
+    B(scene, 0.04, 0.05, 0.2, flatMat('#20242c'), x + 10.4, 3.5, z - 2.54);
+    // platform vending machine + litter bin
+    const ven2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.7),
+      [flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'),
+       new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#182860')]);
+    ven2.position.set(x + 9.2, 1.4, z - 4); scene.add(ven2);
+    solid(scene, 0.9, 0.7, x + 9.2, z - 4);
+    trashBin(scene, x + 10.1, z + 4.5, '#4a6a8a');
     mapRect(x + 6, z, 18, 30, '#7080a0', 'Station');
     addTownDoor(scene, x + 10.2, z, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
   }
@@ -1296,6 +1418,10 @@ function buildTown() {
     cap.position.set(x, 5.6, -56); scene.add(cap);
     const beam2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.3, 0.35), toriiM);
     beam2.position.set(x, 4.3, -56); scene.add(beam2);
+    [x - 2.2, x + 2.2].forEach((bx) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.35, 8), flatMat('#8a8a84'));
+      base.position.set(bx, 0.17, -56); scene.add(base);
+    });
     solid(scene, 0.8, 0.8, x - 2.2, -56); solid(scene, 0.8, 0.8, x + 2.2, -56);
     // stone retaining walls flanking the steps (ref: walled stairway)
     const wallTex2 = TextureFactory.tile('#a2a29a').clone();
@@ -1349,6 +1475,18 @@ function buildTown() {
     prismRoof(scene, w + 0.6, d + 0.6, 1.6, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
     mapRect(hx, hz, w, d, '#a89878');
   });
+
+  // picket fences on two filler-house front yards
+  {
+    const fence = (fx, fz, len) => {
+      const n = Math.round(len / 1.2);
+      for (let i = 0; i <= n; i++) {
+        B(scene, 0.09, 0.9, 0.09, flatMat('#9a8a68'), fx - len / 2 + (len / n) * i, 0.45, fz);
+      }
+      for (const yy of [0.35, 0.72]) B(scene, len, 0.07, 0.06, flatMat('#9a8a68'), fx, yy, fz);
+    };
+    fence(28, -12.6, 6); fence(38, -10.9, 6.5);
+  }
 
   // --- Ref-map layout: buildings lining the streets ---
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
