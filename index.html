@@ -2068,6 +2068,11 @@ function startGame() {
   gameStarted = true;
   AudioSynth.init();
   document.getElementById('title-screen').classList.add('hidden');
+  // grab the mouse right away so the first click on the title screen also
+  // enables mouse look (no second click on the canvas needed)
+  if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+    try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
+  }
 }
 document.getElementById('title-screen').addEventListener('click', startGame);
 /* =====================================================================
