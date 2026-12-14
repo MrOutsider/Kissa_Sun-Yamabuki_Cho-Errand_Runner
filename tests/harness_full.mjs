@@ -288,6 +288,10 @@ Player.mesh.position.set(-12, 3.44, -7.0); step(2); updateFocus();
 T('cafe door prompt does not fire from the balcony', () => {
   assert.ok(!focus || focus.label !== 'ENTER KISSA SUN', 'focus=' + (focus && focus.label));
 });
+T('the flat has no LEAVE door to the middle of town', () => {
+  const leave = (World.doors.apartment2f || []).filter(d => d.label === 'LEAVE');
+  assert.strictEqual(leave.length, 0, 'found ' + leave.length + ' LEAVE door(s)');
+});
 switchScene('apartment2f', 5, 0.2, 0); step(2); updateFocus();
 T('stairs-down trigger is reachable', () => {
   assert.ok(focus && focus.label === 'GO DOWN TO CAFE', 'focus=' + (focus && focus.label));
