@@ -1078,8 +1078,10 @@ function buildTown() {
   const stoneTex = TextureFactory.tile('#9a9a92').clone();
   stoneTex.needsUpdate = true; stoneTex.repeat.set(40, 2);
   const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
-  B(scene, 0.8, 0.9, 200, stoneMat, -41.4, -0.05, 0);
-  B(scene, 0.8, 0.9, 200, stoneMat, -28.6, -0.05, 0);
+  // banks hug the waterline: inner faces overlap the water edges by 0.2m so
+  // the grass plane never shows touching the water (water spans x -40.3..-29.7)
+  B(scene, 0.8, 0.9, 200, stoneMat, -40.9, -0.05, 0);
+  B(scene, 0.8, 0.9, 200, stoneMat, -29.1, -0.05, 0);
   // rocks in the river (water is impassable, so rocks are safe scenery)
   [[-37, -18], [-33.5, -12], [-36, 9], [-33, 16], [-38, 24], [-34.5, -28], [-37, 34]].forEach(([rx, rz], i) => {
     const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0), flatMat('#8a8a84'));
