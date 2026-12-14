@@ -37,7 +37,7 @@ step(10);
 
 console.log('== walk to cafe & enter ==');
 key('KeyW'); step(60); rel('KeyW');
-Player.mesh.position.set(-13.6, 0, -4.9); step(3);
+Player.mesh.position.set(-13.6, 0, -6.4); step(3);
 T('player moved toward cafe door', () => {
   const p = Player.mesh.position;
   console.log('     pos:', p.x.toFixed(1), p.z.toFixed(1), 'focus:', focus && focus.label);
@@ -117,8 +117,8 @@ T('day advanced', () => assert.strictEqual(GameState.day, dayBefore + 1));
 T('energy restored', () => assert.ok(Player.energy >= 99));
 
 console.log('== handkerchief quest ==');
-switchScene('town', -19, 6, Math.PI); step(3);
-Player.mesh.position.set(-19, 0, 5.4); step(3);
+switchScene('town', -19, 8, Math.PI); step(3);
+Player.mesh.position.set(-19, 0, 7.4); step(3);
 T('grandma focus', () => assert.ok(focus && focus.ref && focus.ref.id === 'grandma'));
 press('KeyE'); closeDialogue();
 console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
@@ -126,7 +126,7 @@ T('hanky quest + spot spawned', () => { assert.ok(qActive('hanky')); assert.ok(h
 Player.mesh.position.set(hankySpot.x, 0, hankySpot.z + 0.5); step(3);
 press('KeyE'); closeDialogue();
 T('handkerchief obtained', () => assert.ok(hasItem('hanky')) && !hankySpot);
-Player.mesh.position.set(-19, 0, 5.4); step(3);
+Player.mesh.position.set(-19, 0, 7.4); step(3);
 const m3 = GameState.money;
 console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
 press('KeyE'); closeDialogue();
@@ -259,7 +259,7 @@ T('sliding door steps out onto the town balcony', () => {
   assert.strictEqual(currentSceneName, 'town');
   assert.ok(Math.abs(Player.mesh.position.y - 3.44) < 0.01, 'y=' + Player.mesh.position.y);
 });
-Player.mesh.position.set(-12, 3.44, -7.0); step(2); updateFocus();
+Player.mesh.position.set(-12, 3.44, -8.0); step(2); updateFocus();
 T('balcony door prompt is reachable from the balcony', () => {
   assert.ok(focus && focus.label === 'ENTER MY ROOM', 'focus=' + (focus && focus.label));
 });
@@ -274,7 +274,7 @@ T('no street triggers lead to the balcony', () => {
   assert.strictEqual(climbs.length, 0, 'found: ' + climbs.map(d => d.label).join(', '));
 });
 // height gating: street-level prompts stay hidden while up on the balcony
-switchScene('town', -10.2, -4.8, 0, 3.44); step(2); updateFocus();
+switchScene('town', -10.2, -8.0, 0, 3.44); step(2); updateFocus();
 T('cafe door prompt does not fire from the balcony', () => {
   assert.ok(!focus || focus.label !== 'ENTER KISSA SUN', 'focus=' + (focus && focus.label));
 });
