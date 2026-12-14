@@ -987,6 +987,7 @@ function mapRect(x, z, w, d, c, label) { World.mapRects.push({ x, z, w, d, c, la
    Door gap is on the +Z (south) wall, 2.4m wide, centered.        */
 function roomShell(scene, w, d, floorTex, wallTex, noDoor = false) {
   const H = 3.2;
+  scene.userData.roomDims = { w, d }; // for the interior minimap
   groundPlane(scene, w, d, M(floorTex, w / 2, d / 2), 0, 0, 0.01);
   const wallM = M(wallTex, w / 3, 1);
   const t = 0.3;
@@ -3257,20 +3258,35 @@ UI.Map = {
       g.font = 'bold 10px monospace'; g.textAlign = 'center';
       g.fillText('N', C, 12);
     } else {
-      // interior: simple room outline
+      // interior: the real room outline with its real exits
       g.fillStyle = '#241c12';
       g.fillRect(0, 0, S, S);
-      const scale = 7;
+      const dims = currentScene.userData.roomDims || { w: 15, d: 11 };
+      const scale = Math.min(7, 120 / Math.max(dims.w, dims.d));
       g.save();
       g.translate(C, C);
-      const rw = 15 * scale, rd = 11 * scale;
+      const rw = dims.w * scale, rd = dims.d * scale;
       g.fillStyle = '#4a3a26';
       g.fillRect(-rw / 2, -rd / 2, rw, rd);
       g.strokeStyle = '#8a6f4a'; g.lineWidth = 2;
       g.strokeRect(-rw / 2, -rd / 2, rw, rd);
-      // door gap on south wall
-      g.strokeStyle = '#ffd54a';
-      g.beginPath(); g.moveTo(-8, rd / 2); g.lineTo(8, rd / 2); g.stroke();
+      // exits: yellow gaps where doors sit on a wall, amber squares for
+      // floor hatches / interior shortcuts
+      for (const dr of (World.doors[currentSceneName] || [])) {
+        const dx = dr.x * scale, dz = dr.z * scale;
+        const hd = dims.d / 2 * scale;
+        if (Math.abs(Math.abs(dr.z) - dims.d / 2) < 1.2) {
+          g.strokeStyle = '#ffd54a'; g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(dx - 9, Math.sign(dr.z) * hd); g.lineTo(dx + 9, Math.sign(dr.z) * hd);
+          g.stroke();
+        } else {
+          g.fillStyle = '#ffb040';
+          g.fillRect(dx - 4, dz - 4, 8, 8);
+          g.strokeStyle = '#201408'; g.lineWidth = 1;
+          g.strokeRect(dx - 4, dz - 4, 8, 8);
+        }
+      }
       // quest target dots
       for (const m of questMarkers()) {
         // interior has no world coords — skip unless it's a return-home hint
