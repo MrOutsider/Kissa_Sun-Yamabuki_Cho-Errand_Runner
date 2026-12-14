@@ -920,32 +920,68 @@ function hill(scene, x, z, r, h, tone = 0) {
 }
 
 // Narrow street-facing row house (ref map: buildings line the streets)
-function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false) {
+function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false, rot = 0, fence = false) {
   const cols = ['#e8dcc0', '#d8c8a8', '#ccd2d6', '#e0d0b0', '#d6ccb4'];
   const wallMat = M('plaster', 1.5, 1);
   wallMat.color.set(cols[i % 5]); // tint the plaster texture per house
-  B(scene, w, 3, d, wallMat, x, 1.5, z, { solid: true });
-  prismRoof(scene, w + 0.5, d + 0.5, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), x, 3, z);
+  // built in local space so the whole house (and its plot fence) can be rotated
+  const g = new THREE.Group();
+  B(g, w, 3, d, wallMat, 0, 1.5, 0);
+  prismRoof(g, w + 0.5, d + 0.5, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), 0, 3, 0);
   // window band + door facing the street side, with trim
-  const fz = faceS ? -1 : 1; // face south (-z) if on the south side of the road
-  const fzWall = z + fz * (d / 2 + 0.05);
+  const fz = faceS ? -1 : 1; // front wall towards -z if faceS
+  const fzWall = fz * (d / 2 + 0.05);
   // fascia board under the eaves
-  B(scene, w + 0.5, 0.16, 0.1, M('wood', 2, 1), x, 2.96, z + fz * (d / 2 + 0.3));
+  B(g, w + 0.5, 0.16, 0.1, M('wood', 2, 1), 0, 2.96, fz * (d / 2 + 0.3));
   // window: frame, glass, mullion, sill
-  const wwx = x - w * 0.12;
-  B(scene, w * 0.6 + 0.2, 0.95, 0.08, M('wood', 2, 1), wwx, 2.0, fzWall - fz * 0.015);
-  B(scene, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), wwx, 2.0, fzWall);
-  B(scene, 0.07, 0.8, 0.14, M('wood', 1, 1), wwx, 2.0, fzWall);
-  B(scene, w * 0.6 + 0.26, 0.08, 0.16, flatMat('#b8b4a8'), wwx, 1.56, fzWall + fz * 0.03);
+  const wwx = -w * 0.12;
+  B(g, w * 0.6 + 0.2, 0.95, 0.08, M('wood', 2, 1), wwx, 2.0, fzWall - fz * 0.015);
+  B(g, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), wwx, 2.0, fzWall);
+  B(g, 0.07, 0.8, 0.14, M('wood', 1, 1), wwx, 2.0, fzWall);
+  B(g, w * 0.6 + 0.26, 0.08, 0.16, flatMat('#b8b4a8'), wwx, 1.56, fzWall + fz * 0.03);
   // door: frame, leaf, knob, step stone
-  const dx = x + w * 0.28;
-  B(scene, 1.1, 2.1, 0.07, M('wood', 1, 1), dx, 1.05, fzWall - fz * 0.015);
-  B(scene, 0.9, 1.9, 0.1, M('wood', 1, 2), dx, 0.95, fzWall + fz * 0.01);
-  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), dx + 0.3, 0.95, fzWall + fz * 0.08);
-  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), dx, 0.045, fzWall + fz * 0.32);
+  const dx = w * 0.28;
+  B(g, 1.1, 2.1, 0.07, M('wood', 1, 1), dx, 1.05, fzWall - fz * 0.015);
+  B(g, 0.9, 1.9, 0.1, M('wood', 1, 2), dx, 0.95, fzWall + fz * 0.01);
+  B(g, 0.06, 0.06, 0.06, flatMat('#d8c060'), dx + 0.3, 0.95, fzWall + fz * 0.08);
+  B(g, 0.55, 0.09, 0.4, flatMat('#9a9a92'), dx, 0.045, fzWall + fz * 0.32);
   // downpipe in the corner
-  B(scene, 0.09, 3, 0.09, flatMat('#8a8a92'), x - w / 2 + 0.07, 1.5, z + fz * (d / 2 - 0.06));
+  B(g, 0.09, 3, 0.09, flatMat('#8a8a92'), -w / 2 + 0.07, 1.5, fz * (d / 2 - 0.06));
+  // garden plot fence: two thin rails + corner posts (visual only)
+  if (fence) {
+    const fw = w + 2.4, fd = d + 2.4;
+    const railM = flatMat('#a86838');
+    for (const ry of [0.42, 0.28]) {
+      B(g, fw, 0.06, 0.06, railM, 0, ry, -fd / 2);
+      B(g, fw, 0.06, 0.06, railM, 0, ry, fd / 2);
+      B(g, 0.06, 0.06, fd, railM, -fw / 2, ry, 0);
+      B(g, 0.06, 0.06, fd, railM, fw / 2, ry, 0);
+    }
+    const postM = flatMat('#7a4a24');
+    for (const [px, pz] of [[-fw / 2, -fd / 2], [fw / 2, -fd / 2], [-fw / 2, fd / 2], [fw / 2, fd / 2]])
+      B(g, 0.09, 0.55, 0.09, postM, px, 0.27, pz);
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  scene.add(g);
+  // axis-aligned collider for the rotated footprint
+  const cc = Math.abs(Math.cos(rot)), ss = Math.abs(Math.sin(rot));
+  solid(scene, w * cc + d * ss, w * ss + d * cc, x, z);
   mapRect(x, z, w, d, '#a89878');
+}
+
+function parkedCar(scene, x, z, color, rot = 0) {
+  const g = new THREE.Group();
+  B(g, 1.7, 0.4, 0.85, flatMat(color), 0, 0.42, 0);            // body
+  B(g, 0.95, 0.34, 0.78, flatMat('#2a3a4a'), -0.08, 0.78, 0);  // cabin glass
+  B(g, 0.9, 0.1, 0.72, flatMat(color), -0.08, 0.98, 0);        // roof
+  for (const [wx, wz] of [[-0.55, 0.42], [0.55, 0.42], [-0.55, -0.42], [0.55, -0.42]])
+    B(g, 0.3, 0.3, 0.12, flatMat('#1a1a1a'), wx, 0.15, wz);    // wheels
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  scene.add(g);
+  const cc = Math.abs(Math.cos(rot)), ss = Math.abs(Math.sin(rot));
+  solid(scene, 1.7 * cc + 0.9 * ss, 1.7 * ss + 0.9 * cc, x, z);
 }
 
 function powerPole(scene, x, z, wireTo) {
@@ -1635,7 +1671,7 @@ function buildTown() {
   // --- Ref-map layout: buildings lining the streets ---
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
   rowHouse(scene, -21.5, -12.3, 5.5, 7, 0);      // neighbor west of cafe, front on the sidewalk
-  rowHouse(scene, -22, -23.5, 5, 5, 3);          // North Lane plot, west end
+  rowHouse(scene, -22, -23.5, 5, 5, 3, true, 0, true); // North Lane plot, west end
   rowHouse(scene, 10.8, -26, 4, 4.5, 4);         // up Station Road, east side (narrow: clears the shrine path)
   // South side of Cafe Street (filling gaps between services)
   rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
@@ -1645,14 +1681,14 @@ function buildTown() {
   rowHouse(scene, 20, 25, 5, 4.5, 4, true);
 
   // --- residential clusters (per the town plan) ---
-  // around the north roundabout
-  rowHouse(scene, -11, -79, 4.5, 4, 1);
-  rowHouse(scene, -3, -81, 4, 4, 2);
-  rowHouse(scene, 5, -79, 4.5, 4, 3);
-  rowHouse(scene, 9, -72, 4, 4.5, 4);
-  rowHouse(scene, -13, -72, 4.5, 4, 0);
+  // around the north roundabout, angled towards the ring
+  rowHouse(scene, -11, -79, 4.5, 4, 1, false, 1.0, true);
+  rowHouse(scene, -3, -81, 4, 4, 2, false, 0.32, true);
+  rowHouse(scene, 5, -79, 4.5, 4, 3, false, -0.62, true);
+  rowHouse(scene, 9, -72, 4, 4.5, 4, false, -1.57, true);
+  rowHouse(scene, -13, -72, 4.5, 4, 0, false, 1.57, true);
   // North Lane plot
-  rowHouse(scene, -15, -23.5, 4.5, 4, 1);
+  rowHouse(scene, -15, -23.5, 4.5, 4, 1, true, 0, true);
   // corner shop with striped awning north of North Lane
   {
     const sx = -11, sz = -42;
@@ -1662,36 +1698,44 @@ function buildTown() {
       B(scene, 1.0, 0.1, 1.8, flatMat(i % 2 ? '#c03030' : '#f0ead8'), sx - 2.5 + i, 2.5, sz + 2.6);
     B(scene, 6, 0.5, 0.1, M('wood', 2, 1), sx, 2.2, sz + 2.05);
   }
-  rowHouse(scene, -24, -43, 4, 4, 4);
+  rowHouse(scene, -24, -43, 4, 4, 4, false, 0.4, true);
   // east roundabout
-  rowHouse(scene, 76, 0, 4.5, 4, 2);
+  rowHouse(scene, 76, 0, 4.5, 4, 2, false, -1.57, true);
   B(scene, 2, 1.8, 1.6, M('corrugated', 1, 1), 72, 0.9, -7, { solid: true });
   // southeast village
-  rowHouse(scene, 9, 28.5, 4.5, 4.5, 3, true);
-  rowHouse(scene, 24, 28.5, 5, 4.5, 0, true);
-  rowHouse(scene, 33, 28, 4.5, 4, 1, true);
-  rowHouse(scene, 47, 25, 4.5, 4.5, 4, true);
-  rowHouse(scene, 18, 20, 4, 4.5, 2, true);
-  rowHouse(scene, 62, 12, 4.5, 4, 1);
-  rowHouse(scene, -24, 21, 4.5, 4.5, 0, true);
-  rowHouse(scene, -16, 21, 4, 4.5, 3, true);
-  rowHouse(scene, -18, 28, 4.5, 4.5, 1, true);
+  rowHouse(scene, 9, 28.5, 4.5, 4.5, 3, true, 0, true);
+  rowHouse(scene, 24, 28.5, 5, 4.5, 0, true, 0, true);
+  rowHouse(scene, 33, 28, 4.5, 4, 1, true, 0, true);
+  rowHouse(scene, 47, 25, 4.5, 4.5, 4, true, -0.5, true);
+  rowHouse(scene, 18, 20, 4, 4.5, 2, true, 0, true);
+  rowHouse(scene, 62, 12, 4.5, 4, 1, false, 0, true);
+  rowHouse(scene, -24, 21, 4.5, 4.5, 0, true, 0, true);
+  rowHouse(scene, -16, 21, 4, 4.5, 3, true, 0, true);
+  rowHouse(scene, -18, 28, 4.5, 4.5, 1, true, 0, true);
   // south of South Road
-  rowHouse(scene, 14, 52, 4.5, 4.5, 2, true);
-  rowHouse(scene, 25, 52, 5, 4.5, 4, true);
-  rowHouse(scene, 37, 55, 4.5, 4.5, 0, true);
-  rowHouse(scene, 16, 62, 4, 4.5, 3, true);
-  // around the south roundabout
-  rowHouse(scene, -12, 56, 4.5, 4, 1);
-  rowHouse(scene, -2, 62, 4, 4.5, 0);
-  rowHouse(scene, 10, 58, 4.5, 4, 4);
-  // west-bank cottages
-  rowHouse(scene, -44.5, 12, 4, 4, 2);
-  rowHouse(scene, -44.5, 25, 4.5, 4, 3);
-  rowHouse(scene, -44.5, 33, 4, 4.5, 1);
+  rowHouse(scene, 14, 52, 4.5, 4.5, 2, true, 0, true);
+  rowHouse(scene, 25, 52, 5, 4.5, 4, true, 0, true);
+  rowHouse(scene, 37, 55, 4.5, 4.5, 0, true, 0, true);
+  rowHouse(scene, 16, 62, 4, 4.5, 3, true, 0, true);
+  // around the south roundabout, angled towards the ring
+  rowHouse(scene, -12, 56, 4.5, 4, 1, false, 1.89, true);
+  rowHouse(scene, -2, 62, 4, 4.5, 0, false, 0.2, true);
+  rowHouse(scene, 10, 58, 4.5, 4, 4, false, -2.11, true);
+  // west-bank cottages, fronts towards the river
+  rowHouse(scene, -44.5, 12, 4, 4, 2, false, 1.57, true);
+  rowHouse(scene, -44.5, 25, 4.5, 4, 3, false, 1.57, true);
+  rowHouse(scene, -44.5, 33, 4, 4.5, 1, false, 1.57, true);
   // east row along the post office
-  rowHouse(scene, 34, -13, 4.5, 4.5, 0);
-  rowHouse(scene, 42, -13, 4, 4.5, 3);
+  rowHouse(scene, 34, -13, 4.5, 4.5, 0, false, 0, true);
+  rowHouse(scene, 42, -13, 4, 4.5, 3, false, 0, true);
+  // parked cars in the village lanes
+  parkedCar(scene, 12.5, 33, '#e8e8e0');
+  parkedCar(scene, 28, 33, '#b03030');
+  parkedCar(scene, 36.5, 33, '#e8e8e0');
+  parkedCar(scene, 51, 25, '#4080a0');
+  parkedCar(scene, 18, 46, '#e8e8e0');
+  parkedCar(scene, 28, 46, '#b03030');
+  parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
   // Bike repair shop (ref map: south of the Koban)
   {
     const bx = -7.8, bz = 20.5;

@@ -113,6 +113,8 @@ const shots = [
     pos: [-29, 2.6, 8], look: [-40, 0.6, -3] },
   { name: 'street_bridge_s', scene: 'town', fov: 55, w: 480, h: 270,
     pos: [-50, 9, 20], look: [-33, 0.5, -1] },
+  { name: 'street_village', scene: 'town', fov: 60, w: 480, h: 270,
+    pos: [6, 2.0, 36.6], look: [24, 1.0, 26] },
   { name: 'street_station', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [-57, 2.8, -18], look: [-75, 1.4, -34] },
   { name: 'street_shrine', scene: 'town', fov: 60, w: 480, h: 270,
