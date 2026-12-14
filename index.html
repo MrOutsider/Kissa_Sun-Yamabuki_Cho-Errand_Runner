@@ -1150,7 +1150,7 @@ function buildTown() {
 
   // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
   {
-    const x = -12, z = -12, w = 10, d = 8, H = 6.6;
+    const x = -12, z = -9.6, w = 10, d = 8, H = 6.6; // front flush with the north sidewalk
     B(scene, w, H, d, M('plaster', 3, 2), x, H / 2, z, { solid: true });
     prismRoof(scene, w + 0.8, d + 0.8, 2.2, M('rooftile', 3, 2), x, H, z);
     // 1F storefront: wooden sliding door + windows
@@ -1252,7 +1252,7 @@ function buildTown() {
 
   // --- Yamabuki Post Office (14, -14), faces +Z ---
   {
-    const x = 14, z = -14, w = 8, d = 7;
+    const x = 24, z = -9.1, w = 8, d = 7; // front flush with the north sidewalk (clear of the shrine path)
     B(scene, w, 3.4, d, M('plaster', 2, 1), x, 1.7, z, { solid: true });
     prismRoof(scene, w + 0.6, d + 0.6, 1.8, M('rooftile', 2, 2), x, 3.4, z);
     B(scene, 1.8, 2.2, 0.12, M('wood', 1, 1), x, 1.1, z + d / 2 + 0.07);
@@ -1270,7 +1270,7 @@ function buildTown() {
 
   // --- Sento (-22, 14), faces -Z (toward road) ---
   {
-    const x = -22, z = 14, w = 10, d = 8;
+    const x = -22, z = 9.6, w = 10, d = 8; // front flush with the south sidewalk
     B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
     prismRoof(scene, w + 0.8, d + 0.8, 2.4, M('rooftile', 3, 2), x, 3.6, z);
     // brick smokestack
@@ -1309,7 +1309,7 @@ function buildTown() {
 
   // --- Koban (-10, 14) & Clinic (6, 14), faces -Z ---
   {
-    const x = -10, z = 14;
+    const x = -10, z = 7.6; // front flush with the south sidewalk
     B(scene, 4, 2.8, 4, M('plaster', 1, 1), x, 1.4, z, { solid: true });
     prismRoof(scene, 4.6, 4.6, 1.4, M('rooftile', 2, 2), x, 2.8, z);
     const kb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1),
@@ -1317,20 +1317,20 @@ function buildTown() {
     kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
     mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
 
-    const cx = 8.9; // shifted east so the building clears Station Rd + sidewalk
-    B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, z, { solid: true });
-    prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, z);
-    const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, z - 3.05);
-    B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, z - 3.05);
+    const cx = 8.9, cz = 8.6; // front flush with the south sidewalk
+    B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, cz, { solid: true });
+    prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, cz);
+    const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
+    B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
     const cl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('やまびき診療所', '#2a6a4a', '#ffffff', 128, 28, 14) }));
-    cl.position.set(cx, 2.4, z - 3.05); scene.add(cl);
-    mapRect(cx, z, 6, 6, '#90c0a0', 'Clinic');
+    cl.position.set(cx, 2.4, cz - 3.05); scene.add(cl);
+    mapRect(cx, cz, 6, 6, '#90c0a0', 'Clinic');
   }
 
   // --- Yamabuki Mart (22, 14), faces -Z ---
   {
-    const x = 22, z = 14, w = 10, d = 8;
+    const x = 22, z = 9.6, w = 10, d = 8; // front flush with the south sidewalk
     B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
     prismRoof(scene, w + 0.6, d + 0.6, 1.6, M('corrugated', 3, 2), x, 3.6, z);
     B(scene, 2.6, 2.4, 0.12, flatMat('#a8d0e0'), x, 1.2, z - d / 2 - 0.07); // glass front
@@ -1348,7 +1348,7 @@ function buildTown() {
 
   // --- Town Hall (42, 14) ---
   {
-    const x = 42, z = 14;
+    const x = 42, z = 9.6; // front flush with the south sidewalk
     B(scene, 12, 5, 8, M('plaster', 3, 2), x, 2.5, z, { solid: true });
     prismRoof(scene, 12.8, 8.8, 2.4, M('rooftile', 3, 2), x, 5, z);
     const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
@@ -1467,7 +1467,8 @@ function buildTown() {
       t.needsUpdate = true; t.repeat.set(rx, ry);
       return new THREE.MeshLambertMaterial({ map: t });
     };
-    groundPlane(scene, 4, 50, mkTile(2, 12), x, -40, 0.025);
+    // runs from the shrine plaza all the way south to the north sidewalk edge
+    groundPlane(scene, 4, 59.4, mkTile(2, 15), x, -35.3, 0.025);
     // stone plaza
     groundPlane(scene, 16, 14, mkTile(6, 5), x, -66, 0.03);
     // Grand red Torii gate with black kasagi cap (ref art)
@@ -1553,9 +1554,10 @@ function buildTown() {
 
   // --- Ref-map layout: buildings lining the streets ---
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
-  rowHouse(scene, -21.5, -12, 5.5, 7, 0);        // attached neighbor west of cafe
-  rowHouse(scene, -8, -24, 5, 5, 3);             // up Station Road
-  rowHouse(scene, 8.2, -26, 5, 4.5, 4);            // up Station Road, east side
+  rowHouse(scene, -21.5, -9.1, 5.5, 7, 0);       // neighbor west of cafe, front on the sidewalk
+  rowHouse(scene, 8.1, -8.1, 5, 5, 2);           // corner house on Station Rd & Cafe St
+  rowHouse(scene, -8.1, -24, 5, 5, 3);           // up Station Road, west side
+  rowHouse(scene, 8.1, -26, 5, 4.5, 4);          // up Station Road, east side
   // South side of Cafe Street (filling gaps between services)
   rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
   rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
@@ -1608,14 +1610,15 @@ function buildTown() {
   bench(scene, -18, 4.9); bench(scene, 12, 4.9);
   trashBin(scene, 7.0, 4.8); trashBin(scene, 7.6, 4.8, '#4a6a8a');
   // cafe-front bins: shifted west, clear of the walkway up to the cafe door
-  trashBin(scene, -15.6, -4.8); trashBin(scene, -15.0, -4.8, '#4a6a8a');
-  roadSign(scene, 5.0, 5.0); roadSign(scene, -5.0, -5.0);
+  trashBin(scene, -18.2, -4.8); trashBin(scene, -17.6, -4.8, '#4a6a8a'); // clear of the cafe vending machine
+  // no-entry signs tucked into the sidewalk corners of the crossroads
+  roadSign(scene, 4.4, 4.4); roadSign(scene, -4.4, -4.4);
 
   // town name signpost at crossroads
   const sp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1),
     new THREE.MeshBasicMaterial({ map: TextureFactory.sign('山吹町', '#2a5a8a', '#ffffff', 96, 24, 15) }));
-  sp.position.set(6, 1.6, 6); scene.add(sp);
-  B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 6, 0.8, 6);
+  sp.position.set(4.9, 1.6, -4.9); scene.add(sp); // NE sidewalk corner
+  B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
 
   World.scenes.town = { scene, spawn: { x: -12, z: -4, ry: Math.PI }, outdoor: true };
   return scene;
@@ -1840,7 +1843,7 @@ function buildCafe1F() {
   solid(s, 1.7, 3.7, 5.8, -3.0);
   if (!World.doors.cafe1f) World.doors.cafe1f = [];
   World.doors.cafe1f.push({ x: 5.8, z: -0.5, r: 1.5, label: 'GO UP TO 2F', dest: 'apartment2f', sx: 0, sz: 2.5, sr: 0 });
-  registerInterior('cafe1f', s, 3.6, { x: -13.6, z: -6.2, ry: 0 });
+  registerInterior('cafe1f', s, 3.6, { x: -13.6, z: -4.9, ry: 0 });
 }
 
 function buildApartment2F() {
@@ -1933,7 +1936,7 @@ function buildApartment2F() {
   ceilingLamp(s, 0, 0, H, '#ffedc8', 0.65);
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
   // sliding glass doors lead out onto the balcony above the cafe
-  World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT ONTO BALCONY', dest: 'town', sx: -10.2, sz: -7.0, sy: 3.44, sr: 0 });
+  World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT ONTO BALCONY', dest: 'town', sx: -10.2, sz: -4.8, sy: 3.44, sr: 0 });
   // stair hatch down to the cafe: a framed floor opening (no protruding
   // staircase cluttering the room)
   const sdDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
@@ -2008,7 +2011,7 @@ function buildMart() {
       B(s, 0.3, 0.22, 0.32, flatMat(shelfCols[(i + tier) % 6]), -7.15, 0.6 + tier * 0.6, -2.7 + i * 0.48);
   s.userData.martCounter = { x: 3, z: 3.2 };
   s.userData.milkSpot = { x: 6.0, z: -2 };
-  registerInterior('mart', s, 3.6, { x: 24.6, z: 8.2, ry: Math.PI });
+  registerInterior('mart', s, 3.6, { x: 24.6, z: 4.9, ry: Math.PI });
 }
 
 function buildPostOffice() {
@@ -2069,7 +2072,7 @@ function buildPostOffice() {
     B(s, 0.03, 0.26, 0.3, flatMat(stampCols[(r + c) % 6]), -5.76, 1.5 + r * 0.4, 0.95 + c * 0.38);
   ceilingLamp(s, 0, 1, H);
   s.userData.parcelSpot = { x: 3.5, z: -2.4 };
-  registerInterior('postoffice', s, 3.6, { x: 14, z: -8.7, ry: 0 });
+  registerInterior('postoffice', s, 3.6, { x: 24, z: -4.9, ry: 0 });
 }
 
 function buildSento() {
@@ -2128,7 +2131,7 @@ function buildSento() {
   ceilingLamp(s, 3.5, 0, H, '#eaf4ff', 0.5);
   // resting is only possible at the bath tub's edge (south rim), not by the washing stations
   s.userData.sentoSpot = { x: -4, z: 3.9 };
-  registerInterior('sento', s, 3.6, { x: -22, z: 8.2, ry: Math.PI });
+  registerInterior('sento', s, 3.6, { x: -22, z: 4.9, ry: Math.PI });
 }
 
 function buildStationRoom() {
@@ -2319,8 +2322,8 @@ const NPC_DEFS = [
   { id: 'postmaster', scene: 'postoffice', x: 0,   z: -3.2, name: '局長 Postmaster',   shirt: '#20408a', hat: '#20408a' },
   { id: 'attendant', scene: 'station',    x: 2.2,  z: -3.8, name: '駅員 Attendant',    shirt: '#303a4a', hat: '#303a4a' },
   { id: 'stationmaster', scene: 'town',   x: -60,  z: -38,  name: '駅長 Station Master', shirt: '#303a4a', hat: '#303a4a' },
-  { id: 'nurse',    scene: 'town',        x: 8.5,  z: 9.5,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050' },
-  { id: 'grandma',  scene: 'town',        x: -19,  z: 9.0,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null },
+  { id: 'nurse',    scene: 'town',        x: 8.9,  z: 4.9,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050' },
+  { id: 'grandma',  scene: 'town',        x: -19,  z: 4.9,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null },
   { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null },
 ];
 
@@ -2523,7 +2526,9 @@ function updatePlayer(dt) {
     let y = 0;
     if (currentSceneName === 'town') {
       const b = currentScene.userData.balcony;
-      if (b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
+      // the balcony lift only applies when already up there (spawned onto it
+      // from the flat) — pedestrians on the sidewalk below stay on the ground
+      if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
       else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 4.5) y = bridgeY(p.x);
     }
     Player.baseY = y;

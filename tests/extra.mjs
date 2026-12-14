@@ -128,7 +128,7 @@ T('no street triggers lead to the balcony', () => {
   assert.strictEqual(climbs.length, 0, 'found: ' + climbs.map(d => d.label).join(', '));
 });
 // height gating: street-level prompts stay hidden while up on the balcony
-switchScene('town', -10.2, -7.0, 0, 3.44); step(2); updateFocus();
+switchScene('town', -10.2, -4.8, 0, 3.44); step(2); updateFocus();
 T('cafe door prompt does not fire from the balcony', () => {
   assert.ok(!focus || focus.label !== 'ENTER KISSA SUN', 'focus=' + (focus && focus.label));
 });

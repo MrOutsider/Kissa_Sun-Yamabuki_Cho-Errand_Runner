@@ -37,7 +37,7 @@ step(10);
 
 console.log('== walk to cafe & enter ==');
 key('KeyW'); step(60); rel('KeyW');
-Player.mesh.position.set(-13.6, 0, -6.2); step(3);
+Player.mesh.position.set(-13.6, 0, -4.9); step(3);
 T('player moved toward cafe door', () => {
   const p = Player.mesh.position;
   console.log('     pos:', p.x.toFixed(1), p.z.toFixed(1), 'focus:', focus && focus.label);
@@ -117,8 +117,8 @@ T('day advanced', () => assert.strictEqual(GameState.day, dayBefore + 1));
 T('energy restored', () => assert.ok(Player.energy >= 99));
 
 console.log('== handkerchief quest ==');
-switchScene('town', -19, 11, Math.PI); step(3);
-Player.mesh.position.set(-19, 0, 10.4); step(3);
+switchScene('town', -19, 6, Math.PI); step(3);
+Player.mesh.position.set(-19, 0, 5.4); step(3);
 T('grandma focus', () => assert.ok(focus && focus.ref && focus.ref.id === 'grandma'));
 press('KeyE'); closeDialogue();
 console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
@@ -126,7 +126,7 @@ T('hanky quest + spot spawned', () => { assert.ok(qActive('hanky')); assert.ok(h
 Player.mesh.position.set(hankySpot.x, 0, hankySpot.z + 0.5); step(3);
 press('KeyE'); closeDialogue();
 T('handkerchief obtained', () => assert.ok(hasItem('hanky')) && !hankySpot);
-Player.mesh.position.set(-19, 0, 10.4); step(3);
+Player.mesh.position.set(-19, 0, 5.4); step(3);
 const m3 = GameState.money;
 console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
 press('KeyE'); closeDialogue();
