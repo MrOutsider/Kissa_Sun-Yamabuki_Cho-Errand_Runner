@@ -994,13 +994,14 @@ function trashBin(scene, x, z, color = '#3a6a4a') {
 }
 
 function roadSign(scene, x, z) {
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 6), flatMat('#8a8a92'));
-  post.position.set(x, 1.0, z); scene.add(post);
+  // post stops where the sign begins — the pole never crosses the plate
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), flatMat('#8a8a92'));
+  post.position.set(x, 0.75, z); scene.add(post);
   const plate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8),
     new THREE.MeshLambertMaterial({ color: '#c02828', side: THREE.DoubleSide }));
-  plate.position.set(x, 1.9, z); scene.add(plate);
+  plate.position.set(x, 1.92, z); scene.add(plate);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.02), flatMat('#ffffff'));
-  bar.position.set(x, 1.9, z + 0.012); scene.add(bar);
+  bar.position.set(x, 1.92, z + 0.012); scene.add(bar);
   solid(scene, 0.2, 0.2, x, z);
 }
 
@@ -1175,8 +1176,14 @@ function buildTown() {
 
   // Road from the bridge's west end out to the station platform:
   // west leg along z=0, then north along x=-71.5 to the platform's south end
-  groundPlane(scene, 29, 8, M('asphalt', 4, 1), -57.5, 0, 0.02);
-  groundPlane(scene, 8, 23, M('asphalt', 1, 4), -71.5, -11.5, 0.02);
+  groundPlane(scene, 32.5, 8, M('asphalt', 5, 1), -59.25, 0, 0.02);
+  groundPlane(scene, 8, 19, M('asphalt', 1, 4), -71.5, -13.5, 0.02);
+  // 2m paving sidewalks along the station road (segments butt-joined, no overlaps)
+  const swM = (lx, lz) => M('paving', Math.max(1, Math.round(lx / 3.2)), Math.max(1, Math.round(lz / 3.2)));
+  groundPlane(scene, 24.5, 2, swM(24.5, 2), -55.25, -5, 0.028); // west leg, north side
+  groundPlane(scene, 32.5, 2, swM(32.5, 2), -59.25, 5, 0.028);  // west leg, south side
+  groundPlane(scene, 2, 19, swM(2, 19), -76.5, -13.5, 0.028);   // north leg, west side
+  groundPlane(scene, 2, 17, swM(2, 17), -66.5, -14.5, 0.028);   // north leg, east side
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
   solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
   solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
@@ -1205,7 +1212,8 @@ function buildTown() {
     // KISSA SUN vertical sign
     const sign2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 0.25),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('KISSA SUN', '#7a2a1a', '#ffe9b0', 140, 40, 20) }));
-    sign2.position.set(x - w / 2 - 0.4, 4.0, z + d / 2 - 0.5); scene.add(sign2);
+    // blade board sticking out of the second-storey front facade
+    sign2.position.set(x - 1.0, 4.4, z + d / 2 + 0.13); scene.add(sign2);
     // menu chalkboard outside
     const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
@@ -1637,8 +1645,8 @@ function buildTown() {
       Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
       Math.hypot(x + 59, z + 72) < 12 ||               // rice paddies
       Math.hypot(x - 15, z + 64) < 14 ||               // shrine precinct
-      (Math.abs(z) <= 5 && x <= -38 && x >= -76) ||    // station road, west leg
-      (Math.abs(x + 71.5) <= 5 && z <= 5 && z >= -28) || // station road, north leg
+      (Math.abs(z) <= 7 && x <= -38 && x >= -78) ||    // station road + sidewalks, west leg
+      (Math.abs(x + 71.5) <= 8 && z <= 6 && z >= -28) || // station road + sidewalks, north leg
       (Math.abs(x - 15) <= 4 && z <= -4) ||            // shrine path
       (Math.abs(x) <= 6 && Math.abs(z) >= 40) ||       // Station Rd beyond town
       (Math.abs(z) <= 5 && x >= 38) ||                 // Cafe St east beyond town
@@ -1679,7 +1687,7 @@ function buildTown() {
   // town name signpost at crossroads
   const sp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.48, 0.1),
     new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI-CHO', '#2a5a8a', '#ffffff', 130, 26, 14) }));
-  sp.position.set(4.9, 1.6, -4.9); scene.add(sp); // NE sidewalk corner
+  sp.position.set(4.9, 1.84, -4.9); scene.add(sp); // NE sidewalk corner, board on top of the post
   B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
 
   World.scenes.town = { scene, spawn: { x: -12, z: -4, ry: Math.PI }, outdoor: true };
