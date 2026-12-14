@@ -1043,9 +1043,12 @@ function buildTown() {
   const roadMat = M('asphalt', 14, 1);
   const roadH = groundPlane(scene, 100, 8, roadMat, 23, 0, 0.02); // stops at the bridge (x=-27)
   const roadV = groundPlane(scene, 8, 130, M('asphalt', 1, 14), 0, -20, 0.02);
-  // center lines — dashes run parallel to each road
-  const clH = groundPlane(scene, 100, 0.5, M('roadline', 20, 1), 23, 0, 0.03);
-  groundPlane(scene, 0.5, 130, M('roadlinev', 1, 20), 0, -20, 0.03);
+  // center lines — dashes run parallel to each road, split so they never
+  // cross the intersection (both stop at the crosswalks, |x|/|z| = 8)
+  groundPlane(scene, 19, 0.5, M('roadline', 4, 1), -17.5, 0, 0.03); // Cafe St west of crossing
+  groundPlane(scene, 65, 0.5, M('roadline', 13, 1), 40.5, 0, 0.03); // Cafe St east of crossing
+  groundPlane(scene, 0.5, 77, M('roadlinev', 1, 12), 0, -46.5, 0.03); // Station Rd north
+  groundPlane(scene, 0.5, 37, M('roadlinev', 1, 6), 0, 26.5, 0.03);  // Station Rd south
   // crosswalks at intersection — bars run parallel to the traffic they serve:
   // E/W pairs cross Cafe St (bars along X), N/S pairs cross Station Rd (bars along Z)
   groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.035);
