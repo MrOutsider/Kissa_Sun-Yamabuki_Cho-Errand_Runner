@@ -1149,17 +1149,26 @@ function buildTown() {
   // are split at junctions so they butt-join: no coplanar overlaps, no
   // z-fighting speckle anywhere on the network
   groundPlane(scene, 23, 8, roadMat, -15.5, 0, 0.02);    // Cafe St west of Station Rd
-  groundPlane(scene, 61, 8, roadMat, 34.5, 0, 0.02);     // Cafe St east of Station Rd
-  groundPlane(scene, 8, 68, M('asphalt', 1, 11), 0, -38, 0.02);  // Station Rd north
-  groundPlane(scene, 8, 48, M('asphalt', 1, 8), 0, 28, 0.02);    // Station Rd south
-  groundPlane(scene, 8, 8, M('asphalt', 1, 1), 0, 0, 0.02);      // centre crossing patch
-  groundPlane(scene, 8, 8, M('asphalt', 4, 1), -64, 0, 0.02);    // bridge approach west
+  groundPlane(scene, 8, 59.5, M('asphalt', 1, 10), 0, -33.75, 0.02); // Station Rd north
+  groundPlane(scene, 8, 39.5, M('asphalt', 1, 7), 0, 23.75, 0.02);   // Station Rd south
+  groundPlane(scene, 8, 8, M('asphalt', 1, 1), 0, 0, 0.02);          // centre crossing patch
   groundPlane(scene, 9.5, 8, M('asphalt', 4, 1), -47.75, 0, 0.02); // bridge approach east
-  groundPlane(scene, 8, 39, M('asphalt', 1, 6), -56, -23.5, 0.02); // West Road north
-  groundPlane(scene, 8, 39, M('asphalt', 1, 6), -56, 23.5, 0.02);  // West Road south
+  groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, -19.25, 0.02); // West Road north
+  groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, 19.25, 0.02);  // West Road south
   groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, -30, 0.02);   // North Lane
   groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, 40, 0.02);    // South Road west
-  groundPlane(scene, 42, 8, M('asphalt', 7, 1), 25, 40, 0.02);     // South Road east
+  groundPlane(scene, 33.5, 8, M('asphalt', 6, 1), 20.75, 40, 0.02); // South Road east
+  groundPlane(scene, 52.5, 8, roadMat, 30.25, 0, 0.02);  // Cafe St east of Station Rd
+  // asphalt apron links: roads stop at the ring outer edge and these short
+  // plates carry them over the paving ring to the island disc, so the pale
+  // ring never paints itself on top of a carriageway
+  groundPlane(scene, 1.5, 8, M('asphalt', 1, 1), -60.75, 0, 0.034);
+  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 57.5, 0, 0.034);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, -64.5, 0.034);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, 44.5, 0.034);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, -35.5, 0.034);
+  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, 35.5, 0.034);
+  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 38.5, 40, 0.034);
   // roundabouts: paving ring with an asphalt disc on top
   for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]]) {
     const ring = new THREE.Mesh(new THREE.CircleGeometry(8.5, 28), M('paving', 5, 5));
@@ -1221,12 +1230,17 @@ function buildTown() {
   // Station Rd strips stop at the Cafe St sidewalk edge (z = ±8.8), plus the
   // four corner blocks — tiling without overlaps
   // strips stop short of the North Lane / South Road mouths
-  paveSeg(-6.4, -48.75, SW, 29.5); paveSeg(-6.4, 5, SW, 62);
-  paveSeg(6.4, -48.75, SW, 29.5); paveSeg(6.4, 5, SW, 62);
+  // three strips per side: north of North Lane, between the lane and the
+  // corner blocks, and south of the corner blocks — never overlapping them
+  paveSeg(-6.4, -48.75, SW, 29.5); paveSeg(-6.4, -17.4, SW, 17.2);
+  paveSeg(-6.4, 22.4, SW, 27.2);
+  paveSeg(6.4, -48.75, SW, 29.5); paveSeg(6.4, -17.4, SW, 17.2);
+  paveSeg(6.4, 22.4, SW, 27.2);
   paveSeg(-6.4, -6.4, SW, SW); paveSeg(6.4, -6.4, SW, SW);
   paveSeg(-6.4, 6.4, SW, SW); paveSeg(6.4, 6.4, SW, SW);
   // West Road sidewalks (stop at the Cafe St crossing and the end rings)
-  paveSeg(-62.4, -21.65, SW, 25.7); paveSeg(-62.4, 21.65, SW, 25.7);
+  // west strip reaches the station footpath junction (z=-36.5) with no grass gap
+  paveSeg(-62.4, -22.65, SW, 27.7); paveSeg(-62.4, 21.65, SW, 25.7);
   paveSeg(-49.6, -21.65, SW, 25.7); paveSeg(-49.6, 21.65, SW, 25.7);
   // South Road sidewalks (split at the Station Rd crossing)
   paveSeg(-17.4, 33.6, 17.2, SW); paveSeg(23.15, 33.6, 28.7, SW);
