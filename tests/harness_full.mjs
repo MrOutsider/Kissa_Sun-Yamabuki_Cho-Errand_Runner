@@ -197,5 +197,29 @@ switchScene('cafe1f', 0, 3.6, Math.PI);
 UI.Map.toggleMap();
 T('returned to cafe via unstuck', () => assert.strictEqual(currentSceneName, 'cafe1f') && !UI.Map.open);
 
+console.log('== river collision ==');
+switchScene('town', 0, 20, -Math.PI / 2); step(3);
+Cam.yaw = Math.PI / 2; // camera faces west so KeyW walks due west
+T('river blocks crossing away from bridge', () => {
+  Player.mesh.position.set(-26, 0, 20); step(2);
+  key('KeyW'); step(150); rel('KeyW');
+  const p = Player.mesh.position;
+  console.log('     walked west, pos:', p.x.toFixed(1), p.z.toFixed(1));
+  assert.ok(p.x > -30.5, 'should be blocked by the east bank, x=' + p.x.toFixed(1));
+});
+T('bridge is the only crossing', () => {
+  Player.mesh.position.set(-26, 0, 0); step(2);
+  key('KeyW'); step(320); rel('KeyW');
+  const p = Player.mesh.position;
+  console.log('     crossed at bridge, pos:', p.x.toFixed(1), p.z.toFixed(1));
+  assert.ok(p.x < -40, 'should cross the bridge to the west bank, x=' + p.x.toFixed(1));
+});
+T('player inside river is pushed out', () => {
+  Player.mesh.position.set(-35, 0, 20); step(2);
+  const p = Player.mesh.position;
+  console.log('     pushed to x=', p.x.toFixed(1));
+  assert.ok(Math.abs(p.x + 35) > 5.0, 'pushed out of river collider, x=' + p.x.toFixed(1));
+});
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);

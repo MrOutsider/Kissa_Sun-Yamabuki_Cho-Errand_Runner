@@ -758,6 +758,9 @@ function buildTown() {
   B(scene, 16, 0.25, 9, M('asphalt', 3, 2), -35, 0.05, 0);
   B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, 4.6);
   B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, -4.6);
+  // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
+  solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
+  solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
   mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
 
   // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
