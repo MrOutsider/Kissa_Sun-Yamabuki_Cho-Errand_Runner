@@ -2061,10 +2061,10 @@ function buildSento() {
   B(s, 0.4, 0.5, 8, M('tile', 1, 4), -6.9, 0.5, -1);
   solid(s, 5.9, 8.4, -4, -1);
   makeSteam(s, -4, 0.8, -1, 16, 0.8);
-  // wooden buckets + stools by the tub step
-  [[-0.6, -4.6], [-0.6, -3.9]].forEach(([bx, bz], i) => {
+  // wooden buckets floating ON the bath water (inside the pool, not in mid-air)
+  [[-2.2, -4.2], [-2.7, -3.5]].forEach(([bx, bz]) => {
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.22, 8), flatMat('#b8905a'));
-    bucket.position.set(bx, 0.62, bz); s.add(bucket);
+    bucket.position.set(bx, 0.56, bz); s.add(bucket); // water surface is at y=0.52
   });
   // washing stations (east wall): blue stools, basins, faucets, mirror (ref art)
   B(s, 0.05, 0.9, 7.6, flatMat('#d8e8f0'), 6.75, 1.95, -0.5);
@@ -2079,12 +2079,12 @@ function buildSento() {
     const spout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), flatMat('#b8bcc0'));
     spout.position.set(6.56, 1.15, z); s.add(spout);
   }
-  // drink machine in the SE corner
+  // drink machine backed flat against the south wall
   const sentoVen = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.7),
     [flatMat('#2a7a8a'), flatMat('#2a7a8a'), flatMat('#2a7a8a'), flatMat('#2a7a8a'),
      new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#1a4a5a')]);
-  sentoVen.position.set(6.0, 0.9, 4.2); sentoVen.rotation.y = Math.PI; s.add(sentoVen);
-  solid(s, 0.9, 0.7, 6.0, 4.2);
+  sentoVen.position.set(6.0, 0.9, 5.0); sentoVen.rotation.y = Math.PI; s.add(sentoVen);
+  solid(s, 0.9, 0.7, 6.0, 5.0);
   ceilingLamp(s, 3.5, 0, H, '#eaf4ff', 0.5);
   s.userData.sentoSpot = { x: 3.5, z: 2 };
   registerInterior('sento', s, 3.6, { x: -22, z: 8.2, ry: Math.PI });
