@@ -663,6 +663,44 @@ function tree(scene, x, z, s = 1) {
   solid(scene, 0.6 * s, 0.6 * s, x, z);
 }
 
+// Evergreen pine (dark stacked cones) — used at Yakushi Shrine per ref art
+function pine(scene, x, z, s = 1) {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 0.9 * s, 5), flatMat('#4a3220'));
+  trunk.position.set(x, 0.45 * s, z);
+  scene.add(trunk);
+  const pm = flatMat('#2a5232');
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry((1.0 - i * 0.26) * s, 1.1 * s, 6), pm);
+    cone.position.set(x, (1.0 + i * 0.75) * s, z);
+    scene.add(cone);
+  }
+  solid(scene, 0.6 * s, 0.6 * s, x, z);
+}
+
+// Low-poly green hill on the horizon (ref: town ringed by mountains)
+function hill(scene, x, z, r, h, tone = 0) {
+  const cols = ['#4e7c3a', '#578844', '#456f34'];
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), flatMat(cols[tone % 3]));
+  cone.position.set(x, h / 2 - 1, z);
+  cone.rotation.y = Math.random() * Math.PI;
+  scene.add(cone);
+  solid(scene, r * 1.4, r * 1.4, x, z);
+}
+
+// Narrow street-facing row house (ref map: buildings line the streets)
+function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false) {
+  const cols = ['#e8dcc0', '#d8c8a8', '#ccd2d6', '#e0d0b0', '#d6ccb4'];
+  const wallMat = M('plaster', 1.5, 1);
+  wallMat.color.set(cols[i % 5]); // tint the plaster texture per house
+  B(scene, w, 3, d, wallMat, x, 1.5, z, { solid: true });
+  prismRoof(scene, w + 0.5, d + 0.5, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), x, 3, z);
+  // window band + door facing the street side
+  const fz = faceS ? -1 : 1; // face south (-z) if on the south side of the road
+  B(scene, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), x - w * 0.12, 2.0, z + fz * (d / 2 + 0.05));
+  B(scene, 0.9, 1.9, 0.1, M('wood', 1, 1), x + w * 0.28, 0.95, z + fz * (d / 2 + 0.05));
+  mapRect(x, z, w, d, '#a89878');
+}
+
 function powerPole(scene, x, z, wireTo) {
   const mat = flatMat('#6a5a48');
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 7, 6), mat);
@@ -752,9 +790,19 @@ function buildTown() {
   const waterMat = M('water', 2, 30);
   const water = groundPlane(scene, 10.6, 200, waterMat, -35, 0, 0.06);
   World.animated.push({ update(dt) { waterMat.map.offset.y += dt * 0.12; } });
-  // stone banks
-  B(scene, 0.8, 0.7, 200, M('brick', 4, 20), -41.4, -0.1, 0);
-  B(scene, 0.8, 0.7, 200, M('brick', 4, 20), -28.6, -0.1, 0);
+  // stone banks (grey masonry, per ref bridge art)
+  const stoneTex = TextureFactory.tile('#9a9a92').clone();
+  stoneTex.needsUpdate = true; stoneTex.repeat.set(40, 2);
+  const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
+  B(scene, 0.8, 0.9, 200, stoneMat, -41.4, -0.05, 0);
+  B(scene, 0.8, 0.9, 200, stoneMat, -28.6, -0.05, 0);
+  // rocks in the river (water is impassable, so rocks are safe scenery)
+  [[-37, -18], [-33.5, -12], [-36, 9], [-33, 16], [-38, 24], [-34.5, -28], [-37, 34]].forEach(([rx, rz], i) => {
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0), flatMat('#8a8a84'));
+    rock.position.set(rx, 0.15, rz);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    scene.add(rock);
+  });
   // bridge deck + railings (road continues across)
   B(scene, 16, 0.25, 9, M('asphalt', 3, 2), -35, 0.05, 0);
   B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, 4.6);
@@ -773,9 +821,16 @@ function buildTown() {
     B(scene, 2.2, 2.3, 0.15, M('shoji', 1, 1), x - 1.6, 1.15, z + d / 2 + 0.08);
     B(scene, 2.6, 1.7, 0.1, flatMat('#a8c8d8'), x + 1.8, 1.5, z + d / 2 + 0.08); // window
     B(scene, 3.0, 0.2, 0.12, M('wood', 2, 1), x + 1.8, 0.62, z + d / 2 + 0.1);
-    // green awning with COFFEE
+    // brick base bands on the street-facing faces (ref: kissaten masonry base)
+    B(scene, w, 1.0, 0.1, M('brick', 4, 1), x, 0.5, z + d / 2 + 0.04);
+    B(scene, 0.1, 1.0, d, M('brick', 3, 1), x + w / 2 + 0.04, 0.5, z);
+    B(scene, 0.1, 1.0, d, M('brick', 3, 1), x - w / 2 - 0.04, 0.5, z);
+    // green awning with COFFEE (front)
     const awn = B(scene, 6.5, 0.12, 1.6, M('awning', 3, 1), x, 2.9, z + d / 2 + 0.8);
     awn.rotation.x = 0.28;
+    // corner awning wrapping the east face (ref: corner building)
+    const awnE = B(scene, 1.6, 0.12, 5.5, M('awning', 1, 3), x + w / 2 + 0.8, 2.9, z);
+    awnE.rotation.z = -0.28;
     const signM = new THREE.MeshBasicMaterial({ map: TextureFactory.sign('COFFEE', '#2a5a3a', '#ffe9b0', 128, 36, 22) });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
     sign.position.set(x, 3.55, z + d / 2 + 0.12); scene.add(sign);
@@ -833,8 +888,10 @@ function buildTown() {
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 6, 8), M('brick', 2, 3));
     stack.position.set(x - 3.6, 3, z - 2); scene.add(stack);
     solid(scene, 1.2, 1.2, x - 3.6, z - 2);
-    // blue noren entrance (-Z side)
+    // blue noren entrance (-Z side) with raised entry gable (ref art)
     B(scene, 2.4, 2.4, 0.12, M('shoji', 1, 1), x, 1.2, z - d / 2 - 0.07);
+    B(scene, 3.6, 0.5, 1.0, M('wood', 2, 1), x, 2.7, z - d / 2 - 0.3);
+    prismRoof(scene, 4.0, 1.4, 0.9, M('rooftile', 2, 1), x, 2.95, z - d / 2 - 0.35);
     const norenM = new THREE.MeshBasicMaterial({ map: TextureFactory.noren('湯'), side: THREE.DoubleSide });
     const noren = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.3), norenM);
     noren.position.set(x, 2.0, z - d / 2 - 0.25); scene.add(noren);
@@ -901,8 +958,17 @@ function buildTown() {
     for (let i = -28; i <= 28; i += 2) B(scene, 0.4, 0.1, 2.6, M('wood', 1, 1), x + i, 0.07, z - 8);
     B(scene, 60, 0.12, 0.15, flatMat('#8a8a92'), x, 0.18, z - 8.8);
     B(scene, 60, 0.12, 0.15, flatMat('#8a8a92'), x, 0.18, z - 7.2);
-    // platform
+    // platform + yellow safety line at the track edge (ref art)
     B(scene, 24, 0.5, 6, M('tile', 8, 2), x, 0.25, z - 3, { solid: false });
+    B(scene, 24, 0.06, 0.45, flatMat('#e8c830'), x, 0.53, z - 5.6);
+    // catenary poles over the tracks
+    [x - 10, x, x + 10].forEach((cx) => {
+      const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 5), flatMat('#5a6a5a'));
+      cp.position.set(cx, 3.1, z - 10.5); scene.add(cp);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.6), flatMat('#5a6a5a'));
+      arm.position.set(cx, 5.9, z - 9.3); scene.add(arm);
+      solid(scene, 0.35, 0.35, cx, z - 10.5);
+    });
     // station house
     B(scene, 8, 3, 5, M('plaster', 2, 1), x - 6, 1.5, z + 1, { solid: true });
     prismRoof(scene, 8.6, 5.6, 1.6, M('rooftile', 2, 2), x - 6, 3, z + 1);
@@ -929,12 +995,13 @@ function buildTown() {
     }
     // one-car diesel train on tracks
     const trainG = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(12, 2.6, 2.4), flatMat('#b03828'));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(12, 2.6, 2.4), flatMat('#e9e4d2'));
     body.position.y = 1.7;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.5, 2.45), flatMat('#e8dcc0'));
-    stripe.position.y = 1.5;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.45, 2.45), flatMat('#3f7a4e'));
+    stripe.position.y = 1.35;
     const roofT = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 2.2), flatMat('#5a5a60'));
     roofT.position.y = 3.1;
+    // cream local with green stripe + dark front cab windows (ref art)
     trainG.add(body, stripe, roofT);
     for (let i = -2; i <= 2; i++) {
       const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 2.5), flatMat('#1a2a3a'));
@@ -953,16 +1020,29 @@ function buildTown() {
     groundPlane(scene, 4, 50, M('tile', 2, 12), x, -40, 0.025);
     // stone plaza
     groundPlane(scene, 16, 14, M('tile', 6, 5), x, -66, 0.03);
-    // Torii gate
+    // Grand red Torii gate with black kasagi cap (ref art)
     const toriiM = flatMat('#c03020');
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.2, 8), toriiM);
-    p1.position.set(x - 1.8, 2.1, -56); scene.add(p1);
-    const p2 = p1.clone(); p2.position.x = x + 1.8; scene.add(p2);
-    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 0.4), toriiM);
-    beam1.position.set(x, 4.35, -56); scene.add(beam1);
-    const beam2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.28, 0.3), toriiM);
-    beam2.position.set(x, 3.5, -56); scene.add(beam2);
-    solid(scene, 0.7, 0.7, x - 1.8, -56); solid(scene, 0.7, 0.7, x + 1.8, -56);
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 5.2, 8), toriiM);
+    p1.position.set(x - 2.2, 2.6, -56); scene.add(p1);
+    const p2 = p1.clone(); p2.position.x = x + 2.2; scene.add(p2);
+    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.4, 0.5), toriiM);
+    beam1.position.set(x, 5.3, -56); scene.add(beam1);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.22, 0.6), flatMat('#1a1a1a'));
+    cap.position.set(x, 5.6, -56); scene.add(cap);
+    const beam2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.3, 0.35), toriiM);
+    beam2.position.set(x, 4.3, -56); scene.add(beam2);
+    solid(scene, 0.8, 0.8, x - 2.2, -56); solid(scene, 0.8, 0.8, x + 2.2, -56);
+    // stone retaining walls flanking the steps (ref: walled stairway)
+    const wallTex2 = TextureFactory.tile('#a2a29a').clone();
+    wallTex2.needsUpdate = true; wallTex2.repeat.set(6, 1);
+    const wallMat2 = new THREE.MeshLambertMaterial({ map: wallTex2 });
+    B(scene, 0.7, 1.4, 6, wallMat2, x - 2.8, 0.7, -63.5, { solid: true });
+    B(scene, 0.7, 1.4, 6, wallMat2, x + 2.8, 0.7, -63.5, { solid: true });
+    // evergreen pines around the shrine precinct
+    pine(scene, x - 5.5, -58, 1.3); pine(scene, x + 5.5, -58, 1.2);
+    pine(scene, x - 6, -69, 1.4); pine(scene, x + 6, -69, 1.3);
+    pine(scene, x - 4, -73, 1.1); pine(scene, x + 4.5, -73.5, 1.2);
+    pine(scene, x - 7, -50, 1.0); pine(scene, x + 7, -51, 1.1);
     // stone lanterns
     [x - 3.5, x + 3.5].forEach((lx) => {
       B(scene, 0.5, 0.5, 0.5, flatMat('#9a9a92'), lx, 0.25, -60);
@@ -973,9 +1053,9 @@ function buildTown() {
     });
     // stone steps (decorative, walkable flat)
     for (let i = 0; i < 5; i++) B(scene, 4, 0.22, 0.9, M('tile', 2, 1), x, 0.11 + i * 0.22, -62 - i * 0.9);
-    // honden (worship hall)
+    // honden (worship hall) with green copper roof (ref art)
     B(scene, 6, 3.2, 5, M('wood', 2, 1), x, 1.6, -68, { solid: true });
-    prismRoof(scene, 7, 6, 2.2, M('rooftile', 2, 2), x, 3.2, -68);
+    prismRoof(scene, 7, 6, 2.2, flatMat('#4a7a5a'), x, 3.2, -68);
     B(scene, 1.6, 2.0, 0.1, M('wood', 1, 1), x, 1.0, -65.45);
     // offering box
     B(scene, 1.4, 0.9, 0.8, M('wood', 1, 1), x, 0.45, -64, { solid: true });
@@ -1004,6 +1084,48 @@ function buildTown() {
     prismRoof(scene, w + 0.6, d + 0.6, 1.6, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
     mapRect(hx, hz, w, d, '#a89878');
   });
+
+  // --- Ref-map layout: buildings lining the streets ---
+  // North side of Cafe Street (flanking Kissa Sun & Post Office)
+  rowHouse(scene, -21.5, -12, 5.5, 7, 0);        // attached neighbor west of cafe
+  rowHouse(scene, -2.8, -12, 4.6, 6, 1);         // attached neighbor east of cafe
+  rowHouse(scene, 3.5, -13, 5, 5, 2);            // between cafe and post office
+  rowHouse(scene, -8, -24, 5, 5, 3);             // up Station Road
+  rowHouse(scene, 7, -26, 5, 4.5, 4);            // up Station Road, east side
+  // South side of Cafe Street (filling gaps between services)
+  rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
+  rowHouse(scene, 13, 15, 4, 5, 3, true);        // between Clinic and Mart
+  rowHouse(scene, 32, 15, 5, 5, 0, true);        // between Mart and Town Hall
+  rowHouse(scene, -12, 25, 5, 4.5, 2, true);     // south village lane
+  rowHouse(scene, 20, 25, 5, 4.5, 4, true);
+  // Bike repair shop (ref map: south of the Koban)
+  {
+    const bx = -7.5, bz = 20.5;
+    B(scene, 4, 2.4, 3.5, M('plaster', 1, 1), bx, 1.2, bz, { solid: true });
+    prismRoof(scene, 4.5, 4, 1.3, M('corrugated', 2, 1), bx, 2.4, bz);
+    const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BIKE REPAIR', '#3a4a5a', '#ffe9b0', 128, 24, 13) }));
+    bikeSign.position.set(bx, 2.0, bz - 1.8); scene.add(bikeSign);
+    for (let i = 0; i < 2; i++) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 10), flatMat('#222'));
+      wheel.position.set(bx - 0.8 + i * 1.2, 0.3, bz - 2.2);
+      scene.add(wheel);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), flatMat(i ? '#c06020' : '#3070b0'));
+      frame.position.set(bx - 0.8 + i * 1.2, 0.5, bz - 2.2);
+      scene.add(frame);
+    }
+    mapRect(bx, bz, 4, 3.5, '#90a0b0', 'Bike Repair');
+  }
+
+  // --- Hills ringing the town (ref: low-poly mountains on the horizon) ---
+  hill(scene, -10, -125, 38, 30, 0); hill(scene, 35, -118, 30, 24, 1);
+  hill(scene, -55, -115, 26, 20, 2); hill(scene, 85, -85, 30, 22, 0);
+  hill(scene, 120, -20, 34, 26, 1);  hill(scene, 115, 45, 28, 20, 2);
+  hill(scene, 70, 95, 32, 22, 0);    hill(scene, 5, 120, 36, 26, 1);
+  hill(scene, -65, 110, 28, 20, 2);  hill(scene, -115, 55, 30, 22, 0);
+  hill(scene, -120, -30, 34, 26, 1); hill(scene, -95, -80, 26, 18, 2);
+  // a couple of closer foothills behind the shrine & paddies
+  hill(scene, 40, -80, 18, 12, 1); hill(scene, -85, 35, 15, 10, 0);
 
   // --- Trees, poles, lamps ---
   [[-18, -6], [-6, -18], [10, -8], [-24, 4], [18, 6], [30, 6], [-45, 8], [-58, -24],
