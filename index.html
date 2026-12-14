@@ -318,10 +318,76 @@ const TextureFactory = {
   },
 
   asphalt() {
-    return this._make('asphalt', 64, 64, (g) => {
-      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 260; i++) {
+    return this._make('asphalt', 128, 128, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 128, 128);
+      // patch repairs with sealed edges
+      g.fillStyle = 'rgba(28,29,34,0.5)';
+      g.fillRect(16, 40, 36, 28); g.fillRect(86, 6, 28, 22); g.fillRect(58, 92, 30, 24);
+      g.strokeStyle = 'rgba(18,19,23,0.8)'; g.lineWidth = 1;
+      g.strokeRect(16.5, 40.5, 36, 28); g.strokeRect(86.5, 6.5, 28, 22); g.strokeRect(58.5, 92.5, 30, 24);
+      // tar-filled cracks (random walks)
+      g.strokeStyle = 'rgba(24,25,29,0.75)';
+      for (let i = 0; i < 6; i++) {
+        let x = Math.random() * 128 | 0, y = Math.random() * 128 | 0;
+        g.beginPath(); g.moveTo(x, y);
+        for (let s = 0; s < 6; s++) { x += (Math.random() * 16 - 8) | 0; y += (Math.random() * 12 - 6) | 0; g.lineTo(x, y); }
+        g.stroke();
+      }
+      // gravel speckle in two tones
+      for (let i = 0; i < 900; i++) {
         g.fillStyle = Math.random() > 0.5 ? '#46484f' : '#34363c';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
+      }
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = 'rgba(96,98,106,0.45)';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
+      }
+    });
+  },
+
+  // concrete sidewalk slabs with joint weeds
+  paving() {
+    return this._make('paving', 128, 128, (g) => {
+      g.fillStyle = '#a8a49a'; g.fillRect(0, 0, 128, 128);
+      // per-slab tint variation (4x4 slabs)
+      for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+        g.fillRect(sx * 32 + 2, sy * 32 + 2, 28, 28);
+      }
+      // expansion joints
+      g.strokeStyle = 'rgba(58,56,50,0.6)'; g.lineWidth = 2;
+      for (let x = 0; x <= 128; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); }
+      for (let y = 0; y <= 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); }
+      // speckle
+      for (let i = 0; i < 500; i++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
+      }
+      // weeds sprouting in the joints
+      g.fillStyle = 'rgba(96,128,64,0.7)';
+      for (let i = 0; i < 22; i++) {
+        const jx = (Math.random() * 4 | 0) * 32;
+        g.fillRect(jx, Math.random() * 128 | 0, 1, 2 + (Math.random() * 2 | 0));
+      }
+    });
+  },
+
+  manhole() {
+    return this._make('manhole', 64, 64, (g) => {
+      g.fillStyle = '#3a3c40'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#585a60'; g.lineWidth = 3;
+      g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(32, 32, 15, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 2;
+      for (let a = 0; a < 8; a++) {
+        const ang = a * Math.PI / 4;
+        g.beginPath();
+        g.moveTo(32 + Math.cos(ang) * 15, 32 + Math.sin(ang) * 15);
+        g.lineTo(32 + Math.cos(ang) * 26, 32 + Math.sin(ang) * 26);
+        g.stroke();
+      }
+      for (let i = 0; i < 90; i++) {
+        g.fillStyle = 'rgba(0,0,0,0.25)';
         g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
       }
     });
@@ -369,57 +435,81 @@ const TextureFactory = {
   },
 
   grass() {
-    return this._make('grass', 64, 64, (g) => {
-      g.fillStyle = '#5a8a3c'; g.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 420; i++) {
-        const shades = ['#4e7c33', '#649a44', '#6fa54c', '#547f38'];
-        g.fillStyle = shades[Math.random() * 4 | 0];
-        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1 + (Math.random() * 2 | 0), 1);
+    return this._make('grass', 128, 128, (g) => {
+      g.fillStyle = '#5a8a3c'; g.fillRect(0, 0, 128, 128);
+      const shades = ['#4e7c33', '#649a44', '#6fa54c', '#547f38', '#5f9240', '#517f36'];
+      for (let i = 0; i < 1800; i++) {
+        g.fillStyle = shades[Math.random() * shades.length | 0];
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1 + (Math.random() * 2 | 0), 1);
+      }
+      // grass tufts
+      for (let i = 0; i < 160; i++) {
+        const x = Math.random() * 128 | 0, y = Math.random() * 128 | 0;
+        g.fillStyle = Math.random() > 0.5 ? '#6fa54c' : '#4e7c33';
+        g.fillRect(x, y - 1, 1, 3);
+      }
+      // tiny wildflowers
+      const flowers = ['#e8e0c0', '#e0c040', '#d07070', '#b090d0'];
+      for (let i = 0; i < 30; i++) {
+        g.fillStyle = flowers[Math.random() * flowers.length | 0];
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 2, 2);
       }
     });
   },
 
   ricePaddy() {
-    return this._make('paddy', 64, 64, (g) => {
-      g.fillStyle = '#7ab04a'; g.fillRect(0, 0, 64, 64);
+    return this._make('paddy', 128, 128, (g) => {
+      g.fillStyle = '#7ab04a'; g.fillRect(0, 0, 128, 128);
+      // flooded ridge shadows between seedbed strips
+      g.fillStyle = 'rgba(66,104,48,0.55)';
+      for (let y = 0; y < 128; y += 16) g.fillRect(0, y, 128, 3);
       g.strokeStyle = '#8fc45c'; g.lineWidth = 1;
-      for (let y = 2; y < 64; y += 5) {
-        g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke();
+      for (let y = 4; y < 128; y += 5) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke();
       }
-      for (let i = 0; i < 100; i++) {
-        g.fillStyle = '#9ad066';
-        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 2);
+      for (let i = 0; i < 340; i++) {
+        g.fillStyle = Math.random() > 0.4 ? '#9ad066' : '#b8e080';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 2 + (Math.random() * 2 | 0));
       }
     });
   },
 
   water() {
-    return this._make('water', 64, 64, (g) => {
-      g.fillStyle = '#2e6a8f'; g.fillRect(0, 0, 64, 64);
-      g.strokeStyle = 'rgba(160,220,240,0.5)'; g.lineWidth = 1;
-      for (let i = 0; i < 10; i++) {
-        const y = Math.random() * 64 | 0;
+    return this._make('water', 128, 128, (g) => {
+      g.fillStyle = '#2e6a8f'; g.fillRect(0, 0, 128, 128);
+      // depth banding
+      g.fillStyle = 'rgba(22,62,92,0.35)'; g.fillRect(0, 0, 128, 26); g.fillRect(0, 96, 128, 32);
+      g.strokeStyle = 'rgba(160,220,240,0.55)'; g.lineWidth = 1;
+      for (let i = 0; i < 18; i++) {
+        const y = Math.random() * 128 | 0;
         g.beginPath(); g.moveTo(0, y);
-        for (let x = 0; x <= 64; x += 8) g.lineTo(x, y + (Math.random() * 3 - 1.5 | 0));
+        for (let x = 0; x <= 128; x += 8) g.lineTo(x, y + (Math.random() * 4 - 2 | 0));
         g.stroke();
       }
-      for (let i = 0; i < 60; i++) {
-        g.fillStyle = 'rgba(200,235,250,0.35)';
-        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 2, 1);
+      for (let i = 0; i < 200; i++) {
+        g.fillStyle = 'rgba(210,240,252,0.4)';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 2 + (Math.random() * 3 | 0), 1);
       }
     });
   },
 
   wood(dark = false) {
-    return this._make('wood' + dark, 64, 64, (g) => {
+    return this._make('wood' + dark, 128, 128, (g) => {
       const base = dark ? '#5a3a22' : '#9a6b3f';
-      g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-      for (let y = 0; y < 64; y += 8) {
-        g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y, 64, 1);
-        for (let i = 0; i < 10; i++) {
-          g.fillStyle = 'rgba(0,0,0,0.06)';
-          g.fillRect(Math.random() * 64 | 0, y + 2 + (Math.random() * 5 | 0), 8 + Math.random() * 20 | 0, 1);
+      g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 16) {
+        g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, y, 128, 1);
+        g.fillStyle = 'rgba(255,230,190,0.06)'; g.fillRect(0, y + 1, 128, 1);
+        for (let i = 0; i < 18; i++) {
+          g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,230,190,0.05)';
+          g.fillRect(Math.random() * 128 | 0, y + 3 + (Math.random() * 11 | 0), 10 + Math.random() * 34 | 0, 1);
         }
+      }
+      // knots
+      for (let i = 0; i < 4; i++) {
+        const kx = 4 + (Math.random() * 120 | 0), ky = 4 + (Math.random() * 120 | 0);
+        g.fillStyle = 'rgba(60,35,15,0.35)'; g.fillRect(kx - 2, ky - 1, 7, 4);
+        g.fillStyle = 'rgba(50,28,12,0.7)'; g.fillRect(kx, ky, 3, 2);
       }
     });
   },
@@ -437,59 +527,106 @@ const TextureFactory = {
   },
 
   tile(color = '#cfd8dc') {
-    return this._make('tile' + color, 64, 64, (g) => {
-      g.fillStyle = color; g.fillRect(0, 0, 64, 64);
-      g.strokeStyle = 'rgba(0,0,0,0.25)';
-      for (let x = 0; x <= 64; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 64); g.stroke(); }
-      for (let y = 0; y <= 64; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
-      for (let i = 0; i < 60; i++) {
-        g.fillStyle = 'rgba(0,0,0,0.05)';
-        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 2, 2);
+    return this._make('tile' + color, 128, 128, (g) => {
+      g.fillStyle = color; g.fillRect(0, 0, 128, 128);
+      // bevelled slabs: light top/left edges, dark bottom/right
+      for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {
+        const x = tx * 32, y = ty * 32;
+        g.fillStyle = `rgba(0,0,0,${(Math.random() * 0.06).toFixed(3)})`;
+        g.fillRect(x + 2, y + 2, 28, 28);
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.fillRect(x + 2, y + 2, 28, 2); g.fillRect(x + 2, y + 2, 2, 28);
+        g.fillStyle = 'rgba(0,0,0,0.14)';
+        g.fillRect(x + 2, y + 28, 28, 2); g.fillRect(x + 28, y + 2, 2, 28);
       }
+      g.strokeStyle = 'rgba(0,0,0,0.32)'; g.lineWidth = 2;
+      for (let x = 0; x <= 128; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); }
+      for (let y = 0; y <= 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); }
     });
   },
 
   brick() {
-    return this._make('brick', 64, 64, (g) => {
-      g.fillStyle = '#8a4a3a'; g.fillRect(0, 0, 64, 64);
-      g.fillStyle = '#a05a46';
-      for (let y = 0; y < 64; y += 8) {
-        const off = (y / 8) % 2 ? 8 : 0;
-        for (let x = -8; x < 64; x += 16) g.fillRect(x + off + 1, y + 1, 14, 6);
+    return this._make('brick', 128, 128, (g) => {
+      g.fillStyle = '#6e3a2c'; g.fillRect(0, 0, 128, 128); // recessed mortar
+      const tones = ['#a05a46', '#96523e', '#aa6248', '#8f4c3a', '#b06a50', '#9c5844'];
+      for (let row = 0; row < 16; row++) {
+        const y = row * 8, off = row % 2 ? 8 : 0;
+        for (let cx = -16; cx < 128; cx += 16) {
+          g.fillStyle = tones[Math.random() * tones.length | 0];
+          g.fillRect(cx + off + 1, y + 1, 14, 6);
+          g.fillStyle = 'rgba(255,255,255,0.10)';
+          g.fillRect(cx + off + 1, y + 1, 14, 1);
+          g.fillStyle = 'rgba(0,0,0,0.16)';
+          g.fillRect(cx + off + 1, y + 6, 14, 1);
+        }
       }
-      g.fillStyle = 'rgba(0,0,0,0.15)';
-      for (let i = 0; i < 50; i++) g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+      for (let i = 0; i < 220; i++) {
+        g.fillStyle = 'rgba(0,0,0,0.08)';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
+      }
     });
   },
 
   plaster(color = '#e8dcc0') {
-    return this._make('plaster' + color, 64, 64, (g) => {
-      g.fillStyle = color; g.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 220; i++) {
+    return this._make('plaster' + color, 128, 128, (g) => {
+      g.fillStyle = color; g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 1100; i++) {
         g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)';
-        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1, 1);
       }
-      g.fillStyle = 'rgba(90,70,50,0.5)';
-      for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 1);
+      // siding seams with a highlight under each shadow line
+      for (let y = 0; y < 128; y += 16) {
+        g.fillStyle = 'rgba(90,70,50,0.45)'; g.fillRect(0, y, 128, 1);
+        g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, y + 1, 128, 1);
+      }
+      // weather stains dripping from the bottom
+      g.fillStyle = 'rgba(80,70,50,0.10)';
+      for (let i = 0; i < 7; i++) {
+        g.fillRect(Math.random() * 128 | 0, 92 + (Math.random() * 24 | 0), 3 + (Math.random() * 9 | 0), 36);
+      }
+      // hairline crack
+      g.strokeStyle = 'rgba(70,60,45,0.5)'; g.lineWidth = 1;
+      let x = 16 + (Math.random() * 90 | 0), y = 6;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 6; s++) { x += (Math.random() * 12 - 6) | 0; y += 9 + (Math.random() * 9 | 0); g.lineTo(x, y); }
+      g.stroke();
     });
   },
 
   corrugated() {
-    return this._make('corrugated', 64, 64, (g) => {
-      g.fillStyle = '#9aa4ac'; g.fillRect(0, 0, 64, 64);
-      for (let x = 0; x < 64; x += 6) {
-        g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x, 0, 2, 64);
-        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, 0, 2, 64);
+    return this._make('corrugated', 128, 128, (g) => {
+      g.fillStyle = '#9aa4ac'; g.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 8) {
+        g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x, 0, 3, 128);
+        g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x + 4, 0, 3, 128);
+      }
+      // panel seams
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let y = 0; y < 128; y += 42) g.fillRect(0, y, 128, 2);
+      // rust freckles
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle = Math.random() > 0.5 ? 'rgba(150,80,40,0.35)' : 'rgba(120,60,30,0.3)';
+        g.fillRect(Math.random() * 128 | 0, Math.random() * 128 | 0, 1 + (Math.random() * 3 | 0), 1 + (Math.random() * 2 | 0));
       }
     });
   },
 
   rooftile() {
-    return this._make('rooftile', 64, 64, (g) => {
-      g.fillStyle = '#4a5a6e'; g.fillRect(0, 0, 64, 64);
-      for (let y = 0; y < 64; y += 10) {
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, y, 64, 2);
-        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y + 2, 64, 2);
+    return this._make('rooftile', 128, 128, (g) => {
+      g.fillStyle = '#3c4858'; g.fillRect(0, 0, 128, 128);
+      for (let row = 0; row < 8; row++) {
+        const y = row * 16, off = row % 2 ? 8 : 0;
+        for (let cx = -16; cx < 128; cx += 16) {
+          const tone = 0.85 + Math.random() * 0.3;
+          g.fillStyle = `rgb(${(74 * tone) | 0},${(92 * tone) | 0},${(114 * tone) | 0})`;
+          g.fillRect(cx + off + 1, y + 3, 14, 11);
+          g.fillStyle = 'rgba(255,255,255,0.12)';
+          g.fillRect(cx + off + 1, y + 3, 14, 2);
+          g.fillStyle = 'rgba(0,0,0,0.30)';
+          g.fillRect(cx + off + 1, y + 12, 14, 2);
+        }
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect(0, y, 128, 2);
       }
     });
   },
@@ -755,6 +892,31 @@ function powerPole(scene, x, z, wireTo) {
   solid(scene, 0.4, 0.4, x, z);
 }
 
+function bench(scene, x, z, backSouth = true) {
+  const woodM = M('wood', 2, 1);
+  B(scene, 1.8, 0.08, 0.5, woodM, x, 0.45, z);
+  B(scene, 1.8, 0.42, 0.07, woodM, x, 0.76, z + (backSouth ? 0.24 : -0.24));
+  for (const s of [-0.78, 0.78]) B(scene, 0.08, 0.45, 0.5, flatMat('#4a4a52'), x + s, 0.22, z);
+  solid(scene, 1.9, 0.6, x, z);
+}
+
+function trashBin(scene, x, z, color = '#3a6a4a') {
+  B(scene, 0.45, 0.7, 0.45, flatMat(color), x, 0.35, z, { solid: true });
+  B(scene, 0.5, 0.08, 0.5, flatMat('#2a2a30'), x, 0.74, z);
+  B(scene, 0.2, 0.12, 0.02, flatMat('#e8e0c0'), x, 0.5, z + 0.235); // label plate
+}
+
+function roadSign(scene, x, z) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 6), flatMat('#8a8a92'));
+  post.position.set(x, 1.0, z); scene.add(post);
+  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8),
+    new THREE.MeshLambertMaterial({ color: '#c02828', side: THREE.DoubleSide }));
+  plate.position.set(x, 1.9, z); scene.add(plate);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.02), flatMat('#ffffff'));
+  bar.position.set(x, 1.9, z + 0.012); scene.add(bar);
+  solid(scene, 0.2, 0.2, x, z);
+}
+
 function streetLamp(scene, x, z) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.5, 5), flatMat('#3a4a3a'));
   pole.position.set(x, 2.25, z); scene.add(pole);
@@ -825,6 +987,31 @@ function buildTown() {
   groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.035);
   groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.035);
   groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.035);
+
+  // --- Sidewalks & kerbs (concrete slabs, raised kerb at the road edge) ---
+  // Paving tile is 4 slabs per repeat; ~0.8m slabs => repeat = len / 3.2
+  const mkPave = (lx, lz) => M('paving', Math.max(1, Math.round(lx / 3.2)), Math.max(1, Math.round(lz / 3.2)));
+  const SW = 1.6; // sidewalk width
+  const paveSeg = (cx, cz, lx, lz) => groundPlane(scene, lx, lz, mkPave(lx, lz), cx, cz, 0.028);
+  const kerbM = flatMat('#b4b0a4');
+  const kerb = (cx, cz, lx, lz) => B(scene, lx, 0.14, lz, kerbM, cx, 0.07, cz);
+  // Cafe St (E-W, x -27..73): sidewalks split around the Station Rd crossing
+  paveSeg(-15.5, -4.8, 23, SW); paveSeg(38.5, -4.8, 69, SW);
+  paveSeg(-15.5, 4.8, 23, SW); paveSeg(38.5, 4.8, 69, SW);
+  kerb(-15.65, -4.06, 22.7, 0.22); kerb(38.65, -4.06, 68.7, 0.22);
+  kerb(-15.65, 4.06, 22.7, 0.22); kerb(38.65, 4.06, 68.7, 0.22);
+  // Station Rd (N-S, z -85..45): west strip gaps around the attached row house
+  paveSeg(-4.8, -50.15, SW, 69.7); paveSeg(-4.8, -7.15, SW, 3.1); paveSeg(-4.8, 25.3, SW, 39.4);
+  paveSeg(4.8, -45.3, SW, 79.4); paveSeg(4.8, 25.3, SW, 39.4);
+  kerb(-4.06, -44.65, 0.22, 80.7); kerb(-4.06, 24.65, 0.22, 40.7);
+  kerb(4.06, -44.65, 0.22, 80.7); kerb(4.06, 24.65, 0.22, 40.7);
+  // manhole covers on the carriageway
+  const mhMat = new THREE.MeshLambertMaterial({ map: TextureFactory.manhole() });
+  [[20, 1.5], [-15, -2], [1, -25], [-1.5, 20], [46, -1.5]].forEach(([mx, mz]) => {
+    const mh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12), mhMat);
+    mh.rotation.x = -Math.PI / 2; mh.position.set(mx, 0.03, mz);
+    scene.add(mh);
+  });
 
   mapRect(23, 0, 100, 8, '#555', 'Cafe St');
   mapRect(0, -20, 8, 130, '#555', 'Station Rd');
@@ -981,7 +1168,7 @@ function buildTown() {
     kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
     mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
 
-    const cx = 8.5; // shifted east so the building clears Station Rd
+    const cx = 8.9; // shifted east so the building clears Station Rd + sidewalk
     B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, z, { solid: true });
     prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, z);
     const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, z - 3.05);
@@ -1154,7 +1341,7 @@ function buildTown() {
   const houseSpots = [
     [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
     [14, 30, '#dcccb0'], [34, 30, '#e0d4b8'], [-48, 20, '#d8c8a8'], [-52, -14, '#e8dcc0'],
-    [55, 9, '#e0d0b0'], [8, 32, '#e8dcc0'], [-8, 34, '#dcccb0'], [50, 32, '#d8c8a8'],
+    [55, 9, '#e0d0b0'], [9, 32, '#e8dcc0'], [-9.5, 34, '#dcccb0'], [50, 32, '#d8c8a8'],
   ];
   houseSpots.forEach(([hx, hz, col], i) => {
     const w = 5 + (i % 3), d = 4 + (i % 2);
@@ -1167,9 +1354,9 @@ function buildTown() {
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
   rowHouse(scene, -21.5, -12, 5.5, 7, 0);        // attached neighbor west of cafe
   rowHouse(scene, -6.5, -12, 4.6, 6, 1);         // attached neighbor east of cafe (clear of Station Rd)
-  rowHouse(scene, 7.5, -13, 5, 5, 2);            // between cafe and post office (clear of Station Rd)
+  rowHouse(scene, 8.3, -13, 5, 5, 2);            // between cafe and post office (clear of Station Rd)
   rowHouse(scene, -8, -24, 5, 5, 3);             // up Station Road
-  rowHouse(scene, 7, -26, 5, 4.5, 4);            // up Station Road, east side
+  rowHouse(scene, 8.2, -26, 5, 4.5, 4);            // up Station Road, east side
   // South side of Cafe Street (filling gaps between services)
   rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
   rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
@@ -1178,7 +1365,7 @@ function buildTown() {
   rowHouse(scene, 20, 25, 5, 4.5, 4, true);
   // Bike repair shop (ref map: south of the Koban)
   {
-    const bx = -7.5, bz = 20.5;
+    const bx = -7.8, bz = 20.5;
     B(scene, 4, 2.4, 3.5, M('plaster', 1, 1), bx, 1.2, bz, { solid: true });
     prismRoof(scene, 4.5, 4, 1.3, M('corrugated', 2, 1), bx, 2.4, bz);
     const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
@@ -1206,7 +1393,7 @@ function buildTown() {
   hill(scene, 40, -80, 18, 12, 1); hill(scene, -85, 35, 15, 10, 0);
 
   // --- Trees, poles, lamps ---
-  [[-18, -6], [-6, -18], [10, -8], [-21.5, 5.5], [18, 6], [30, 6], [-45, 8], [-58, -24],
+  [[-18, -6], [-6, -18], [10, -8], [-21.5, 6.5], [18, 6.5], [30, 6.5], [-45, 8], [-58, -24],
    [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-40, -50], [6, -50], [24, -58],
    [-60, 10], [52, -8], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
 
@@ -1216,7 +1403,13 @@ function buildTown() {
   cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
   const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
   stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
-  [[-18, 5.5], [14, 5.5], [4.9, -20], [4.9, 20]].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
+  [[-18, 5.2], [14, 5.2], [4.9, -20], [4.9, 20]].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
+
+  // street furniture on the sidewalks
+  bench(scene, -18, 4.9); bench(scene, 12, 4.9);
+  trashBin(scene, 7.0, 4.8); trashBin(scene, 7.6, 4.8, '#4a6a8a');
+  trashBin(scene, -13.0, -4.8, '#4a6a8a');
+  roadSign(scene, 5.0, 5.0); roadSign(scene, -5.0, -5.0);
 
   // town name signpost at crossroads
   const sp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1),
