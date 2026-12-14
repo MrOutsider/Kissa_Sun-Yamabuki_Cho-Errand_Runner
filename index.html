@@ -1072,14 +1072,20 @@ function buildTown() {
   const kerbM = flatMat('#b4b0a4');
   const kerb = (cx, cz, lx, lz) => B(scene, lx, 0.14, lz, kerbM, cx, 0.07, cz);
   // Cafe St (E-W, x -27..73): sidewalks split around the Station Rd crossing
-  paveSeg(-15.5, -6.4, 23, SW); paveSeg(38.5, -6.4, 69, SW);
-  paveSeg(-15.5, 6.4, 23, SW); paveSeg(38.5, 6.4, 69, SW);
+  // Cafe St strips stop at the Station Rd sidewalk edge (x = ±8.8) so the
+  // two paving runs never overlap (coplanar quads z-fight)
+  paveSeg(-17.9, -6.4, 18.2, SW); paveSeg(40.9, -6.4, 64.2, SW);
+  paveSeg(-17.9, 6.4, 18.2, SW); paveSeg(40.9, 6.4, 64.2, SW);
   kerb(-15.65, -4.06, 22.7, 0.22); kerb(38.65, -4.06, 68.7, 0.22);
   kerb(-15.65, 4.06, 22.7, 0.22); kerb(38.65, 4.06, 68.7, 0.22);
   // Station Rd (N-S, z -85..45): west strip continuous (the old row house
   // that forced a gap here was removed)
-  paveSeg(-6.4, -45.3, SW, 79.4); paveSeg(-6.4, 25.3, SW, 39.4);
-  paveSeg(6.4, -45.3, SW, 79.4); paveSeg(6.4, 25.3, SW, 39.4);
+  // Station Rd strips stop at the Cafe St sidewalk edge (z = ±8.8), plus the
+  // four corner blocks — tiling without overlaps
+  paveSeg(-6.4, -46.9, SW, 76.2); paveSeg(-6.4, 26.9, SW, 36.2);
+  paveSeg(6.4, -46.9, SW, 76.2); paveSeg(6.4, 26.9, SW, 36.2);
+  paveSeg(-6.4, -6.4, SW, SW); paveSeg(6.4, -6.4, SW, SW);
+  paveSeg(-6.4, 6.4, SW, SW); paveSeg(6.4, 6.4, SW, SW);
   kerb(-4.06, -44.65, 0.22, 80.7); kerb(-4.06, 24.65, 0.22, 40.7);
   kerb(4.06, -44.65, 0.22, 80.7); kerb(4.06, 24.65, 0.22, 40.7);
   // manhole covers on the carriageway
@@ -1169,9 +1175,9 @@ function buildTown() {
     // hung on the balcony railing so the balcony doesn't block it
     sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
     // KISSA SUN vertical sign
-    const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.3),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('喫茶サン', '#7a2a1a', '#ffe9b0', 48, 128, 20) }));
-    sign2.position.set(x - w / 2 - 0.4, 4.2, z + d / 2 - 0.5); scene.add(sign2);
+    const sign2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 0.25),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('KISSA SUN', '#7a2a1a', '#ffe9b0', 140, 40, 20) }));
+    sign2.position.set(x - w / 2 - 0.4, 4.0, z + d / 2 - 0.5); scene.add(sign2);
     // menu chalkboard outside
     const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
@@ -1297,12 +1303,7 @@ function buildTown() {
       const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 7), flatMat('#c8b080'));
       bucket.position.set(bxx, 0.11, z - d / 2 - 0.5); scene.add(bucket);
     }
-    // stepping stones from the sidewalk to the door
-    for (let i = 0; i < 4; i++) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 7), flatMat('#9a9a92'));
-      st.position.set(x + (i % 2 ? 0.25 : -0.25), 0.03, z - d / 2 - 1.7 - i * 0.9);
-      scene.add(st);
-    }
+
     mapRect(x, z, w, d, '#8090b0', 'Sento');
     addTownDoor(scene, x, z - d / 2 - 1.2, 'ENTER SENTO', 'sento', 0, 4.2, 0);
   }
@@ -1313,7 +1314,8 @@ function buildTown() {
     B(scene, 4, 2.8, 4, M('plaster', 1, 1), x, 1.4, z, { solid: true });
     prismRoof(scene, 4.6, 4.6, 1.4, M('rooftile', 2, 2), x, 2.8, z);
     const kb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('交番', '#20408a', '#ffffff', 64, 28, 18) }));
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POLICE BOX', '#20408a', '#ffffff', 120, 30, 16) }));
+    kb.geometry = new THREE.BoxGeometry(1.5, 0.38, 0.1);
     kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
     mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
 
@@ -1322,8 +1324,8 @@ function buildTown() {
     prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, cz);
     const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
     B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
-    const cl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('やまびき診療所', '#2a6a4a', '#ffffff', 128, 28, 14) }));
+    const cl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.1),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI CLINIC', '#2a6a4a', '#ffffff', 160, 30, 15) }));
     cl.position.set(cx, 2.4, cz - 3.05); scene.add(cl);
     mapRect(cx, cz, 6, 6, '#90c0a0', 'Clinic');
   }
@@ -1352,7 +1354,7 @@ function buildTown() {
     B(scene, 12, 5, 8, M('plaster', 3, 2), x, 2.5, z, { solid: true });
     prismRoof(scene, 12.8, 8.8, 2.4, M('rooftile', 3, 2), x, 5, z);
     const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('山吹町役場', '#5a3a1a', '#ffe9b0', 128, 32, 16) }));
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TOWN HALL', '#5a3a1a', '#ffe9b0', 120, 32, 16) }));
     th.position.set(x, 4.2, z - 4.1); scene.add(th);
     mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
   }
@@ -1514,8 +1516,8 @@ function buildTown() {
     B(scene, 1.6, 2.0, 0.1, M('wood', 1, 1), x, 1.0, -65.45);
     // offering box
     B(scene, 1.4, 0.9, 0.8, M('wood', 1, 1), x, 0.45, -64, { solid: true });
-    const charmSign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('薬師神社', '#5a2a1a', '#ffe9b0', 96, 28, 16) }));
+    const charmSign = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.4, 0.1),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAKUSHI SHRINE', '#5a2a1a', '#ffe9b0', 150, 30, 15) }));
     charmSign.position.set(x, 2.6, -65.4); scene.add(charmSign);
     mapRect(x, -66, 16, 16, '#c08060', 'Shrine');
     mapRect(x, -40, 4, 50, '#a09080', 'Shrine Path');
@@ -1614,8 +1616,8 @@ function buildTown() {
   roadSign(scene, 4.4, 4.4); roadSign(scene, -4.4, -4.4);
 
   // town name signpost at crossroads
-  const sp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('山吹町', '#2a5a8a', '#ffffff', 96, 24, 15) }));
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.48, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI-CHO', '#2a5a8a', '#ffffff', 130, 26, 14) }));
   sp.position.set(4.9, 1.6, -4.9); scene.add(sp); // NE sidewalk corner
   B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
 
@@ -2174,7 +2176,7 @@ function buildStationRoom() {
   B(s, 2.5, 1.0, 0.06, flatMat('#c8dce8'), 0, 1.6, -3.6);
   B(s, 2.6, 0.08, 0.25, M('wood', 2, 1), 0, 2.14, -3.6);
   const tkSign = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.06),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('券売所', '#20408a', '#ffffff', 80, 24, 15) }));
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TICKETS', '#20408a', '#ffffff', 80, 24, 14) }));
   tkSign.position.set(0, 2.5, -3.6); s.add(tkSign);
   // cork notice board on the east wall + corner plant
   B(s, 0.08, 1.3, 1.7, flatMat('#b08850'), 5.8, 1.9, 1.5);
