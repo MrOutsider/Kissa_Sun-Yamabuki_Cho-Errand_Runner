@@ -94,5 +94,28 @@ T('LEAVE prompt is reachable at the door', () => {
   assert.ok(focus && focus.label === 'LEAVE', 'focus=' + (focus && focus.label));
 });
 
+console.log('== mouse look ==');
+switchScene('town', 0, 20, 0); step(2);
+const yaw0 = Cam.yaw;
+applyMouseLook(200, -100);
+T('mouse look rotates yaw and tilts pitch', () => {
+  assert.ok(Math.abs(Cam.yaw - (yaw0 - 200 * 0.0042)) < 1e-6, 'yaw=' + Cam.yaw);
+  assert.ok(Cam.pitch < 0.42 && Cam.manual === true, 'pitch=' + Cam.pitch);
+});
+T('pitch stays clamped', () => {
+  applyMouseLook(0, -100000);
+  assert.ok(Cam.pitch <= 1.30 + 1e-9, 'pitch=' + Cam.pitch);
+  applyMouseLook(0, 100000);
+  assert.ok(Cam.pitch >= 0.10 - 1e-9, 'pitch=' + Cam.pitch);
+});
+T('mouse look freezes auto-follow yaw', () => {
+  const y = Cam.yaw; step(30);
+  assert.ok(Math.abs(Cam.yaw - y) < 1e-9, 'yaw drifted while manual');
+});
+T('scene switch restores auto-follow', () => {
+  switchScene('cafe1f', 0, 3.6, 0);
+  assert.strictEqual(Cam.manual, false);
+});
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);
