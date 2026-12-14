@@ -1384,12 +1384,13 @@ function buildApartment2F() {
   B(s, 0.9, 0.65, 0.05, flatMat('#203040'), 4.2, 0.98, -2.03);
   // wide sliding glass balcony doors w/ white frames + shoji side panels (ref art)
   const frameM = flatMat('#f0ece0');
-  B(s, 3.7, 2.6, 0.12, frameM, 0, 1.3, -4.39);
-  B(s, 1.6, 2.15, 0.06, flatMat('#b8d8e8'), -0.88, 1.25, -4.32);
-  B(s, 1.6, 2.15, 0.06, flatMat('#b8d8e8'), 0.88, 1.25, -4.32);
-  B(s, 0.1, 2.15, 0.1, frameM, 0, 1.25, -4.31);
-  B(s, 1.7, 2.6, 0.08, M('shoji', 1, 1), -3.0, 1.3, -4.39);
-  B(s, 1.7, 2.6, 0.08, M('shoji', 1, 1), 3.0, 1.3, -4.39);
+  // kept clear of the north wall's inner face (z=-4.35) so nothing is coplanar
+  B(s, 3.7, 2.6, 0.12, frameM, 0, 1.3, -4.28);
+  B(s, 1.6, 2.15, 0.06, flatMat('#b8d8e8'), -0.88, 1.25, -4.21);
+  B(s, 1.6, 2.15, 0.06, flatMat('#b8d8e8'), 0.88, 1.25, -4.21);
+  B(s, 0.1, 2.15, 0.1, frameM, 0, 1.25, -4.20);
+  B(s, 1.7, 2.6, 0.08, M('shoji', 1, 1), -3.0, 1.3, -4.28);
+  B(s, 1.7, 2.6, 0.08, M('shoji', 1, 1), 3.0, 1.3, -4.28);
   // potted plant by the doors
   const potPlant = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.25, 6), flatMat('#a05a30'));
   potPlant.position.set(-1.9, 0.13, -3.9); s.add(potPlant);
