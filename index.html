@@ -1410,14 +1410,8 @@ function buildTown() {
     // menu chalkboard outside
     const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
-    chb.position.set(x + 0.8, 0.75, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
-    // two rear legs + a crossbar prop the chalkboard up, plus a collider
-    for (const lx of [-0.3, 0.3]) {
-      const cl = B(scene, 0.06, 1.1, 0.06, M('wood', 1, 1), x + 0.8 + lx, 0.5, z + d / 2 + 1.525);
-      cl.rotation.x = 0.42; // tops land on the board's back face, feet on the paving
-    }
-    const cr = B(scene, 0.66, 0.05, 0.05, M('wood', 1, 1), x + 0.8, 0.4, z + d / 2 + 1.57);
-    cr.rotation.x = 0.42;
+    // board leans on its own bottom edge on the paving (no legs), plus a collider
+    chb.position.set(x + 0.8, 0.62, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
     solid(scene, 0.9, 0.5, x + 0.8, z + d / 2 + 1.3);
     // potted shrubs flanking the door + A-frame OPEN board
     for (const px of [x - 2.8, x - 0.4]) {
@@ -1433,14 +1427,7 @@ function buildTown() {
     afG.position.set(x + 2.6, 0, z + d / 2 + 1.1); afG.rotation.y = -0.35; scene.add(afG);
     const aframe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 0.05),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('OPEN', '#2a5a3a', '#ffe9b0', 48, 48, 12) }));
-    aframe.position.set(0, 0.48, 0); aframe.rotation.x = -0.25; afG.add(aframe);
-    const legM = M('wood', 1, 1);
-    for (const lx of [-0.26, 0.26]) {
-      const leg = B(afG, 0.06, 0.95, 0.06, legM, lx, 0.42, 0.12);
-      leg.rotation.x = 0.5; // leans back from the board top to the ground
-    }
-    const rung = B(afG, 0.58, 0.05, 0.05, legM, 0, 0.3, 0.19);
-    rung.rotation.x = 0.5;
+    aframe.position.set(0, 0.44, 0); aframe.rotation.x = -0.25; afG.add(aframe);
     solid(scene, 0.8, 0.6, x + 2.6, z + d / 2 + 1.1);
     // bicycle leaning by the east wall
     {
