@@ -1968,6 +1968,7 @@ function buildTown() {
       return m > 50 && m < 80;
     };
     const blocked = (x, z) =>
+      Math.abs(x + 78) <= 3.5 ||                       // rail corridor: no trees on the tracks
       Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
       (x > -75 && x < -43 && z > -92 && z < -52) ||    // west rice paddy
       (x > 23 && x < 67 && z > -62 && z < -28) ||      // east rice paddy
