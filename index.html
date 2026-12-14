@@ -911,7 +911,9 @@ function tree(scene, x, z, s = 1) {
   const f2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 * s, 0), leafMat);
   f2.position.set(x + 0.5 * s, 2.8 * s, z - 0.3 * s);
   scene.add(f2);
+  const c0 = scene.userData.colliders ? scene.userData.colliders.length : 0;
   solid(scene, 0.6 * s, 0.6 * s, x, z);
+  (World.trees ||= []).push({ x, z, meshes: [trunk, f1, f2], c0, c1: scene.userData.colliders.length });
 }
 
 // Evergreen pine (dark stacked cones) — used at Yakushi Shrine per ref art
@@ -921,12 +923,16 @@ function pine(scene, x, z, s = 1) {
   trunk.position.set(x, 0.45 * s, z);
   scene.add(trunk);
   const pm = flatMat('#2a5232');
+  const cones = [];
   for (let i = 0; i < 3; i++) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry((1.0 - i * 0.26) * s, 1.1 * s, 6), pm);
     cone.position.set(x, (1.0 + i * 0.75) * s, z);
     scene.add(cone);
+    cones.push(cone);
   }
+  const c0 = scene.userData.colliders ? scene.userData.colliders.length : 0;
   solid(scene, 0.6 * s, 0.6 * s, x, z);
+  (World.trees ||= []).push({ x, z, meshes: [trunk, ...cones], c0, c1: scene.userData.colliders.length });
 }
 
 // Low-poly green hill on the horizon (ref: town ringed by mountains)
@@ -1139,27 +1145,33 @@ function buildTown() {
 
   // --- Roads: Cafe St (E-W along z=0) & Station Rd (N-S along x=0) ---
   const roadMat = M('asphalt', 14, 1);
-  const roadH = groundPlane(scene, 92, 8, roadMat, 19, 0, 0.02); // Cafe St: bridge (x=-27) .. x=65
-  const roadV = groundPlane(scene, 8, 124, M('asphalt', 1, 14), 0, -10, 0.02); // Station Rd z -72..52
-  // West Road (N-S at x=-56) + the bridge-approach leg of Cafe St; North Lane
-  // (z=-30) and South Road (z=+40). Side roads sit a hair above the main
-  // carriageway so the junctions never z-fight.
-  groundPlane(scene, 25, 8, M('asphalt', 4, 1), -55.5, 0, 0.02);
-  groundPlane(scene, 8, 86, M('asphalt', 1, 14), -56, 0, 0.022);
-  groundPlane(scene, 30, 8, M('asphalt', 5, 1), -11, -30, 0.022);
-  groundPlane(scene, 72, 8, M('asphalt', 11, 1), 10, 40, 0.022);
+  // Every carriageway plane sits at the same height (y=0.02) and the planes
+  // are split at junctions so they butt-join: no coplanar overlaps, no
+  // z-fighting speckle anywhere on the network
+  groundPlane(scene, 23, 8, roadMat, -15.5, 0, 0.02);    // Cafe St west of Station Rd
+  groundPlane(scene, 61, 8, roadMat, 34.5, 0, 0.02);     // Cafe St east of Station Rd
+  groundPlane(scene, 8, 68, M('asphalt', 1, 11), 0, -38, 0.02);  // Station Rd north
+  groundPlane(scene, 8, 48, M('asphalt', 1, 8), 0, 28, 0.02);    // Station Rd south
+  groundPlane(scene, 8, 8, M('asphalt', 1, 1), 0, 0, 0.02);      // centre crossing patch
+  groundPlane(scene, 8, 8, M('asphalt', 4, 1), -64, 0, 0.02);    // bridge approach west
+  groundPlane(scene, 9.5, 8, M('asphalt', 4, 1), -47.75, 0, 0.02); // bridge approach east
+  groundPlane(scene, 8, 39, M('asphalt', 1, 6), -56, -23.5, 0.02); // West Road north
+  groundPlane(scene, 8, 39, M('asphalt', 1, 6), -56, 23.5, 0.02);  // West Road south
+  groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, -30, 0.02);   // North Lane
+  groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, 40, 0.02);    // South Road west
+  groundPlane(scene, 42, 8, M('asphalt', 7, 1), 25, 40, 0.02);     // South Road east
   // roundabouts: paving ring with an asphalt disc on top
   for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]]) {
     const ring = new THREE.Mesh(new THREE.CircleGeometry(8.5, 28), M('paving', 5, 5));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(rx, 0.026, rz); scene.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(rx, 0.03, rz); scene.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28), M('asphalt', 4, 4));
-    disc.rotation.x = -Math.PI / 2; disc.position.set(rx, 0.028, rz); scene.add(disc);
+    disc.rotation.x = -Math.PI / 2; disc.position.set(rx, 0.032, rz); scene.add(disc);
   }
   // center lines — dashes run parallel to each road, split so they never
   // cross the intersection (both stop at the crosswalks, |x|/|z| = 8)
   groundPlane(scene, 19, 0.5, M('roadline', 4, 1), -17.5, 0, 0.03); // Cafe St west of crossing
   groundPlane(scene, 47.7, 0.5, M('roadline', 10, 1), 32.65, 0, 0.03); // Cafe St east of crossing
-  groundPlane(scene, 16, 0.5, M('roadline', 4, 1), -55.5, 0, 0.03); // Cafe St bridge approach
+  groundPlane(scene, 4.5, 0.5, M('roadline', 2, 1), -49.75, 0, 0.03); // Cafe St bridge approach
   groundPlane(scene, 0.5, 54.5, M('roadlinev', 1, 9), 0, -36.25, 0.03); // Station Rd north
   groundPlane(scene, 0.5, 34.7, M('roadlinev', 1, 6), 0, 26.15, 0.03);  // Station Rd south
   groundPlane(scene, 0.5, 25.7, M('roadlinev', 1, 6), -56, -21.65, 0.03); // West Road
@@ -1169,24 +1181,24 @@ function buildTown() {
   groundPlane(scene, 28.7, 0.5, M('roadline', 7, 1), 23.15, 40, 0.03); // South Road east
   // crosswalks at intersection — bars run parallel to the traffic they serve:
   // E/W pairs cross Cafe St (bars along X), N/S pairs cross Station Rd (bars along Z)
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.035);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.035);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.06);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.06);
   // West Road crossing with Cafe St
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -62.5, 0, 0.035);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -49.5, 0, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, -6.5, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, 6.5, 0.035);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -62.5, 0, 0.06);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -49.5, 0, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, -6.5, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, 6.5, 0.06);
   // North Lane T-junction with Station Rd
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, -30, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -36.5, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -23.5, 0.035);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, -30, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -36.5, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -23.5, 0.06);
   // South Road crossing with Station Rd
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 40, 0.035);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 40, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 33.5, 0.035);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 46.5, 0.035);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 40, 0.06);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 40, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 33.5, 0.06);
+  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 46.5, 0.06);
 
   // --- Sidewalks & kerbs (concrete slabs, raised kerb at the road edge) ---
   // Paving tile is 4 slabs per repeat; ~0.8m slabs => repeat = len / 3.2
@@ -1198,9 +1210,9 @@ function buildTown() {
   // Cafe St (E-W, x -27..73): sidewalks split around the Station Rd crossing
   // Cafe St strips stop at the Station Rd sidewalk edge (x = ±8.8) so the
   // two paving runs never overlap (coplanar quads z-fight)
-  paveSeg(-17.9, -6.4, 18.2, SW); paveSeg(-51.25, -6.4, 16.5, SW);
+  paveSeg(-17.9, -6.4, 18.2, SW); paveSeg(-47.5, -6.4, 9, SW);
   paveSeg(32.65, -6.4, 47.7, SW);
-  paveSeg(-17.9, 6.4, 18.2, SW); paveSeg(-51.25, 6.4, 16.5, SW);
+  paveSeg(-17.9, 6.4, 18.2, SW); paveSeg(-47.5, 6.4, 9, SW);
   paveSeg(32.65, 6.4, 47.7, SW);
   kerb(-15.65, -4.06, 22.7, 0.22); kerb(32.65, -4.06, 47.7, 0.22);
   kerb(-15.65, 4.06, 22.7, 0.22); kerb(32.65, 4.06, 47.7, 0.22);
@@ -1208,8 +1220,9 @@ function buildTown() {
   // that forced a gap here was removed)
   // Station Rd strips stop at the Cafe St sidewalk edge (z = ±8.8), plus the
   // four corner blocks — tiling without overlaps
-  paveSeg(-6.4, -36.15, SW, 54.7); paveSeg(-6.4, 26.15, SW, 34.7);
-  paveSeg(6.4, -36.15, SW, 54.7); paveSeg(6.4, 26.15, SW, 34.7);
+  // strips stop short of the North Lane / South Road mouths
+  paveSeg(-6.4, -48.75, SW, 29.5); paveSeg(-6.4, 5, SW, 62);
+  paveSeg(6.4, -48.75, SW, 29.5); paveSeg(6.4, 5, SW, 62);
   paveSeg(-6.4, -6.4, SW, SW); paveSeg(6.4, -6.4, SW, SW);
   paveSeg(-6.4, 6.4, SW, SW); paveSeg(6.4, 6.4, SW, SW);
   // West Road sidewalks (stop at the Cafe St crossing and the end rings)
@@ -1222,9 +1235,9 @@ function buildTown() {
   // house plots right at the lane edge)
   paveSeg(-17.4, -36.4, 17.2, SW);
   // station access footpath: West Road ring -> platform
-  paveSeg(-66.5, -35, 4, 3);
-  kerb(-4.06, -36.15, 0.22, 54.7); kerb(-4.06, 26.15, 0.22, 34.7);
-  kerb(4.06, -36.15, 0.22, 54.7); kerb(4.06, 26.15, 0.22, 34.7);
+  paveSeg(-66.65, -35, 3.7, 3);
+  kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, 5, 0.22, 62);
+  kerb(4.06, -48.75, 0.22, 29.5); kerb(4.06, 5, 0.22, 62);
   // manhole covers on the carriageway
   const mhMat = new THREE.MeshLambertMaterial({ map: TextureFactory.manhole() });
   [[20, 1.5], [-15, -2], [1, -25], [-1.5, 20], [46, -1.5]].forEach(([mx, mz]) => {
@@ -1676,8 +1689,8 @@ function buildTown() {
   // --- Filler houses for atmosphere ---
   const houseSpots = [
     [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
-    [14, 30, '#dcccb0'], [34, 30, '#e0d4b8'], [-48, 20, '#d8c8a8'], [-52, -14, '#e8dcc0'],
-    [55, 9, '#e0d0b0'], [9, 32, '#e8dcc0'], [-9.5, 34, '#dcccb0'], [50, 32, '#d8c8a8'],
+    [15, 28, '#dcccb0'], [34, 30, '#e0d4b8'], [-44, 20, '#d8c8a8'],
+    [55, 12, '#e0d0b0'], [50, 32, '#d8c8a8'],
   ];
   houseSpots.forEach(([hx, hz, col], i) => {
     const w = 5 + (i % 3), d = 4 + (i % 2);
@@ -1837,6 +1850,31 @@ function buildTown() {
     // the map edge, but the player can never follow them out of the town
     solid(scene, 176, 1, 0, -84); solid(scene, 176, 1, 0, 84);
     solid(scene, 1, 176, -84, 0); solid(scene, 1, 176, 84, 0);
+  }
+
+  // Safety net: drop any tree that ended up on a carriageway, a roundabout
+  // ring, or inside a building footprint (forest scatter vs. the house list)
+  {
+    const roadRects = [
+      [-68, 65, -4, 4], [-4, 4, -72, 52], [-60, -52, -43, 43],
+      [-26, 4, -34, -26], [-26, 46, 36, 44], [-43, -27, -8.8, 8.8],
+    ];
+    const ringPos = [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]];
+    const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station'];
+    const bldRects = World.mapRects.filter((r) => r.c === '#a89878' || bldNames.includes(r.label));
+    bldRects.push({ x: 15, z: -68, w: 6, d: 5 }); // shrine honden only — the precinct pines stay
+    for (const t of World.trees || []) {
+      // margins approximate the canopy radius so foliage can't overhang either
+      const bad = roadRects.some(([x1, x2, z1, z2]) => t.x > x1 - 1.2 && t.x < x2 + 1.2
+                            && t.z > z1 - 1.2 && t.z < z2 + 1.2)
+        || ringPos.some(([rx, rz]) => Math.hypot(t.x - rx, t.z - rz) < 9.5)
+        || bldRects.some((r) => t.x > r.x - r.w / 2 - 1.5 && t.x < r.x + r.w / 2 + 1.5
+                            && t.z > r.z - r.d / 2 - 1.5 && t.z < r.z + r.d / 2 + 1.5);
+      if (bad) {
+        for (const m of t.meshes) scene.remove(m);
+        scene.userData.colliders.splice(t.c0, t.c1 - t.c0);
+      }
+    }
   }
 
   // power poles: along the Cafe St verge, and on the Station Rd shoulder —
