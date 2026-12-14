@@ -121,6 +121,8 @@ const shots = [
     pos: [-73, 2.0, -26], look: [-67.4, 1.6, -34.5] },
   { name: 'street_shrine', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [15, 2.0, -48], look: [15, 2.5, -66] },
+  { name: 'street_tunnel', scene: 'town', fov: 60, w: 480, h: 270,
+    pos: [-78, 2.2, -62], look: [-78, 2.4, -80] },
 
   // Interiors
   { name: 'interior_cafe1f', scene: 'cafe1f', fov: 62, w: 480, h: 270,

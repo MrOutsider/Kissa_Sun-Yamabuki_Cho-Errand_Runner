@@ -1657,12 +1657,15 @@ function buildTown() {
     // tunnel portals where the rails run into the hillsides at each map end
     for (const tz of [-80, 80]) {
       const sgn = Math.sign(tz);
-      hill(scene, x, tz, 9, 7, tz < 0 ? 1 : 2);
-      const pz = tz - sgn * 8.6; // cone face towards town
-      B(scene, 1.2, 4.2, 1.2, flatMat('#6a6a62'), x - 2.6, 2.1, pz);
-      B(scene, 1.2, 4.2, 1.2, flatMat('#6a6a62'), x + 2.6, 2.1, pz);
-      B(scene, 6.4, 1.2, 1.2, flatMat('#6a6a62'), x, 4.4, pz);
-      B(scene, 4.4, 3.8, 0.3, flatMat('#0a0a0c'), x, 1.9, pz + sgn * 0.5); // dark mouth
+      // hills flank the rails instead of sitting on them: the track
+      // corridor stays open into the portal, nothing blocks the train
+      hill(scene, x - 7.5, tz, 5.5, 7, tz < 0 ? 1 : 2);
+      hill(scene, x + 7.5, tz, 5.5, 7, tz < 0 ? 1 : 2);
+      B(scene, 1.0, 3.6, 1.0, flatMat('#6a6a62'), x - 2.2, 1.8, tz);
+      B(scene, 1.0, 3.6, 1.0, flatMat('#6a6a62'), x + 2.2, 1.8, tz);
+      B(scene, 5.4, 1.0, 1.0, flatMat('#6a6a62'), x, 3.9, tz);
+      B(scene, 3.6, 3.4, 0.3, flatMat('#0a0a0c'), x, 1.7, tz + sgn * 0.4); // dark mouth between the hills
+      solid(scene, 4.0, 0.6, x, tz + sgn * 0.8); // player stops at the tunnel mouth
     }
     // catenary poles west of the tracks
     [z - 10, z, z + 10].forEach((cz) => {
@@ -1968,9 +1971,9 @@ function buildTown() {
   hill(scene, 120, -20, 34, 26, 1);  hill(scene, 115, 45, 28, 20, 2);
   hill(scene, 70, 95, 32, 22, 0);    hill(scene, 5, 120, 36, 26, 1);
   hill(scene, -65, 110, 28, 20, 2);  hill(scene, -115, 55, 30, 22, 0);
-  hill(scene, -120, -30, 34, 26, 1); hill(scene, -95, -80, 26, 18, 2);
+  hill(scene, -120, -30, 34, 26, 1); hill(scene, -112, -84, 26, 18, 2); // west of the rail corridor
   // a couple of closer foothills behind the shrine & paddies
-  hill(scene, 40, -80, 18, 12, 1); hill(scene, -85, 35, 15, 10, 0);
+  hill(scene, 40, -80, 18, 12, 1); hill(scene, -97, 35, 15, 10, 0); // west of the rail corridor
 
   // --- Trees, poles, lamps ---
   // scattered trees — kept off roads, sidewalks, water and the paddies
