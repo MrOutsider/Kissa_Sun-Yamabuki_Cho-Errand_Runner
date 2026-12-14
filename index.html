@@ -346,6 +346,28 @@ const TextureFactory = {
     });
   },
 
+  // same dashes but running along V, for N-S center lines (rotating the
+  // texture breaks under anisotropic repeat — the dashes come out skewed)
+  roadlinev() {
+    return this._make('roadlinev', 16, 64, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 16, 64);
+      g.fillStyle = '#e0c840'; g.fillRect(7, 0, 3, 34);
+    });
+  },
+
+  // crosswalk with bars running along U (for crossings of E-W streets)
+  crosswalkv() {
+    return this._make('crosswalkv', 64, 64, (g) => {
+      g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#e8e8e8';
+      for (let y = 2; y < 64; y += 12) g.fillRect(8, y, 48, 7);
+      for (let i = 0; i < 120; i++) {
+        g.fillStyle = 'rgba(61,63,69,0.5)';
+        g.fillRect(Math.random() * 64 | 0, Math.random() * 64 | 0, 1, 1);
+      }
+    });
+  },
+
   grass() {
     return this._make('grass', 64, 64, (g) => {
       g.fillStyle = '#5a8a3c'; g.fillRect(0, 0, 64, 64);
@@ -794,14 +816,13 @@ function buildTown() {
   const roadMat = M('asphalt', 14, 1);
   const roadH = groundPlane(scene, 100, 8, roadMat, 23, 0, 0.02); // stops at the bridge (x=-27)
   const roadV = groundPlane(scene, 8, 130, M('asphalt', 1, 14), 0, -20, 0.02);
-  // center lines
-  const clMat = M('roadline', 20, 1);
-  const clH = groundPlane(scene, 100, 0.5, clMat, 23, 0, 0.03);
-  const clVTex = M('roadline', 1, 20); clVTex.map.center.set(0.5, 0.5); clVTex.map.rotation = Math.PI / 2;
-  groundPlane(scene, 0.5, 130, clVTex, 0, -20, 0.03);
-  // crosswalks at intersection
-  groundPlane(scene, 3, 8, M('crosswalk', 1, 1), 6.5, 0, 0.035);
-  groundPlane(scene, 3, 8, M('crosswalk', 1, 1), -6.5, 0, 0.035);
+  // center lines — dashes run parallel to each road
+  const clH = groundPlane(scene, 100, 0.5, M('roadline', 20, 1), 23, 0, 0.03);
+  groundPlane(scene, 0.5, 130, M('roadlinev', 1, 20), 0, -20, 0.03);
+  // crosswalks at intersection — bars run parallel to the traffic they serve:
+  // E/W pairs cross Cafe St (bars along X), N/S pairs cross Station Rd (bars along Z)
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.035);
+  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.035);
   groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.035);
   groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.035);
 
@@ -1067,10 +1088,16 @@ function buildTown() {
   // --- Yakushi Shrine (15, -65) up the north path ---
   {
     const x = 15;
-    // path from crossroads north
-    groundPlane(scene, 4, 50, M('tile', 2, 12), x, -40, 0.025);
+    // path from crossroads north — warm grey stone (the default tile is
+    // near-white and reads as a glaring ribbon from above)
+    const mkTile = (rx, ry) => {
+      const t = TextureFactory.tile('#a29e92').clone();
+      t.needsUpdate = true; t.repeat.set(rx, ry);
+      return new THREE.MeshLambertMaterial({ map: t });
+    };
+    groundPlane(scene, 4, 50, mkTile(2, 12), x, -40, 0.025);
     // stone plaza
-    groundPlane(scene, 16, 14, M('tile', 6, 5), x, -66, 0.03);
+    groundPlane(scene, 16, 14, mkTile(6, 5), x, -66, 0.03);
     // Grand red Torii gate with black kasagi cap (ref art)
     const toriiM = flatMat('#c03020');
     const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 5.2, 8), toriiM);
@@ -1179,13 +1206,17 @@ function buildTown() {
   hill(scene, 40, -80, 18, 12, 1); hill(scene, -85, 35, 15, 10, 0);
 
   // --- Trees, poles, lamps ---
-  [[-18, -6], [-6, -18], [10, -8], [-24, 4], [18, 6], [30, 6], [-45, 8], [-58, -24],
+  [[-18, -6], [-6, -18], [10, -8], [-21.5, 5.5], [18, 6], [30, 6], [-45, 8], [-58, -24],
    [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-40, -50], [6, -50], [24, -58],
    [-60, 10], [52, -8], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
 
-  const polePts = [[-40, 5], [-24, 5], [-8, 5], [8, 5], [24, 5], [40, 5], [56, 5], [0, -14], [0, -30], [0, -46], [0, 16], [0, 32]];
-  polePts.forEach(([px, pz], i) => powerPole(scene, px, pz, polePts[i + 1]));
-  [[-18, 5.5], [14, 5.5], [4, -20], [4, 20]].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
+  // power poles: along the Cafe St verge, and on the Station Rd shoulder —
+  // never in the carriageway; wires chain within each run only
+  const cafePoles = [[-40, 5], [-24, 5], [-8, 5], [8, 5], [24, 5], [40, 5], [56, 5]];
+  cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
+  const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
+  stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
+  [[-18, 5.5], [14, 5.5], [4.9, -20], [4.9, 20]].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
 
   // town name signpost at crossroads
   const sp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1),
