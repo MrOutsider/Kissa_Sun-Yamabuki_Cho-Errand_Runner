@@ -271,6 +271,33 @@ T('stairs-down lead back to the cafe', () => {
   assert.strictEqual(currentSceneName, 'cafe1f');
 });
 
+console.log('== staircase colliders ==');
+switchScene('cafe1f', 0, 3.6, Math.PI); step(2);
+Player.mesh.position.set(5.8, 0, 1.0); step(2);
+Cam.yaw = 0; // face north (-Z), straight into the stairs (matches facing+PI so auto-follow is stable)
+key('KeyW'); step(150); rel('KeyW');
+T('player cannot walk into the cafe stairs', () => {
+  const p = Player.mesh.position;
+  console.log('     walked north, z=', p.z.toFixed(2));
+  assert.ok(p.z > -1.1, 'should be blocked by the stairs, z=' + p.z.toFixed(2));
+});
+updateFocus();
+T('cafe stairs prompt still reachable with collider', () => {
+  assert.ok(focus && focus.label === 'GO UP TO 2F', 'focus=' + (focus && focus.label));
+});
+switchScene('apartment2f', 5, -2, 0); step(2);
+Cam.yaw = Math.PI; // face south (+Z), into the stairs down
+key('KeyW'); step(150); rel('KeyW');
+T('player cannot walk into the apartment stairs', () => {
+  const p = Player.mesh.position;
+  console.log('     walked south, z=', p.z.toFixed(2));
+  assert.ok(p.z < 0.6, 'should be blocked by the stairs, z=' + p.z.toFixed(2));
+});
+updateFocus();
+T('apartment stairs prompt still reachable with collider', () => {
+  assert.ok(focus && focus.label === 'GO DOWN TO CAFE', 'focus=' + (focus && focus.label));
+});
+
 console.log('== mouse look ==');
 switchScene('town', 0, 20, 0); step(2);
 const yaw0 = Cam.yaw;
