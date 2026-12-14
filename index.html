@@ -338,7 +338,7 @@ const TextureFactory = {
     });
   },
 
-  roadCenterLine() {
+  roadline() {
     return this._make('roadline', 64, 16, (g) => {
       g.fillStyle = '#3d3f45'; g.fillRect(0, 0, 64, 16);
       g.fillStyle = '#e0c840'; g.fillRect(0, 7, 34, 3);
@@ -461,7 +461,7 @@ const TextureFactory = {
     });
   },
 
-  roofTile() {
+  rooftile() {
     return this._make('rooftile', 64, 64, (g) => {
       g.fillStyle = '#4a5a6e'; g.fillRect(0, 0, 64, 64);
       for (let y = 0; y < 64; y += 10) {
@@ -565,6 +565,17 @@ const TextureFactory = {
     });
   },
 };
+
+/* =====================================================================
+   2b. RENDERER & CAMERA — low internal res, upscaled with pixelation
+   ===================================================================== */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setSize(480, 270, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 400);
+camera.position.set(0, 10, 20);
 
 /* =====================================================================
    3. WORLD BUILDER — Yamabuki-cho exterior + 6 interior rooms
@@ -1073,7 +1084,7 @@ function buildCafe1F() {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 5), flatMat('#8a6a30'));
     stand.position.set(sx, 1.32, -2.5); s.add(stand);
   });
-  s.userData.coffeeCounter = { x: 0, z: -1.2 };
+  s.userData.coffeeCounter = { x: 2.4, z: -1.4 };
   // menu board on north wall
   const menu = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.6, 0.1),
     new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
@@ -1237,10 +1248,10 @@ window.addEventListener('keydown', (e) => {
     else if (!UI.Map.open) UI.interact();
   }
   if (e.code === 'KeyM' || e.code === 'Tab') {
-    if (!UI.Dialogue.active) UI.toggleMap();
+    if (!UI.Dialogue.active) UI.Map.toggleMap();
   }
   if (e.code === 'Escape') {
-    if (UI.Map.open) UI.toggleMap();
+    if (UI.Map.open) UI.Map.toggleMap();
   }
   if (UI.Map.open && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
     UI.Map.setAngle(parseInt(e.code.slice(-1)) - 1);
@@ -1308,7 +1319,7 @@ const Player = {
   speed: 0,
   running: false,
   energy: 100,
-  facing: 0, // radians, model faces +Z at 0
+  facing: Math.PI, // radians, model faces +Z at 0 — start facing the cafe
 };
 Player.mesh.position.set(-12, 0, -4);
 Player.mesh.rotation.y = Math.PI;
@@ -1316,7 +1327,7 @@ World.scenes.town.scene.add(Player.mesh);
 
 /* ---------- NPCs ---------- */
 const NPC_DEFS = [
-  { id: 'master',   scene: 'cafe1f',      x: 0,    z: -3.8, name: 'マスター Master',  shirt: '#e8e0d0', hat: '#ffffff' },
+  { id: 'master',   scene: 'cafe1f',      x: 0,    z: -3.8, name: 'マスター Master',  shirt: '#e8e0d0', hat: '#ffffff', talkR: 3.2 },
   { id: 'clerk',    scene: 'mart',        x: 3,    z: 5.2,  name: '店員 Clerk',        shirt: '#e07020', hat: '#e07020' },
   { id: 'postmaster', scene: 'postoffice', x: 0,   z: -3.2, name: '局長 Postmaster',   shirt: '#20408a', hat: '#20408a' },
   { id: 'attendant', scene: 'station',    x: 2.2,  z: -3.8, name: '駅員 Attendant',    shirt: '#303a4a', hat: '#303a4a' },
@@ -1546,7 +1557,7 @@ World.scenes.town.scene.userData.interactiveObjects = [
   { x: World.scenes.town.scene.userData.vendingMachine.x, z: World.scenes.town.scene.userData.vendingMachine.z, label: 'USE VENDING MACHINE', id: 'vending' },
 ];
 World.scenes.cafe1f.scene.userData.interactiveObjects = [
-  { ...World.scenes.cafe1f.scene.userData.coffeeCounter, label: 'CHECK ON MASTER', id: 'coffeeCounter' },
+  { ...World.scenes.cafe1f.scene.userData.coffeeCounter, label: 'PICK UP COFFEE', id: 'coffeeCounter' },
 ];
 World.scenes.apartment2f.scene.userData.interactiveObjects = [
   { ...World.scenes.apartment2f.scene.userData.sleepSpot, label: 'SLEEP (END DAY)', id: 'sleep' },
@@ -1579,11 +1590,13 @@ function animate() {
   if (gameStarted) GameLoop.tick(dt, !UI.Dialogue.active && !UI.Map.open);
   updateFocus();
   UI.updatePrompt(focus);
-  updateCamera(dt, World.scenes[currentSceneName].outdoor);
+  if (UI.Map.open) UI.Map.render(dt);
+  else updateCamera(dt, World.scenes[currentSceneName].outdoor);
   World.animated.forEach((a) => a.update(dt, t));
-  renderer.render(currentScene, camera);
+  UI.Map.drawMinimap();
+  renderer.render(UI.Map.open ? World.scenes.town.scene : currentScene, camera);
 }
-animate();
+requestAnimationFrame(animate);
 
 function startGame() {
   if (gameStarted) return;
@@ -2112,14 +2125,14 @@ function removeHankySpot() {
 }
 
 /* ---- wire NPC talk handlers ---- */
-NPCS.master.onTalk = talkMaster;
-NPCS.stationmaster.onTalk = talkStationmaster;
-NPCS.postmaster.onTalk = talkPostmaster;
-NPCS.nurse.onTalk = talkNurse;
-NPCS.clerk.onTalk = talkClerk;
-NPCS.attendant.onTalk = talkAttendant;
-NPCS.grandma.onTalk = talkGrandma;
-NPCS.commuter.onTalk = talkCommuter;
+NPCs.master.onTalk = talkMaster;
+NPCs.stationmaster.onTalk = talkStationmaster;
+NPCs.postmaster.onTalk = talkPostmaster;
+NPCs.nurse.onTalk = talkNurse;
+NPCs.clerk.onTalk = talkClerk;
+NPCs.attendant.onTalk = talkAttendant;
+NPCs.grandma.onTalk = talkGrandma;
+NPCs.commuter.onTalk = talkCommuter;
 
 /* ---- shrine offering box interactive (town) ---- */
 World.scenes.town.scene.userData.interactiveObjects.push(
@@ -2171,4 +2184,194 @@ document.getElementById('dialogue-box').addEventListener('click', () => {
 
 UI.renderInv();
 UI.updateStatus();
-refreshTracker();// == PHASE_MARKER_5 ==
+/* =====================================================================
+   9. HUD — DYNAMIC MINIMAP + MULTI-ANGLE TOWN MAP + QUEST LOG
+   ===================================================================== */
+
+const MAP_PRESETS = [
+  { name: '▲ North High View',       pos: [0, 75, -55],   look: [0, 0, -10] },
+  { name: '◢ South-West Overview',   pos: [-75, 42, 75],  look: [0, 0, -12] },
+  { name: '〰 Sayogawa River View',  pos: [-85, 16, 15],  look: [-30, 0, -15] },
+  { name: '☕ Kissa Sun Close-Up',    pos: [-12, 7, 8],    look: [-12, 3, -12] },
+];
+
+// objective markers for the current quest state
+function questMarkers() {
+  const marks = [];
+  for (const id in QState) {
+    if (QState[id].status !== 'active') continue;
+    if (id === 'coffee') {
+      marks.push({ x: -60, z: -38 }, { x: 14, z: -12 }, { x: 8.5, z: 9.5 }, { x: 22, z: 10 });
+    } else if (id === 'milk') marks.push({ x: 22, z: 10 });
+    else if (id === 'parcel') marks.push({ x: 14, z: -12 });
+    else if (id === 'charm') marks.push({ x: 15, z: -62 });
+    else if (id === 'hanky') marks.push(hankySpot ? { x: hankySpot.x, z: hankySpot.z } : { x: -19, z: 9 });
+    else if (id === 'postcard') marks.push({ x: -69, z: -37.5 });
+  }
+  if (marks.length === 0) marks.push({ x: -12, z: -8 }); // home sweet home
+  return marks;
+}
+
+UI.Map = {
+  open: false,
+  angle: 0,
+  mmCanvas: document.getElementById('minimap'),
+  mm: document.getElementById('minimap').getContext('2d'),
+  modal: document.getElementById('town-map-modal'),
+  curPos: new THREE.Vector3(0, 75, -55),
+  curLook: new THREE.Vector3(0, 0, -10),
+
+  toggleMap() {
+    this.open = !this.open;
+    if (this.open) {
+      this.modal.classList.remove('hidden');
+      this.setAngle(this.angle);
+      this.renderQuestLog();
+      AudioSynth.doorOpen();
+    } else {
+      this.modal.classList.add('hidden');
+      AudioSynth.doorOpen();
+    }
+  },
+
+  setAngle(i) {
+    this.angle = i;
+    const p = MAP_PRESETS[i];
+    this.curPos.set(p.pos[0], p.pos[1], p.pos[2]);
+    this.curLook.set(p.look[0], p.look[1], p.look[2]);
+    camera.position.copy(this.curPos);
+    camera.lookAt(this.curLook);
+    document.querySelectorAll('.map-angle-btn').forEach((b, j) => {
+      if (j < MAP_PRESETS.length) b.classList.toggle('active', j === i);
+    });
+  },
+
+  render(dt) {
+    // smooth drift between presets
+    const p = MAP_PRESETS[this.angle];
+    this.curPos.lerp(new THREE.Vector3(...p.pos), 1 - Math.pow(0.005, dt));
+    this.curLook.lerp(new THREE.Vector3(...p.look), 1 - Math.pow(0.005, dt));
+    camera.position.copy(this.curPos);
+    camera.lookAt(this.curLook);
+  },
+
+  renderQuestLog() {
+    const log = document.getElementById('quest-log');
+    log.innerHTML = '';
+    let any = false;
+    for (const id in QuestDB) {
+      const st = QState[id];
+      if (!st) continue;
+      any = true;
+      const div = document.createElement('div');
+      div.className = 'q' + (st.status === 'done' ? ' done' : '');
+      div.innerHTML = `<b>${st.status === 'done' ? '✓' : '▶'} ${QuestDB[id].title}</b><br>${QuestDB[id].desc}`;
+      log.appendChild(div);
+    }
+    if (!any) log.innerHTML = '<div class="q">No active quests. Visit Master at Kissa Sun ☕</div>';
+  },
+
+  drawMinimap() {
+    const g = this.mm, S = 150, C = S / 2;
+    g.clearRect(0, 0, S, S);
+    // circular clip
+    g.save();
+    g.beginPath(); g.arc(C, C, C - 1, 0, Math.PI * 2); g.clip();
+
+    const outdoor = World.scenes[currentSceneName].outdoor;
+    const p = Player.mesh.position;
+
+    if (outdoor) {
+      const scale = 1.15; // px per meter
+      g.fillStyle = '#2a3d22';
+      g.fillRect(0, 0, S, S);
+      g.save();
+      g.translate(C, C);
+      // draw map rects relative to player
+      for (const r of World.mapRects) {
+        g.fillStyle = r.c;
+        g.fillRect((r.x - p.x) * scale - (r.w * scale) / 2, (r.z - p.z) * scale - (r.d * scale) / 2,
+          r.w * scale, r.d * scale);
+      }
+      // doors
+      for (const d of (World.doors.town || [])) {
+        g.fillStyle = '#ffd54a';
+        g.fillRect((d.x - p.x) * scale - 1.5, (d.z - p.z) * scale - 1.5, 3, 3);
+      }
+      // quest markers with "!"
+      for (const m of questMarkers()) {
+        let mx = (m.x - p.x) * scale, mz = (m.z - p.z) * scale;
+        const dist = Math.hypot(mx, mz);
+        const maxR = C - 12;
+        if (dist > maxR) { mx = (mx / dist) * maxR; mz = (mz / dist) * maxR; }
+        g.fillStyle = '#ffd54a';
+        g.beginPath(); g.arc(mx, mz, 5.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#201408';
+        g.font = 'bold 9px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('!', mx, mz + 0.5);
+      }
+      g.restore();
+      // player heading arrow (center)
+      g.save();
+      g.translate(C, C);
+      g.rotate(-Player.facing + Math.PI);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#000';
+      g.beginPath();
+      g.moveTo(0, -6); g.lineTo(4.5, 5); g.lineTo(0, 2.5); g.lineTo(-4.5, 5);
+      g.closePath(); g.fill(); g.stroke();
+      g.restore();
+      // north indicator
+      g.fillStyle = '#ffd54a';
+      g.font = 'bold 10px monospace'; g.textAlign = 'center';
+      g.fillText('N', C, 12);
+    } else {
+      // interior: simple room outline
+      g.fillStyle = '#241c12';
+      g.fillRect(0, 0, S, S);
+      const scale = 7;
+      g.save();
+      g.translate(C, C);
+      const rw = 15 * scale, rd = 11 * scale;
+      g.fillStyle = '#4a3a26';
+      g.fillRect(-rw / 2, -rd / 2, rw, rd);
+      g.strokeStyle = '#8a6f4a'; g.lineWidth = 2;
+      g.strokeRect(-rw / 2, -rd / 2, rw, rd);
+      // door gap on south wall
+      g.strokeStyle = '#ffd54a';
+      g.beginPath(); g.moveTo(-8, rd / 2); g.lineTo(8, rd / 2); g.stroke();
+      // quest target dots
+      for (const m of questMarkers()) {
+        // interior has no world coords — skip unless it's a return-home hint
+      }
+      // player
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(p.x * scale, p.z * scale, 3.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.fillStyle = '#cfe0ff';
+      g.font = 'bold 9px monospace'; g.textAlign = 'center';
+      g.fillText(currentSceneName.toUpperCase().replace(/\d+F?/, ''), C, 12);
+    }
+    g.restore();
+  },
+};
+
+/* ---- build map angle buttons + unstuck ---- */
+{
+  const anglesEl = document.getElementById('map-angles');
+  MAP_PRESETS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'map-angle-btn';
+    b.textContent = `${i + 1}. ${p.name}`;
+    b.addEventListener('click', () => UI.Map.setAngle(i));
+    anglesEl.appendChild(b);
+  });
+  document.getElementById('btn-unstuck').addEventListener('click', () => {
+    UI.Map.toggleMap();
+    switchScene('cafe1f', 0, 3.6, Math.PI);
+    UI.toast('Returned to Kissa Sun. No harm, no foul!', 'reward');
+  });
+}
+</script>
+</body>
+</html>

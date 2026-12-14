@@ -1,0 +1,54 @@
+// --- minimal DOM/audio stubs for headless test ---
+globalThis.__frames = [];
+globalThis.requestAnimationFrame = (cb) => globalThis.__frames.push(cb);
+
+const ctx2d = new Proxy({}, {
+  get(t, p) {
+    if (p === 'createLinearGradient') return () => ({ addColorStop() {} });
+    return (...a) => undefined;
+  },
+  set() { return true; },
+});
+globalThis.document = {
+  createElement: (tag) => tag === 'canvas'
+    ? { width: 0, height: 0, style: {}, getContext: () => ctx2d }
+    : elemStub(),
+  getElementById: () => elemStub(),
+  querySelectorAll: () => [],
+};
+function elemStub() {
+  return new Proxy(function () {}, {
+    get(t, p) {
+      if (p === 'classList') return { add() {}, remove() {}, toggle() {} };
+      if (p === 'style') return {};
+      if (p === 'getContext') return () => ctx2d;
+      if (p === Symbol.toPrimitive) return () => 0;
+      if (p === 'addEventListener') return () => {};
+      if (p === 'appendChild') return () => {};
+      if (p === 'innerHTML' || p === 'textContent') return '';
+      return elemStub();
+    },
+    set() { return true; },
+    apply() { return elemStub(); },
+    construct() { return elemStub(); },
+  });
+}
+const audioNode = () => new Proxy(function () {}, {
+  get(t, p) {
+    if (p === 'value') return 0;
+    if (p === 'gain' || p === 'frequency' || p === 'position') return audioNode();
+    if (p === 'getChannelData') return () => new Float32Array(1024);
+    if (p === Symbol.toPrimitive) return () => 0;
+    return audioNode();
+  },
+  set() { return true; },
+  apply() { return audioNode(); },
+  construct() { return audioNode(); },
+});
+globalThis.__handlers = {};
+globalThis.window = {
+  addEventListener: (t, cb) => { globalThis.__handlers[t] = cb; },
+  AudioContext: function () { return audioNode(); },
+};
+globalThis.__kd = (code) => globalThis.__handlers.keydown({ code, preventDefault() {} });
+globalThis.__ku = (code) => globalThis.__handlers.keyup({ code, preventDefault() {} });
