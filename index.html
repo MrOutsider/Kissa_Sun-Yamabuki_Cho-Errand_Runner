@@ -299,14 +299,15 @@ const AudioSynth = {
     if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
   },
 
-  // Japanese platform departure chime (shuppatsu merodie): a bright
-  // pentatonic arpeggio with a held final note, like the local line calling
-  // its cars
-  trainWarning() {
+  // Japanese level-crossing bell (fumikiri): the rapid metallic double-tone
+  // clatter that rings while a train passes the crossing
+  crossingBell() {
     if (!this.started) return;
-    const notes = [1046.5, 1318.5, 1568.0, 2093.0]; // C6 E6 G6 C7
-    notes.forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.12, i * 0.28));
-    this.tone(2093.0, 1.2, 'sine', 0.06, notes.length * 0.28);
+    for (let i = 0; i < 10; i++) {
+      const w = i * 0.11;
+      this.tone(1850, 0.06, 'square', 0.07, w);
+      this.tone(2780, 0.05, 'square', 0.05, w);
+    }
   },
 
   // arcade coin slot: slot clunk, coin ping, rattle down the mechanism, thud
@@ -2963,12 +2964,12 @@ function updatePlayer(dt) {
     AudioSynth.setCicadaIntensity(0.7);
     const pp = Player.mesh.position;
     const trainDist = Math.hypot(pp.x + 78, pp.z + 31); // rail car at (-78, -31)
-    // the station lets off a departure chime now and then while you're near
+    // the crossing bell clatters now and then while you're near the tracks
     if (trainDist < 25) {
       trainChimeTimer -= dt;
       if (trainChimeTimer <= 0) {
-        AudioSynth.trainWarning();
-        trainChimeTimer = 24 + Math.random() * 10;
+        AudioSynth.crossingBell();
+        trainChimeTimer = 18 + Math.random() * 8;
       }
     }
   } else {
