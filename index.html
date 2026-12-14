@@ -1172,6 +1172,11 @@ function buildTown() {
   // rail colliders keep the player on the bridge deck
   solid(scene, 16.4, 0.3, -35, 4.62);
   solid(scene, 16.4, 0.3, -35, -4.62);
+
+  // Road from the bridge's west end out to the station platform:
+  // west leg along z=0, then north along x=-71.5 to the platform's south end
+  groundPlane(scene, 29, 8, M('asphalt', 4, 1), -57.5, 0, 0.02);
+  groundPlane(scene, 8, 23, M('asphalt', 1, 4), -71.5, -11.5, 0.02);
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
   solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
   solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
@@ -1385,11 +1390,11 @@ function buildTown() {
   // --- Yamabuki Station: tracks run N-S (along Z) west of the river ---
   {
     const x = -78, z = -35; // track centerline (well clear of the river at x=-35)
-    // track bed along Z
-    groundPlane(scene, 4, 70, flatMat('#7a6a5a'), x, z, 0.02);
-    for (let i = -33; i <= 33; i += 2) B(scene, 2.6, 0.1, 0.4, M('wood', 1, 1), x, 0.07, z + i);
-    B(scene, 0.15, 0.12, 70, flatMat('#8a8a92'), x - 0.8, 0.18, z);
-    B(scene, 0.15, 0.12, 70, flatMat('#8a8a92'), x + 0.8, 0.18, z);
+    // track bed along Z — runs the full length of the map, through the forest
+    groundPlane(scene, 4, 200, flatMat('#7a6a5a'), x, 0, 0.02);
+    for (let i = -99; i <= 99; i += 2) B(scene, 2.6, 0.1, 0.4, M('wood', 1, 1), x, 0.07, i);
+    B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x - 0.8, 0.18, 0);
+    B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x + 0.8, 0.18, 0);
     // platform east of the tracks + yellow safety line at the track edge (ref art)
     B(scene, 6, 0.5, 24, M('tile', 2, 8), x + 6.5, 0.25, z, { solid: false });
     B(scene, 0.45, 0.06, 24, flatMat('#e8c830'), x + 3.8, 0.53, z);
@@ -1621,6 +1626,39 @@ function buildTown() {
   [[-18, -6], [-6, -18], [10, -8], [-26, 6.5], [18, 6.5], [30, 6.5], [-45, 8], [-58, -24],
    [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-40, -50], [6, -50], [24, -58],
    [-60, 10], [52, -8], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
+
+  // --- Forest ring against the mountains + invisible boundary wall ---
+  {
+    const inBand = (x, z) => {
+      const m = Math.max(Math.abs(x), Math.abs(z));
+      return m > 50 && m < 80;
+    };
+    const blocked = (x, z) =>
+      Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
+      Math.hypot(x + 59, z + 72) < 12 ||               // rice paddies
+      Math.hypot(x - 15, z + 64) < 14 ||               // shrine precinct
+      (Math.abs(z) <= 5 && x <= -38 && x >= -76) ||    // station road, west leg
+      (Math.abs(x + 71.5) <= 5 && z <= 5 && z >= -28) || // station road, north leg
+      (Math.abs(x - 15) <= 4 && z <= -4) ||            // shrine path
+      (Math.abs(x) <= 6 && Math.abs(z) >= 40) ||       // Station Rd beyond town
+      (Math.abs(z) <= 5 && x >= 38) ||                 // Cafe St east beyond town
+      Math.abs(x + 35) <= 8;                           // river corridor
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let gx = -80; gx <= 80; gx += 4.5) {
+      for (let gz = -80; gz <= 80; gz += 4.5) {
+        const x = gx + (rnd() - 0.5) * 4, z = gz + (rnd() - 0.5) * 4;
+        if (!inBand(x, z) || blocked(x, z)) continue;
+        if (rnd() < 0.25) continue; // thin out a little so it reads as woods, not a wall
+        if (rnd() < 0.55) pine(scene, x, z, 1.2 + rnd() * 1.0);
+        else tree(scene, x, z, 1.2 + rnd() * 0.9);
+      }
+    }
+    // invisible wall at the forest edge: the rails run through the forest to
+    // the map edge, but the player can never follow them out of the town
+    solid(scene, 176, 1, 0, -84); solid(scene, 176, 1, 0, 84);
+    solid(scene, 1, 176, -84, 0); solid(scene, 1, 176, 84, 0);
+  }
 
   // power poles: along the Cafe St verge, and on the Station Rd shoulder —
   // never in the carriageway; wires chain within each run only
@@ -2348,7 +2386,7 @@ const NPC_DEFS = [
   { id: 'stationmaster', scene: 'town',   x: -60,  z: -38,  name: '駅長 Station Master', shirt: '#303a4a', hat: '#303a4a' },
   { id: 'nurse',    scene: 'town',        x: 8.9,  z: 7.0,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050' },
   { id: 'grandma',  scene: 'town',        x: -19,  z: 7.0,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null },
-  { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null },
+  { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null, y: 0.5 },
 ];
 
 function makeNPCMesh(def) {
@@ -2372,7 +2410,7 @@ function makeNPCMesh(def) {
 const NPCs = {};
 NPC_DEFS.forEach((def) => {
   const mesh = makeNPCMesh(def);
-  mesh.position.set(def.x, 0, def.z);
+  mesh.position.set(def.x, def.y || 0, def.z);
   mesh.rotation.y = def.scene === 'town' ? 0 : Math.PI;
   World.scenes[def.scene].scene.add(mesh);
   NPCs[def.id] = { ...def, mesh, talkR: 2.5 };
@@ -2554,6 +2592,8 @@ function updatePlayer(dt) {
       // from the flat) — pedestrians on the sidewalk below stay on the ground
       if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
       else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 4.5) y = bridgeY(p.x);
+      // station platform (raised 0.5m slab)
+      else if (p.x > -74.5 && p.x < -68.5 && p.z > -47 && p.z < -23) y = 0.5;
     }
     Player.baseY = y;
   }
