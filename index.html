@@ -278,10 +278,22 @@ const AudioSynth = {
     rivSrc.connect(rivLP); rivLP.connect(this.riverGain);
     this.riverGain.connect(this.master);
     rivSrc.start();
+
+    // flow hiss: brighter noise over the rumble so the river reads as moving
+    // water splashing, not just a low drone
+    const flowSrc = this.ctx.createBufferSource();
+    flowSrc.buffer = this._noiseBuffer(3); flowSrc.loop = true;
+    const flowBP = this.ctx.createBiquadFilter();
+    flowBP.type = 'bandpass'; flowBP.frequency.value = 1400; flowBP.Q.value = 0.9;
+    this.riverFlowGain = this.ctx.createGain(); this.riverFlowGain.gain.value = 0.006;
+    flowSrc.connect(flowBP); flowBP.connect(this.riverFlowGain);
+    this.riverFlowGain.connect(this.master);
+    flowSrc.start();
   },
 
   setRiverIntensity(v) { // louder near the river
     if (this.riverGain) this.riverGain.gain.linearRampToValueAtTime(0.02 + v * 0.06, this.ctx.currentTime + 0.3);
+    if (this.riverFlowGain) this.riverFlowGain.gain.linearRampToValueAtTime(0.005 + v * 0.03, this.ctx.currentTime + 0.3);
   },
   setCicadaIntensity(v) {
     if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
@@ -1290,43 +1302,9 @@ function buildTown() {
     rock.rotation.set(Math.random(), Math.random(), Math.random());
     scene.add(rock);
   });
-  // splash foam: a white collar plus four tilted spray shards around every
-  // rock, and broken foam strips at the waterline where the river runs into
-  // the stone bank walls (kept clear of the bridge abutments)
-  const foamM = new THREE.MeshLambertMaterial({ color: '#e8f2f6' });
-  const sprayM = new THREE.MeshLambertMaterial({ color: '#f6fbfd', side: THREE.DoubleSide });
-  rocks.forEach(([rx, rz], i) => {
-    const rr = 0.45 + (i % 3) * 0.2;
-    const collar = new THREE.Mesh(new THREE.CircleGeometry(rr + 0.55, 9), foamM);
-    collar.rotation.x = -Math.PI / 2; collar.position.set(rx, 0.075, rz); scene.add(collar);
-    for (let k = 0; k < 4; k++) {
-      const a = i * 1.9 + k * (Math.PI / 2) + 0.4;
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), sprayM);
-      sh.position.set(rx + Math.cos(a) * (rr + 0.4), 0.24, rz + Math.sin(a) * (rr + 0.4));
-      sh.rotation.set(-1.0, a + Math.PI / 2, 0);
-      scene.add(sh);
-    }
-  });
-  const foamLens = [11, 7, 13, 9, 12, 8, 14, 10, 11, 7, 13, 9];
-  const foamGaps = [1.2, 0.8, 1.5, 1.0, 1.3, 0.9, 1.4, 1.1, 1.2, 0.8, 1.5, 1.0];
-  for (const [fx, fxWall, wx] of [[-39.85, -40.05, 1], [-30.2, -29.95, -1]]) {
-    let fz = -100;
-    for (let s = 0; s < foamLens.length; s++) {
-      const z0 = fz, z1 = fz + foamLens[s];
-      fz = z1 + foamGaps[s];
-      if (z1 < -9.5 || z0 > 9.5) {
-        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.6, foamLens[s]), foamM);
-        strip.rotation.x = -Math.PI / 2;
-        strip.position.set(fx + (s % 3 === 0 ? 0.08 * wx : 0), 0.07, (z0 + z1) / 2);
-        scene.add(strip);
-        // splash patch standing against the bank wall at the waterline
-        const sh = new THREE.Mesh(new THREE.PlaneGeometry(foamLens[s] * 0.5, 0.3), sprayM);
-        sh.rotation.y = Math.PI / 2;
-        sh.position.set(fxWall, 0.18, (z0 + z1) / 2);
-        scene.add(sh);
-      }
-    }
-  }
+  // splash foam: drifting white particles along both waterlines and around
+  // every rock (same particle style as the bath-house steam)
+  makeRiverFoam(scene, rocks);
   // Arched road bridge: cambered deck in 16 stepped segments, stone parapets
   // with caps following the camber, elliptical stone arch ribs under the deck,
   // and abutments where the arch meets the banks
@@ -2012,6 +1990,65 @@ function makeSteam(scene, x, y, z, count = 12, size = 0.6) {
     }
   });
   return pts;
+}
+
+// River splash foam as drifting particles: two waterline streams flowing
+// downstream (+z) against the bank walls, plus a swirling collar of spray
+// around each rock. Same THREE.Points recipe as makeSteam, but the drift is
+// along the current instead of upward.
+function makeRiverFoam(scene, rocks) {
+  const mat = () => new THREE.PointsMaterial({ color: '#f2f9fc', size: 0.4, transparent: true, opacity: 0.55, depthWrite: false });
+  // waterline streams: particles ride the current past the stone banks
+  for (const x0 of [-39.9, -30.1]) {
+    const N = 110;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = x0 + (Math.random() - 0.5) * 0.7;
+      pos[i * 3 + 1] = 0.08 + Math.random() * 0.22;
+      pos[i * 3 + 2] = -100 + Math.random() * 200;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, mat());
+    scene.add(pts);
+    World.animated.push({ update(dt, t) {
+      const p = geo.attributes.position.array;
+      for (let i = 0; i < N; i++) {
+        p[i * 3 + 2] += dt * 1.6;
+        p[i * 3] += Math.sin(t * 2.1 + i) * dt * 0.06;
+        if (p[i * 3 + 2] > 100) {
+          p[i * 3 + 2] = -100;
+          p[i * 3] = x0 + (Math.random() - 0.5) * 0.7;
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
+    } });
+  }
+  // rock collars: spray swirling around each rock, carried downstream
+  for (const [rx, rz] of rocks) {
+    const N = 14, rr = 0.95;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    const spawn = (i) => {
+      const a = Math.random() * Math.PI * 2, d = rr * (0.7 + Math.random() * 0.5);
+      pos[i * 3] = rx + Math.cos(a) * d;
+      pos[i * 3 + 1] = 0.1 + Math.random() * 0.25;
+      pos[i * 3 + 2] = rz + Math.sin(a) * d;
+    };
+    for (let i = 0; i < N; i++) spawn(i);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, mat());
+    scene.add(pts);
+    World.animated.push({ update(dt, t) {
+      const p = geo.attributes.position.array;
+      for (let i = 0; i < N; i++) {
+        p[i * 3 + 2] += dt * 0.9;
+        p[i * 3] += Math.sin(t * 3.0 + i * 1.7) * dt * 0.1;
+        if (p[i * 3 + 2] > rz + 1.6) spawn(i);
+      }
+      geo.attributes.position.needsUpdate = true;
+    } });
+  }
 }
 
 /* =====================================================================
@@ -2896,7 +2933,7 @@ function updatePlayer(dt) {
   // ambience intensity
   if (outdoor) {
     const riverDist = Math.abs(Player.mesh.position.x + 35);
-    AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 25));
+    AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 30));
     AudioSynth.setCicadaIntensity(0.7);
   } else {
     AudioSynth.setRiverIntensity(0);
