@@ -327,6 +327,17 @@ const AudioSynth = {
     if (this.trainGain) this.trainGain.gain.linearRampToValueAtTime(v * 0.12, this.ctx.currentTime + 0.4);
   },
 
+  // arcade coin slot: slot clunk, coin ping, rattle down the mechanism, thud
+  coinInsert() {
+    if (!this.started) return;
+    this.tone(70, 0.12, 'square', 0.3, 0);      // slot clunk
+    this.tone(300, 0.05, 'square', 0.12, 0.05); // flap kick
+    this.tone(2100, 0.18, 'triangle', 0.18, 0.16); // coin ping
+    this.tone(3200, 0.12, 'sine', 0.1, 0.19);
+    this.tone(1400, 0.06, 'square', 0.06, 0.34); // rattle
+    this.tone(120, 0.1, 'sine', 0.22, 0.45);      // coin drops into the box
+  },
+
   tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
     if (!this.started) return;
     const t = this.ctx.currentTime + when;
@@ -3067,12 +3078,49 @@ function startGame() {
   if (gameStarted) return;
   gameStarted = true;
   AudioSynth.init();
-  document.getElementById('title-screen').classList.add('hidden');
+  AudioSynth.coinInsert();
+  // coin sound first; the CRT power-on animation swaps over to the town
+  setTimeout(() => {
+    document.getElementById('title-screen').classList.add('hidden');
+    crtPowerOn();
+  }, 520);
   // grab the mouse right away so the first click on the title screen also
   // enables mouse look (no second click on the canvas needed)
   if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
     try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
   }
+}
+
+// CRT power-on: black cover, a bright horizontal line snapping open across
+// the screen, it blooming vertically into a white flash, then a scanline
+// sweep as the town fades through — like an old TV warming up
+function crtPowerOn() {
+  const mk = (css) => {
+    const d = document.createElement('div');
+    d.style.cssText = css;
+    document.body.appendChild(d);
+    return d;
+  };
+  const cover = mk('position:fixed;inset:0;background:#000;z-index:9998;pointer-events:none;opacity:1;');
+  const line = mk('position:fixed;left:0;right:0;top:50%;height:3px;margin-top:-1px;background:#eaffff;box-shadow:0 0 26px 8px #9fdcff;z-index:9999;pointer-events:none;opacity:0;transform:scaleX(0);');
+  const flash = mk('position:fixed;inset:0;background:#fff;z-index:10000;pointer-events:none;opacity:0;');
+  const scan = mk('position:fixed;inset:0;z-index:10001;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.4) 0 2px,rgba(255,255,255,.05) 2px 4px);');
+  line.animate([
+    { opacity: 0, transform: 'scaleX(0)' },
+    { opacity: 1, transform: 'scaleX(1)', offset: 0.45 },
+    { opacity: 1, transform: 'scaleX(1)' },
+  ], { duration: 300, fill: 'forwards' });
+  setTimeout(() => {
+    line.animate([
+      { height: '3px', marginTop: '-1px', opacity: 1 },
+      { height: '45vh', marginTop: '-22vh', opacity: 1, offset: 0.35 },
+      { height: '130vh', marginTop: '-65vh', opacity: 0 },
+    ], { duration: 430, fill: 'forwards' });
+    flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.22 }, { opacity: 0 }], { duration: 560, fill: 'forwards' });
+    cover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 950, delay: 120, fill: 'forwards' });
+    scan.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 1000, delay: 260, fill: 'forwards' });
+  }, 300);
+  setTimeout(() => { cover.remove(); line.remove(); flash.remove(); scan.remove(); }, 1500);
 }
 document.getElementById('title-screen').addEventListener('click', startGame);
 /* =====================================================================
