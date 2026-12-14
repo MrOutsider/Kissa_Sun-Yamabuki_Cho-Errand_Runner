@@ -1231,7 +1231,7 @@ function buildStationRoom() {
 
 /* ---- Build the whole world ---- */
 buildTown();
-buildInteriors();// == PHASE_MARKER_2_3_4_5 ==
+buildInteriors();
 /* =====================================================================
    4. ENTITY MANAGER — Player child, town NPCs, follow camera, input
    ===================================================================== */
@@ -1604,7 +1604,7 @@ function startGame() {
   AudioSynth.init();
   document.getElementById('title-screen').classList.add('hidden');
 }
-document.getElementById('title-screen').addEventListener('click', startGame);// == PHASE_MARKER_4_5 ==
+document.getElementById('title-screen').addEventListener('click', startGame);
 /* =====================================================================
    5. GAME STATE & QUEST DATABASE
    ===================================================================== */
