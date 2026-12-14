@@ -1234,8 +1234,8 @@ function buildTown() {
     B(scene, w, 3.4, d, M('plaster', 2, 1), x, 1.7, z, { solid: true });
     prismRoof(scene, w + 0.6, d + 0.6, 1.8, M('rooftile', 2, 2), x, 3.4, z);
     B(scene, 1.8, 2.2, 0.12, M('wood', 1, 1), x, 1.1, z + d / 2 + 0.07);
-    const postal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.15),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('〒郵便', '#b02828', '#ffffff', 64, 64, 24) }));
+    const postal = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.15),
+      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POST OFFICE', '#b02828', '#ffffff', 140, 48, 20) }));
     postal.position.set(x - 2.4, 2.4, z + d / 2 + 0.1); scene.add(postal);
     // red post box on the corner
     const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 10), flatMat('#c83030'));
@@ -2006,8 +2006,8 @@ function buildPostOffice() {
   poster(s, -0.05, 2.45, -4.72, '#e8e0c8', 0, 0.5, 0.35);
   poster(s, 1.6, 1.95, -4.72, '#f4efe0', 0, 0.5, 0.35);
   // postal symbol + clock on the wall
-  const postal = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.08),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('〒郵便', '#b02828', '#ffffff', 96, 56, 22) }));
+  const postal = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 0.08),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POST OFFICE', '#b02828', '#ffffff', 140, 48, 20) }));
   postal.position.set(-4.2, 2.5, -4.8); s.add(postal);
   wallClock(s, 4.2, 2.55, -4.79);
   // notices on the east wall
@@ -2017,11 +2017,11 @@ function buildPostOffice() {
   const scale = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.5, 8), flatMat('#707880'));
   scale.position.set(-4, 0.25, -3.5); s.add(scale);
   solid(s, 0.9, 0.9, -4, -3.5);
-  // stacked parcels
-  [[3.5, -3.5, 0.9], [4.4, -3.6, 0.7], [3.9, -3.5, 1.5], [2.6, -3.4, 0.6]].forEach(([px, pz, py], i) => {
-    const sz = [0.8, 0.6, 0.55, 0.5][i];
-    B(s, sz, sz, sz, flatMat('#b8905a'), px, py + sz / 2 - (py > 1 ? 0.5 : 0), pz, i < 3 ? { solid: true } : {});
-  });
+  // stacked parcels: three resting on the floor, one on top of the big box
+  [[3.5, -3.5, 0.8, 0.4], [4.4, -3.6, 0.6, 0.3], [3.9, -3.5, 0.55, 1.075], [2.6, -3.4, 0.5, 0.25]]
+    .forEach(([px, pz, sz, cy], i) => {
+      B(s, sz, sz, sz, flatMat('#b8905a'), px, cy, pz, i < 3 ? { solid: true } : {});
+    });
   // express-mail box + service bell on the counter
   B(s, 0.55, 0.35, 0.42, flatMat('#e8c020'), 2.2, 1.18, -2.0);
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), flatMat('#d8b040'));
