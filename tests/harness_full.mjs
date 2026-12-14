@@ -221,5 +221,20 @@ T('player inside river is pushed out', () => {
   assert.ok(Math.abs(p.x + 35) > 5.0, 'pushed out of river collider, x=' + p.x.toFixed(1));
 });
 
+console.log('== interior door blocks the void ==');
+switchScene('mart', 0, 3.6, 0); step(2);
+Player.mesh.position.set(0, 0, 3); step(2);
+Cam.yaw = Math.PI; // face south (+Z), toward the entry door
+  key('KeyW'); step(150); rel('KeyW');
+  updateFocus();
+  T('closed door stops the player at the entry', () => {
+    const p = Player.mesh.position;
+    console.log('     walked south, z=', p.z.toFixed(1));
+    assert.ok(p.z < 5.7, 'should be blocked by the closed door, z=' + p.z.toFixed(1));
+  });
+T('LEAVE prompt is reachable at the door', () => {
+  assert.ok(focus && focus.label === 'LEAVE', 'focus=' + (focus && focus.label));
+});
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);

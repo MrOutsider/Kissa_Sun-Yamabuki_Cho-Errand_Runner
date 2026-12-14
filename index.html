@@ -748,6 +748,9 @@ function roomShell(scene, w, d, floorTex, wallTex) {
   B(scene, side, H, t, wallM, -(gap / 2 + side / 2), H / 2, d / 2, { solid: true });
   B(scene, side, H, t, wallM, gap / 2 + side / 2, H / 2, d / 2, { solid: true });
   B(scene, gap, H - 2.2, t, wallM, 0, H - (H - 2.2) / 2, d / 2); // lintel
+  // Closed wooden door across the gap: the player cannot walk out into the void;
+  // press E near it (LEAVE trigger) to exit.
+  B(scene, gap, 2.2, t * 0.6, M('wood', 1, 2), 0, 1.1, d / 2, { solid: true });
   // Ceiling
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), flatMat('#e8e0d0'));
   ceil.rotation.x = Math.PI / 2; ceil.position.y = H;
@@ -843,7 +846,17 @@ function buildTown() {
     B(scene, 6, 0.18, 1.6, M('wood', 2, 1), x, 3.35, z + d / 2 + 0.8);
     for (let i = -3; i <= 3; i++) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + i * 0.9, 3.85, z + d / 2 + 1.5);
     B(scene, 6, 0.1, 0.1, M('wood', 3, 1), x, 4.25, z + d / 2 + 1.5);
-    B(scene, 1.8, 1.6, 0.1, M('shoji', 1, 1), x, 4.6, z + d / 2 + 0.06); // glass doors
+    B(scene, 2.1, 1.9, 0.06, M('wood', 1, 1), x, 4.6, z + d / 2 + 0.04); // door frame
+    B(scene, 1.8, 1.6, 0.1, M('shoji', 1, 1), x, 4.6, z + d / 2 + 0.08); // glass doors
+    // 2F apartment windows flanking the balcony door — makes the flat read as a home
+    [[-3.2], [3.2]].forEach(([wx]) => {
+      B(scene, 1.6, 1.4, 0.06, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.04);
+      B(scene, 1.35, 1.15, 0.1, flatMat('#a8c8d8'), x + wx, 4.6, z + d / 2 + 0.07);
+      B(scene, 1.35, 0.08, 0.12, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.09);
+    });
+    // one apartment window on the east wall
+    B(scene, 0.06, 1.4, 1.6, M('wood', 1, 1), x + w / 2 + 0.04, 4.6, z);
+    B(scene, 0.1, 1.15, 1.35, flatMat('#a8c8d8'), x + w / 2 + 0.07, 4.6, z);
     const ac = B(scene, 0.7, 0.5, 0.3, flatMat('#d8d8d0'), x + 2.5, 4.1, z + d / 2 + 0.2);
     // hanging laundry shirts (sway)
     const shirts = [];
@@ -911,7 +924,7 @@ function buildTown() {
     kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
     mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
 
-    const cx = 6;
+    const cx = 8.5; // shifted east so the building clears Station Rd
     B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, z, { solid: true });
     prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, z);
     const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, z - 3.05);
@@ -947,39 +960,39 @@ function buildTown() {
     mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
   }
 
-  // --- Yamabuki Station (-65, -35), west of river ---
+  // --- Yamabuki Station: tracks run N-S (along Z) west of the river ---
   {
-    const x = -65, z = -35;
-    // tracks along X
-    groundPlane(scene, 60, 4, flatMat('#7a6a5a'), x, z - 8, 0.02);
-    for (let i = -28; i <= 28; i += 2) B(scene, 0.4, 0.1, 2.6, M('wood', 1, 1), x + i, 0.07, z - 8);
-    B(scene, 60, 0.12, 0.15, flatMat('#8a8a92'), x, 0.18, z - 8.8);
-    B(scene, 60, 0.12, 0.15, flatMat('#8a8a92'), x, 0.18, z - 7.2);
-    // platform + yellow safety line at the track edge (ref art)
-    B(scene, 24, 0.5, 6, M('tile', 8, 2), x, 0.25, z - 3, { solid: false });
-    B(scene, 24, 0.06, 0.45, flatMat('#e8c830'), x, 0.53, z - 5.6);
-    // catenary poles over the tracks
-    [x - 10, x, x + 10].forEach((cx) => {
+    const x = -78, z = -35; // track centerline (well clear of the river at x=-35)
+    // track bed along Z
+    groundPlane(scene, 4, 70, flatMat('#7a6a5a'), x, z, 0.02);
+    for (let i = -33; i <= 33; i += 2) B(scene, 2.6, 0.1, 0.4, M('wood', 1, 1), x, 0.07, z + i);
+    B(scene, 0.15, 0.12, 70, flatMat('#8a8a92'), x - 0.8, 0.18, z);
+    B(scene, 0.15, 0.12, 70, flatMat('#8a8a92'), x + 0.8, 0.18, z);
+    // platform east of the tracks + yellow safety line at the track edge (ref art)
+    B(scene, 6, 0.5, 24, M('tile', 2, 8), x + 6.5, 0.25, z, { solid: false });
+    B(scene, 0.45, 0.06, 24, flatMat('#e8c830'), x + 3.8, 0.53, z);
+    // catenary poles west of the tracks
+    [z - 10, z, z + 10].forEach((cz) => {
       const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 5), flatMat('#5a6a5a'));
-      cp.position.set(cx, 3.1, z - 10.5); scene.add(cp);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.6), flatMat('#5a6a5a'));
-      arm.position.set(cx, 5.9, z - 9.3); scene.add(arm);
-      solid(scene, 0.35, 0.35, cx, z - 10.5);
+      cp.position.set(x - 2.5, 3.1, cz); scene.add(cp);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.08), flatMat('#5a6a5a'));
+      arm.position.set(x - 1.3, 5.9, cz); scene.add(arm);
+      solid(scene, 0.35, 0.35, x - 2.5, cz);
     });
-    // station house
-    B(scene, 8, 3, 5, M('plaster', 2, 1), x - 6, 1.5, z + 1, { solid: true });
-    prismRoof(scene, 8.6, 5.6, 1.6, M('rooftile', 2, 2), x - 6, 3, z + 1);
+    // station house east of the platform, door on its west face
+    B(scene, 5, 3, 8, M('plaster', 1, 2), x + 13, 1.5, z, { solid: true });
+    prismRoof(scene, 5.6, 8.6, 1.6, M('rooftile', 2, 2), x + 13, 3, z);
     const stSign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.12),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI STATION', '#20408a', '#ffffff', 160, 28, 13) }));
-    stSign.position.set(x - 6, 2.6, z - 1.55); scene.add(stSign);
-    // covered platform roof + posts + benches + bike rack
-    B(scene, 14, 0.15, 4, M('corrugated', 3, 1), x + 3, 2.6, z - 3);
-    [x - 3, x + 2, x + 7].forEach((px2) => {
-      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), px2, 1.3, z - 4.4);
-      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), px2, 1.3, z - 1.6);
+    stSign.position.set(x + 10.44, 2.6, z); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
+    // covered platform roof + posts + benches
+    B(scene, 4, 0.15, 14, M('corrugated', 1, 3), x + 6.5, 2.6, z);
+    [z - 6, z, z + 6].forEach((cz) => {
+      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 4.9, 1.3, cz);
+      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 8.1, 1.3, cz);
     });
-    [[-3.2], [0.5]].forEach(([ox]) => B(scene, 2.4, 0.12, 0.5, M('wood', 2, 1), x + ox, 0.95, z - 3.8));
-    B(scene, 0.15, 0.8, 0.5, M('wood', 1, 1), x + 7, 0.65, z - 3.8);
+    B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z - 3.2);
+    B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z + 3.2);
     // bicycle rack + bikes
     for (let i = 0; i < 3; i++) {
       const bike = new THREE.Group();
@@ -990,8 +1003,8 @@ function buildTown() {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat(['#c03030', '#3060c0', '#30a050'][i]));
       frame.position.y = 0.55;
       bike.add(w1, w2, frame);
-      bike.position.set(x + 9 + i * 0.9, 0, z + 2);
-      bike.rotation.y = 0.2;
+      bike.position.set(x + 11 + i * 0.9, 0, z + 5.5);
+      bike.rotation.y = Math.PI / 2 + 0.2;
       scene.add(bike);
     }
     // one-car diesel train on tracks
@@ -1008,10 +1021,11 @@ function buildTown() {
       const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 2.5), flatMat('#1a2a3a'));
       win.position.set(i * 2.2, 2.2, 0); trainG.add(win);
     }
-    trainG.position.set(x + 8, 0.3, z - 8);
+    trainG.rotation.y = Math.PI / 2; // sit along the Z-running tracks
+    trainG.position.set(x, 0.3, z + 4);
     scene.add(trainG);
-    mapRect(x, z, 20, 12, '#7080a0', 'Station');
-    addTownDoor(scene, x - 6, z - 1.0, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
+    mapRect(x + 6, z, 18, 30, '#7080a0', 'Station');
+    addTownDoor(scene, x + 10.2, z, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
   }
 
   // --- Yakushi Shrine (15, -65) up the north path ---
@@ -1067,17 +1081,17 @@ function buildTown() {
     mapRect(x, -40, 4, 50, '#a09080', 'Shrine Path');
   }
 
-  // --- Rice paddies NW beyond station & fields east ---
-  groundPlane(scene, 50, 40, M('ricePaddy', 8, 6), -70, -70, 0.015);
+  // --- Rice paddies (kept east of the N-S tracks) & fields east ---
+  groundPlane(scene, 28, 36, M('ricePaddy', 6, 6), -59, -72, 0.015);
   groundPlane(scene, 40, 30, M('ricePaddy', 6, 5), 45, -45, 0.015);
-  mapRect(-70, -70, 50, 40, '#8ab060', 'Paddies');
+  mapRect(-59, -72, 28, 36, '#8ab060', 'Paddies');
   mapRect(45, -45, 40, 30, '#8ab060', 'Fields');
 
   // --- Filler houses for atmosphere ---
   const houseSpots = [
     [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
     [14, 30, '#dcccb0'], [34, 30, '#e0d4b8'], [-48, 20, '#d8c8a8'], [-52, -14, '#e8dcc0'],
-    [55, 0, '#e0d0b0'], [8, 32, '#e8dcc0'], [-8, 34, '#dcccb0'], [50, 32, '#d8c8a8'],
+    [55, 9, '#e0d0b0'], [8, 32, '#e8dcc0'], [-8, 34, '#dcccb0'], [50, 32, '#d8c8a8'],
   ];
   houseSpots.forEach(([hx, hz, col], i) => {
     const w = 5 + (i % 3), d = 4 + (i % 2);
@@ -1089,13 +1103,13 @@ function buildTown() {
   // --- Ref-map layout: buildings lining the streets ---
   // North side of Cafe Street (flanking Kissa Sun & Post Office)
   rowHouse(scene, -21.5, -12, 5.5, 7, 0);        // attached neighbor west of cafe
-  rowHouse(scene, -2.8, -12, 4.6, 6, 1);         // attached neighbor east of cafe
-  rowHouse(scene, 3.5, -13, 5, 5, 2);            // between cafe and post office
+  rowHouse(scene, -6.5, -12, 4.6, 6, 1);         // attached neighbor east of cafe (clear of Station Rd)
+  rowHouse(scene, 7.5, -13, 5, 5, 2);            // between cafe and post office (clear of Station Rd)
   rowHouse(scene, -8, -24, 5, 5, 3);             // up Station Road
   rowHouse(scene, 7, -26, 5, 4.5, 4);            // up Station Road, east side
   // South side of Cafe Street (filling gaps between services)
   rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
-  rowHouse(scene, 13, 15, 4, 5, 3, true);        // between Clinic and Mart
+  rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
   rowHouse(scene, 32, 15, 5, 5, 0, true);        // between Mart and Town Hall
   rowHouse(scene, -12, 25, 5, 4.5, 2, true);     // south village lane
   rowHouse(scene, 20, 25, 5, 4.5, 4, true);
@@ -1288,8 +1302,15 @@ function buildCafe1F() {
     cup.position.set(bx + 1.7, 0.77, bz + 0.2); s.add(cup);
   });
   ceilingLamp(s, -2, -1.5, H); ceilingLamp(s, 2.5, 1.5, H);
-  // stairs to 2F (NE corner)
+  // stairs to 2F (NE corner) with landing + dark doorway into the apartment above
   for (let i = 0; i < 6; i++) B(s, 1.4, 0.25, 0.5, M('wood', 1, 1), 5.8, 0.13 + i * 0.25, -1.5 - i * 0.5);
+  B(s, 1.6, 0.16, 0.9, M('wood', 1, 1), 5.8, 1.55, -4.4); // top landing
+  B(s, 1.5, 2.1, 0.1, flatMat('#241a10'), 5.8, 2.6, -4.79); // open doorway (dark 2F beyond)
+  B(s, 0.12, 2.3, 0.14, M('wood', 1, 1), 5.0, 2.6, -4.78); // door frame
+  B(s, 0.12, 2.3, 0.14, M('wood', 1, 1), 6.6, 2.6, -4.78);
+  B(s, 1.72, 0.12, 0.14, M('wood', 1, 1), 5.8, 3.72, -4.78);
+  const rail = B(s, 0.08, 0.08, 3.3, M('wood', 1, 1), 5.05, 1.75, -2.75); // handrail down the stairs
+  rail.rotation.x = 0.42;
   if (!World.doors.cafe1f) World.doors.cafe1f = [];
   World.doors.cafe1f.push({ x: 5.8, z: -0.5, r: 1.5, label: 'GO UP TO 2F', dest: 'apartment2f', sx: 0, sz: 2.5, sr: 0 });
   registerInterior('cafe1f', s, 3.6, { x: -13.6, z: -6.2, ry: 0 });
@@ -1536,7 +1557,7 @@ function buildStationRoom() {
     new THREE.MeshBasicMaterial({ map: TextureFactory.sign('券売所', '#20408a', '#ffffff', 80, 24, 15) }));
   tkSign.position.set(0, 2.5, -3.6); s.add(tkSign);
   s.userData.ticketWindow = { x: 0, z: -2.6 };
-  registerInterior('station', s, 3.6, { x: -71, z: -35.2, ry: Math.PI });
+  registerInterior('station', s, 3.6, { x: -68.6, z: -35, ry: -Math.PI / 2 });
 }
 
 /* ---- Build the whole world ---- */
