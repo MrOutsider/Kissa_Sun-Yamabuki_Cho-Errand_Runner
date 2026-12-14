@@ -1090,17 +1090,20 @@ function trashBin(scene, x, z, color = '#3a6a4a') {
   B(scene, 0.2, 0.12, 0.02, flatMat('#e8e0c0'), x, 0.5, z + 0.235); // label plate
 }
 
-function roadSign(scene, x, z) {
+function roadSign(scene, x, z, ry = 0) {
   // American-style stop sign: the pole stands BEHIND the plate (plate face
   // offset towards the viewer so no sliver of pole pokes through), octagonal
-  // red plate carrying the Japanese stop symbol 止
+  // red plate carrying the Japanese stop symbol 止. ry points the face at
+  // the traffic it guards.
+  const g = new THREE.Group();
+  g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 6), flatMat('#8a8a92'));
-  post.position.set(x, 1.0, z); scene.add(post);
+  post.position.set(0, 1.0, 0); g.add(post);
   const plate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8),
     new THREE.MeshLambertMaterial({ map: TextureFactory.sign('止', '#c02828', '#ffffff', 96, 96, 64), side: THREE.DoubleSide }));
   plate.rotation.z = Math.PI / 8; // flat edge on top, like a real stop sign
-  plate.position.set(x, 1.92, z + 0.08);
-  scene.add(plate);
+  plate.position.set(0, 1.92, 0.08);
+  g.add(plate);
   solid(scene, 0.2, 0.2, x, z);
 }
 
@@ -1379,15 +1382,36 @@ function buildTown() {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
     // hung on the balcony railing so the balcony doesn't block it
     sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
-    // KISSA SUN vertical sign
-    const sign2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 0.25),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('KISSA SUN', '#7a2a1a', '#ffe9b0', 140, 40, 20) }));
-    // blade board sticking out of the second-storey front facade
-    sign2.position.set(x - 1.0, 4.4, z + d / 2 + 0.13); scene.add(sign2);
+    // KISSA SUN vertical blade sign: sticks out of the WEST END of the
+    // facade like a barber-shop sign, clear of the balcony, reading top
+    // to bottom (K I S S A S U N stacked)
+    const vsCanvas = document.createElement('canvas');
+    vsCanvas.width = 96; vsCanvas.height = 384;
+    const vg = vsCanvas.getContext('2d');
+    vg.fillStyle = '#7a2a1a'; vg.fillRect(0, 0, 96, 384);
+    vg.strokeStyle = '#ffe9b0'; vg.lineWidth = 6; vg.strokeRect(4, 4, 88, 376);
+    vg.fillStyle = '#ffe9b0'; vg.font = 'bold 50px monospace';
+    vg.textAlign = 'center'; vg.textBaseline = 'middle';
+    'KISSASUN'.split('').forEach((ch, i) => vg.fillText(ch, 48, 44 + i * 43));
+    const vsTex = new THREE.CanvasTexture(vsCanvas);
+    vsTex.magFilter = THREE.NearestFilter; vsTex.minFilter = THREE.NearestFilter;
+    vsTex.colorSpace = THREE.SRGBColorSpace;
+    const vsSide = flatMat('#5a1a10');
+    const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.9, 0.14),
+      [vsSide, vsSide, vsSide, vsSide,
+        new THREE.MeshBasicMaterial({ map: vsTex }), vsSide]);
+    sign2.position.set(x - 3.9, 4.7, z + d / 2 + 0.35);
+    scene.add(sign2);
+    // two steel brackets anchoring the blade to the wall
+    for (const by of [3.7, 5.7]) B(scene, 0.08, 0.08, 0.42, flatMat('#8a8a92'), x - 3.9, by, z + d / 2 + 0.16);
     // menu chalkboard outside
     const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
       new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
     chb.position.set(x + 0.8, 0.75, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
+    // rear leg so the chalkboard visibly stands, plus a collider
+    const chbLeg = B(scene, 0.07, 0.95, 0.07, M('wood', 1, 1), x + 0.8, 0.44, z + d / 2 + 1.62);
+    chbLeg.rotation.x = 0.4;
+    solid(scene, 0.9, 0.5, x + 0.8, z + d / 2 + 1.3);
     // potted shrubs flanking the door + A-frame OPEN board
     for (const px of [x - 2.8, x - 0.4]) {
       B(scene, 0.4, 0.35, 0.4, flatMat('#8a5a30'), px, 0.17, z + d / 2 + 0.5);
@@ -1395,10 +1419,20 @@ function buildTown() {
       bush2.position.set(px, 0.58, z + d / 2 + 0.5); scene.add(bush2);
       solid(scene, 0.45, 0.45, px, z + d / 2 + 0.5);
     }
+    // A-frame OPEN board: board + four splayed legs + hinge bar, with a
+    // collider so nobody walks through it
+    const afG = new THREE.Group();
+    afG.position.set(x + 2.6, 0, z + d / 2 + 1.1); afG.rotation.y = -0.35; scene.add(afG);
     const aframe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.05),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('OPEN', '#2a5a3a', '#ffe9b0', 48, 48, 12) }));
-    aframe.position.set(x + 2.6, 0.42, z + d / 2 + 1.1);
-    aframe.rotation.x = -0.18; aframe.rotation.y = -0.35; scene.add(aframe);
+    aframe.position.set(0, 0.45, 0.1); aframe.rotation.x = -0.18; afG.add(aframe);
+    const legM = M('wood', 1, 1);
+    for (const lx of [-0.26, 0.26]) for (const lz of [0.22, -0.22]) {
+      const leg = B(afG, 0.06, 0.8, 0.06, legM, lx, 0.38, lz);
+      leg.rotation.x = lz > 0 ? 0.22 : -0.22; // splay into an A from the side
+    }
+    B(afG, 0.62, 0.06, 0.06, legM, 0, 0.78, 0); // hinge bar across the top
+    solid(scene, 0.8, 0.6, x + 2.6, z + d / 2 + 1.1);
     // bicycle leaning by the east wall
     {
       const bike = new THREE.Group();
@@ -1969,7 +2003,9 @@ function buildTown() {
   // cafe-front bins: shifted west, clear of the walkway up to the cafe door
   trashBin(scene, -18.2, -4.8); trashBin(scene, -17.6, -4.8, '#4a6a8a'); // clear of the cafe vending machine
   // no-entry signs tucked into the sidewalk corners of the crossroads
-  roadSign(scene, 4.4, 4.4); roadSign(scene, -4.4, -4.4);
+  // faces point down the Cafe St approaches they guard (east sign faces
+  // east, west sign faces west)
+  roadSign(scene, 4.4, 4.4, Math.PI / 2); roadSign(scene, -4.4, -4.4, -Math.PI / 2);
 
   // town name signpost at crossroads
   const sp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.48, 0.1),
