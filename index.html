@@ -393,11 +393,13 @@ const AudioSynth = {
       for (let b = 0; b < 4; b++) {
         const i = (loopIdx + b) % 4;
         const bt = b * barLen;
-        // comping: stab on 1 and on the swung beat of 2
+        // comping: short percussive Rhodes-ish stabs on 1 and the swung
+        // beat of 2 — decays are deliberately brief so no sustained pad
+        // washes underneath the jazz
         chords[i].forEach((m, k) => {
-          this.tone(mf(m), 1.6, 'sine', 0.034, off(bt) + k * 0.02);
-          this.tone(mf(m + 12), 1.1, 'sine', 0.009, off(bt) + k * 0.02);
-          this.tone(mf(m), 1.1, 'sine', 0.026, off(bt + (2 + SW) * beat) + k * 0.02);
+          this.tone(mf(m), 0.55, 'sine', 0.040, off(bt) + k * 0.02);
+          this.tone(mf(m + 12), 0.35, 'sine', 0.010, off(bt) + k * 0.02);
+          this.tone(mf(m), 0.45, 'sine', 0.030, off(bt + (2 + SW) * beat) + k * 0.02);
         });
         // walking bass quarters
         bass[i].forEach((m, k) =>
