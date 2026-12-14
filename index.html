@@ -1031,6 +1031,14 @@ function roomShell(scene, w, d, floorTex, wallTex, noDoor = false) {
 /* =====================================================================
    EXTERIOR — Yamabuki-cho
    ===================================================================== */
+// Arched bridge camber over the Sayogawa (deck spans x -43..-27, z -4.5..4.5).
+// Shared by the bridge geometry and the player's ground-following code.
+const BRIDGE = { x1: -43, x2: -27, cx: -35, half: 8, h: 1.25 };
+function bridgeY(x) {
+  const t = (x - BRIDGE.cx) / BRIDGE.half;
+  return Math.max(0, BRIDGE.h * (1 - t * t));
+}
+
 function buildTown() {
   const scene = newScene('#ffd9a8', 0.010);
   const OUTDOOR = true;
@@ -1111,16 +1119,30 @@ function buildTown() {
     rock.rotation.set(Math.random(), Math.random(), Math.random());
     scene.add(rock);
   });
-  // bridge deck + railings (road continues across)
-  B(scene, 16, 0.25, 9, M('asphalt', 3, 2), -35, 0.05, 0);
-  B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, 4.6);
-  B(scene, 16, 0.9, 0.25, flatMat('#b0b4b8'), -35, 0.7, -4.6);
-  B(scene, 16.3, 0.1, 0.36, flatMat('#7a7e84'), -35, 1.2, 4.6);
-  B(scene, 16.3, 0.1, 0.36, flatMat('#7a7e84'), -35, 1.2, -4.6);
-  for (let i = -7; i <= 7; i += 3.5) {
-    B(scene, 0.14, 1.05, 0.14, flatMat('#8a8e94'), -35 + i, 0.55, 4.6);
-    B(scene, 0.14, 1.05, 0.14, flatMat('#8a8e94'), -35 + i, 0.55, -4.6);
+  // Arched road bridge: cambered deck in 16 stepped segments, stone parapets
+  // with caps following the camber, elliptical stone arch ribs under the deck,
+  // and abutments where the arch meets the banks
+  for (let i = 0; i < 16; i++) {
+    const bx = -42.5 + i; // segment centre
+    const top = bridgeY(bx);
+    B(scene, 1.04, 0.25, 9, M('asphalt', 1, 2), bx, top - 0.125, 0);
+    for (const pz of [4.55, -4.55]) {
+      B(scene, 1.04, 0.5, 0.3, stoneMat, bx, top + 0.25, pz);              // parapet
+      B(scene, 1.04, 0.09, 0.44, flatMat('#7a7e84'), bx, top + 0.54, pz);  // coping
+    }
   }
+  for (const az of [4.0, -4.0]) { // stepped elliptical arch ribs, both sides
+    for (let k = 0; k <= 12; k++) {
+      const th = Math.PI * (0.08 + 0.84 * (k / 12));
+      B(scene, 0.95, 0.5, 0.5, stoneMat,
+        -35 + 5.3 * Math.cos(th), 0.05 + 0.95 * Math.sin(th), az);
+    }
+  }
+  B(scene, 1.4, 0.9, 9.2, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
+  B(scene, 1.4, 0.9, 9.2, stoneMat, -29.2, -0.05, 0); // east abutment
+  // rail colliders keep the player on the bridge deck
+  solid(scene, 16.4, 0.3, -35, 4.62);
+  solid(scene, 16.4, 0.3, -35, -4.62);
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
   solid(scene, 11.2, 95.5, -35, -52.25); // north stretch: z -100 .. -4.5
   solid(scene, 11.2, 95.5, -35, 52.25);  // south stretch: z 4.5 .. 100
@@ -2495,13 +2517,16 @@ function updatePlayer(dt) {
     m.position.y = Player.baseY;
   }
 
-  // safety net: never stand in mid-air (stepped off the balcony edge, etc.)
-  if (Player.baseY > 0) {
+  // ground height: the cafe balcony footprint, the bridge camber, else floor
+  {
     const p = Player.mesh.position;
-    const b = currentScene.userData.balcony;
-    const onBalcony = currentSceneName === 'town' && b &&
-      p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2;
-    if (!onBalcony) Player.baseY = 0;
+    let y = 0;
+    if (currentSceneName === 'town') {
+      const b = currentScene.userData.balcony;
+      if (b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
+      else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 4.5) y = bridgeY(p.x);
+    }
+    Player.baseY = y;
   }
 
   // ambience intensity
