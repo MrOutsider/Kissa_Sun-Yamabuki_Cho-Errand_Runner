@@ -1703,13 +1703,14 @@ function buildCafe1F() {
     B(s, 0.75, 0.12, 0.5, flatMat('#3a3e46'), EX, EY + 0.06, -2.55);  // base
     B(s, 0.75, 0.55, 0.5, flatMat('#b8bcc2'), EX, EY + 0.395, -2.55); // chrome body
     B(s, 0.78, 0.08, 0.52, flatMat('#8a8e96'), EX, EY + 0.71, -2.55); // top warming tray
-    B(s, 0.55, 0.05, 0.16, flatMat('#d8d8dc'), EX, EY + 0.145, -2.3); // drip tray
+    // working side faces the master (barista side, -Z); customers see the back panel
+    B(s, 0.55, 0.05, 0.16, flatMat('#d8d8dc'), EX, EY + 0.145, -2.8); // drip tray
     for (const gx of [-0.18, 0.18]) {
-      B(s, 0.13, 0.16, 0.14, flatMat('#6a6e76'), EX + gx, EY + 0.3, -2.27);  // group head
-      B(s, 0.05, 0.05, 0.16, flatMat('#2a1e14'), EX + gx, EY + 0.24, -2.15); // portafilter handle
+      B(s, 0.13, 0.16, 0.14, flatMat('#6a6e76'), EX + gx, EY + 0.3, -2.83);  // group head
+      B(s, 0.05, 0.05, 0.16, flatMat('#2a1e14'), EX + gx, EY + 0.24, -2.95); // portafilter handle
     }
     const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 5), flatMat('#c8ccd2'));
-    wand.position.set(EX + 0.33, EY + 0.24, -2.33); wand.rotation.z = 0.35; s.add(wand);
+    wand.position.set(EX + 0.33, EY + 0.24, -2.77); wand.rotation.z = 0.35; s.add(wand);
     for (const cx of [-0.2, 0.05, 0.28]) { // cups warming on top
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.09, 7), flatMat('#f0ece0'));
       cup.position.set(EX + cx, EY + 0.795, -2.55); s.add(cup);
