@@ -1388,17 +1388,14 @@ function buildApartment2F() {
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
   // sliding glass doors lead out to the balcony (and back)
   World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT TO BALCONY', dest: 'balcony', sx: 0, sz: 0.3, sr: Math.PI });
-  // stairs down
-  for (let i = 0; i < 6; i++) B(s, 1.2, 0.25, 0.5, M('wood', 1, 1), 5, 0.13 + i * 0.25, 1.0 + i * 0.5);
-  // collider so the player can't walk through the staircase
-  solid(s, 1.3, 3.1, 5, 2.25);
-  // floor decal marking the stairwell down to the cafe
-  const sdDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+  // stair hatch down to the cafe: a framed floor opening (no protruding
+  // staircase cluttering the room)
+  const sdDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
     new THREE.MeshLambertMaterial({ map: TextureFactory.stairsdown() }));
   sdDecal.rotation.x = -Math.PI / 2;
-  sdDecal.position.set(4.1, 0.025, 0.2);
+  sdDecal.position.set(5, 0.025, 2.2);
   s.add(sdDecal);
-  World.doors.apartment2f.push({ x: 5, z: 0.2, r: 1.4, label: 'GO DOWN TO CAFE', dest: 'cafe1f', sx: 5.4, sz: 0.5, sr: 0 });
+  World.doors.apartment2f.push({ x: 5, z: 1.3, r: 1.4, label: 'GO DOWN TO CAFE', dest: 'cafe1f', sx: 5.4, sz: 0.5, sr: 0 });
   registerInterior('apartment2f', s, 3.2);
 }
 
@@ -1433,18 +1430,30 @@ function buildBalcony() {
   });
   const shirt = B(s, 0.55, 0.65, 0.05, flatMat('#5080d0'), -1.2, 0.62, -1.2);
   World.animated.push({ update(dt, t) { shirt.rotation.x = Math.sin(t * 1.3) * 0.14; } });
-  // view to the north: the town + hills far below the 2F balcony
+  // The real town as the view: capture a 360° panorama of the town scene
+  // from 2F height and use it as the sky/background.
+  try {
+    const cubeRT = new THREE.WebGLCubeRenderTarget(1024);
+    const cubeCam = new THREE.CubeCamera(0.5, 500, cubeRT);
+    cubeCam.position.set(-12, 6.5, -4); // just off the cafe's 2F balcony
+    cubeCam.update(renderer, World.scenes.town.scene);
+    s.background = cubeRT.texture;
+  } catch (e) { /* no WebGL (tests / headless): keep the sky color */ }
+  // Near foreground below the balcony so the view has parallax close-up
   const below = new THREE.Group();
   below.position.y = -4.6;
   s.add(below);
   groundPlane(below, 300, 200, M('grass', 30, 20), 0, -60, 0);
   hill(below, -18, -85, 22, 14, 0); hill(below, 20, -95, 28, 18, 2); hill(below, -60, -105, 26, 15, 1);
+  // the street below: asphalt strip + houses lining it
+  groundPlane(below, 90, 7, M('asphalt', 8, 1), 0, -28, 0.012);
+  groundPlane(below, 90, 0.4, M('roadline', 14, 1), 0, -28, 0.02);
+  const houseCols = ['#e8dcc0', '#d8c8a8', '#e0d0b0', '#dcccb0'];
+  [[-24, -21], [-10, -22], [4, -21], [18, -22], [-17, -35], [-3, -34], [11, -35], [25, -34]].forEach(([hx, hz], i) => {
+    B(below, 5, 2.6, 4.5, M('plaster', 1.5, 1), hx, 1.3, hz);
+    prismRoof(below, 5.6, 5.1, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
+  });
   tree(below, -14, -25, 1.6); tree(below, 9, -32, 2.2); tree(below, 26, -20, 1.4); tree(below, -30, -38, 2.0);
-  // a couple of rooftops peeking up from below
-  B(below, 6, 2.5, 5, M('plaster', 1, 1), -20, 1.25, -45);
-  prismRoof(below, 6.6, 5.6, 1.5, M('rooftile', 2, 1), -20, 2.5, -45);
-  B(below, 5, 2.5, 4.5, M('plaster', 1, 1), 16, 1.25, -52);
-  prismRoof(below, 5.6, 5.1, 1.4, M('corrugated', 2, 1), 16, 2.5, -52);
   World.scenes.balcony = { scene: s, spawn: { x: 0, z: 0.3, ry: Math.PI }, outdoor: true };
   World.doors.balcony = [{ x: 0, z: 0.7, r: 1.4, label: 'GO INSIDE', dest: 'apartment2f', sx: 0, sz: -3.3, sr: 0 }];
 }

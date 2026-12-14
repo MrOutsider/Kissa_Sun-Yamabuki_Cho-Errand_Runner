@@ -143,16 +143,9 @@ updateFocus();
 T('cafe stairs prompt still reachable with collider', () => {
   assert.ok(focus && focus.label === 'GO UP TO 2F', 'focus=' + (focus && focus.label));
 });
-switchScene('apartment2f', 5, -2, 0); step(2);
-Cam.yaw = Math.PI; // face south (+Z), into the stairs down
-key('KeyW'); step(150); rel('KeyW');
-T('player cannot walk into the apartment stairs', () => {
-  const p = Player.mesh.position;
-  console.log('     walked south, z=', p.z.toFixed(2));
-  assert.ok(p.z < 0.6, 'should be blocked by the stairs, z=' + p.z.toFixed(2));
-});
-updateFocus();
-T('apartment stairs prompt still reachable with collider', () => {
+switchScene('apartment2f', 5, -1, 0); step(2);
+Player.mesh.position.set(5, 0, 1.3); step(2); updateFocus();
+T('stair hatch prompt reachable in the apartment', () => {
   assert.ok(focus && focus.label === 'GO DOWN TO CAFE', 'focus=' + (focus && focus.label));
 });
 

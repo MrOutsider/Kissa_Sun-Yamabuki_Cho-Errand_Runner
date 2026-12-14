@@ -83,6 +83,12 @@ function tessellate(scene) {
   }
 }
 if (!process.env.NOTESS) for (const key in World.scenes) tessellate(World.scenes[key].scene);
+// The balcony uses a WebGL cube panorama as its background; the software
+// rasterizer can't render it, so fall back to the town sky color.
+for (const key in World.scenes) {
+  const sc = World.scenes[key].scene;
+  if (sc.background && !sc.background.isColor) sc.background = new THREE.Color('#ffd9a8');
+}
 
 // ---- shot definitions
 const shots = [
@@ -114,7 +120,7 @@ const shots = [
   { name: 'interior_cafe1f', scene: 'cafe1f', fov: 62, w: 480, h: 270,
     pos: [0.5, 1.9, 4.0], look: [-0.5, 0.8, -3.5] },
   { name: 'interior_apartment2f', scene: 'apartment2f', fov: 66, w: 480, h: 270,
-    pos: [-4.8, 2.0, 3.9], look: [4.5, 0.6, -2.5] },
+    pos: [-5.0, 2.3, 3.0], look: [4.5, 0.5, -2.2] },
   { name: 'interior_mart', scene: 'mart', fov: 62, w: 480, h: 270,
     pos: [-5.5, 2.0, 4.8], look: [4.5, 0.9, -2.5] },
   { name: 'interior_postoffice', scene: 'postoffice', fov: 62, w: 480, h: 270,
