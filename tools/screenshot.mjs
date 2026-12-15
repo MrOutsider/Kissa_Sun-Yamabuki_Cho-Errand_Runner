@@ -103,6 +103,9 @@ const shots = [
   // Ground-level street view (like the reference stills)
   { name: 'street_cafe_st', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [-4, 2.2, 2], look: [-13, 2, -9] },
+  // README hero: exact in-game map preset "☕ Kissa Sun Close-Up" (higher res)
+  { name: 'closeup_kissa_sun', scene: 'town', fov: 60, w: 640, h: 360,
+    pos: [-12, 7, 8], look: [-12, 3, -12] },
   { name: 'street_balcony', scene: 'town', fov: 66, w: 480, h: 270,
     pos: [-14.2, 5.2, -6.4], look: [2, 1.0, 12] },
   { name: 'street_crossroads', scene: 'town', fov: 60, w: 480, h: 270,
