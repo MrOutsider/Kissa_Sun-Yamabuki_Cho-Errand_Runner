@@ -1,10 +1,10 @@
 tools/.screenshot_build.mjs
 tests/.build_body.mjs
 tests/.build_test.mjs
+tests/.build_probe*.mjs
 
 # --- Neutralino packaging (generated / vendored, not source) ---
 node_modules/
-package-lock.json
 bin/
 app/
 build/
