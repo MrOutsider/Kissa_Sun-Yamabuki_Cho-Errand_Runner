@@ -56,45 +56,12 @@ const src = await readFile(path.join(ROOT, 'index.html'), 'utf8');
 if (!src.includes(THREE_URL)) throw new Error('CDN url not found in index.html — patch target changed');
 let patched = src.replace(THREE_URL, './resources/js/three.module.js');
 
-// --- Webview mouse-look compat patches (WebKitGTK pointer lock is unreliable:
+// --- Webview mouse-look compat patch (WebKitGTK pointer lock is unreliable:
 // movementX can be mis-scaled, or the lock can be fake while clientX keeps
-// moving). Applied only to the binary's copy; the repo's index.html is untouched.
+// moving). Applied only to the binary's copy; the repo's index.html is
+// untouched. (Sensitivity is no longer patched in — index.html now ships
+// the Options slider + [ / ] keys itself.)
 const PATCHES = [
-  {
-    name: 'look sensitivity + toast',
-    find: `let mouseDrag = null;
-function applyMouseLook(dx, dy) {
-  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
-  Cam.yaw -= dx * 0.0042;
-  Cam.pitch = Math.max(0.10, Math.min(1.30, Cam.pitch + dy * 0.0032));
-  Cam.manual = true;
-}`,
-    replace: `let mouseDrag = null;
-/* [binary patch] tunable look sensitivity, [ / ] keys, persisted */
-let LOOK_SENS = 1;
-try { LOOK_SENS = parseFloat(localStorage.getItem('ks_look_sens')) || 1; } catch (e) {}
-function lookSensSet(v) {
-  LOOK_SENS = Math.max(0.25, Math.min(4, v));
-  try { localStorage.setItem('ks_look_sens', String(LOOK_SENS)); } catch (e) {}
-  let t = document.getElementById('__looktoast');
-  if (!t) { t = document.createElement('div'); t.id = '__looktoast';
-    t.style.cssText = 'position:absolute;left:50%;top:40%;transform:translateX(-50%);color:#ffe9c4;font:bold 18px "Courier New",monospace;text-shadow:1px 1px 0 #000;z-index:60;pointer-events:none;';
-    document.body.appendChild(t); }
-  t.textContent = 'look sensitivity x' + LOOK_SENS.toFixed(2);
-  clearTimeout(t.__h); t.__h = setTimeout(() => t.remove(), 1500);
-}
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'BracketLeft') lookSensSet(LOOK_SENS / 1.25);
-  if (e.code === 'BracketRight') lookSensSet(LOOK_SENS * 1.25);
-});
-function applyMouseLook(dx, dy) {
-  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
-  dx *= LOOK_SENS; dy *= LOOK_SENS;
-  Cam.yaw -= dx * 0.0042;
-  Cam.pitch = Math.max(0.10, Math.min(1.30, Cam.pitch + dy * 0.0032));
-  Cam.manual = true;
-}`,
-  },
   {
     name: 'pointer-lock fallback to clientX deltas',
     find: `window.addEventListener('mousemove', (e) => {

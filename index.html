@@ -159,6 +159,14 @@
     transition:all .12s ease; }
   .map-angle-btn:hover, .map-angle-btn.active { background:linear-gradient(#3a5488, #2c4066);
     border-color:#ffd54a; color:#fff; transform:translateX(3px); }
+  #map-options { margin-top:10px; padding:12px 14px; font-size:12px; color:#cfe0ff;
+    background:rgba(20,28,50,0.6); border:1px solid #50679a; border-radius:7px; }
+  #map-options .sens-row { display:flex; justify-content:space-between; align-items:center;
+    letter-spacing:1px; }
+  #map-options #sens-val { font-weight:bold; color:#ffe9c4; }
+  #map-options input[type=range] { width:100%; margin:10px 0 4px; accent-color:#6aa8e8;
+    cursor:pointer; }
+  #map-options .sens-note { color:#8a9cc0; font-size:11px; }
   #quest-log { margin-top:16px; font-size:12px; line-height:1.7; }
   #quest-log .q { padding:8px 10px; margin:7px 0; background:rgba(44,37,24,0.75);
     border-left:3px solid #ffd54a; border-radius:0 6px 6px 0;
@@ -208,7 +216,13 @@
     <h3 style="margin-top:18px">QUEST LOG</h3>
     <div id="quest-log"></div>
     <div style="margin-top:16px; font-size:12px;">
+      <button class="map-angle-btn" id="btn-options">⚙ Options</button>
       <button class="map-angle-btn" id="btn-unstuck">↩ Return to Kissa Sun (Unstuck)</button>
+    </div>
+    <div id="map-options" class="hidden">
+      <div class="sens-row"><span>MOUSE SENSITIVITY</span><span id="sens-val">1.00×</span></div>
+      <input type="range" id="sens-slider" min="25" max="400" step="5" value="100">
+      <div class="sens-note">Also adjustable in-game with [ and ]</div>
     </div>
   </div>
 </div>
@@ -221,7 +235,8 @@
     <div class="controls">
       WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Run &nbsp;•&nbsp; E / SPACE: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
-      M / TAB: Town Map &nbsp;•&nbsp; Click dialogue to advance
+      M / TAB: Town Map (Options inside) &nbsp;•&nbsp; [ / ]: Look sensitivity<br/>
+      Click dialogue to advance
     </div>
   </div>
 </div>
@@ -2741,6 +2756,8 @@ let gameStarted = false;
 window.addEventListener('keydown', (e) => {
   Keys[e.code] = true;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.code === 'BracketLeft') setLookSens(LOOK_SENS / 1.25);
+  if (e.code === 'BracketRight') setLookSens(LOOK_SENS * 1.25);
   if (!gameStarted) return; // the title screen only starts on a click
   if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
     if (UI.Dialogue.active) UI.Dialogue.advance();
@@ -2760,8 +2777,24 @@ window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
 
 /* ---------- Mouse look: pointer lock (click) or click-drag fallback ---------- */
 let mouseDrag = null;
+/* Mouse-look sensitivity — tunable in Map menu → Options, or with [ / ] keys;
+   persisted across sessions. */
+let LOOK_SENS = 1;
+try {
+  const s = parseFloat(localStorage.getItem('ks_look_sens'));
+  if (s >= 0.25 && s <= 4) LOOK_SENS = s;
+} catch (e) {}
+function setLookSens(v) {
+  LOOK_SENS = Math.max(0.25, Math.min(4, v));
+  try { localStorage.setItem('ks_look_sens', String(LOOK_SENS)); } catch (e) {}
+  const sl = document.getElementById('sens-slider');
+  const vl = document.getElementById('sens-val');
+  if (sl) sl.value = String(Math.round(LOOK_SENS * 100));
+  if (vl) vl.textContent = LOOK_SENS.toFixed(2) + '\u00d7';
+}
 function applyMouseLook(dx, dy) {
   if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
+  dx *= LOOK_SENS; dy *= LOOK_SENS;
   Cam.yaw -= dx * 0.0042;
   Cam.pitch = Math.max(0.10, Math.min(1.30, Cam.pitch + dy * 0.0032));
   Cam.manual = true;
@@ -4317,6 +4350,14 @@ UI.Map = {
     switchScene('cafe1f', 0, 3.6, Math.PI);
     UI.toast('Returned to Kissa Sun. No harm, no foul!', 'reward');
   });
+  /* options panel + sensitivity slider */
+  document.getElementById('btn-options').addEventListener('click', () => {
+    document.getElementById('map-options').classList.toggle('hidden');
+    AudioSynth.doorOpen();
+  });
+  const sensSlider = document.getElementById('sens-slider');
+  sensSlider.addEventListener('input', () => setLookSens(parseFloat(sensSlider.value) / 100));
+  setLookSens(LOOK_SENS); // sync slider + readout to the persisted value
 }
 </script>
 </body>

@@ -16,7 +16,7 @@ Open `index.html` in any modern browser (or serve the folder — e.g.
 - **WASD / arrows** — move, **SHIFT** — run
 - **E / SPACE** — interact, talk, pick up
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
-- **M / TAB** — town map, quest log, camera angles, unstuck button
+- **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider, also `[` / `]`)
 - click dialogue to advance
 
 ## The town
