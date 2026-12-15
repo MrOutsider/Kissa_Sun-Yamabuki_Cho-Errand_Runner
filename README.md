@@ -10,7 +10,9 @@ via an import map.
 
 ## Playing
 
-Open `index.html` in any modern browser (or serve the folder — e.g.
+**▶ [Play in the browser](https://mroutsider.github.io/Kissa_Sun-Yamabuki_Cho-Errand_Runner/)** — no download needed.
+
+Or open `index.html` in any modern browser (or serve the folder — e.g.
 `python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
 - **WASD / arrows** — move, **SHIFT** — run
