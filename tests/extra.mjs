@@ -218,6 +218,25 @@ T('rotated house obb leaves corner free', () => {
   assert.ok(Math.hypot(p.x - 7.9, p.z + 76.5) < 0.01, 'corner wrongly blocked');
 });
 
+T('camera does not vibrate at walls', () => {
+  // pinned against the cafe wall and strafing along it: the old clamp
+  // wrote back into Cam.pos and the follow lerp fought it every frame
+  switchScene('town', -12, -7.6, 0);
+  Player.facing = 0; Cam.yaw = Math.PI;
+  Cam.manual = true; // freeze the swing so we measure clamp jitter only
+  step(20);
+  key('KeyA'); // strafe along the wall
+  let prev = camera.position.clone(), maxJump = 0;
+  for (let i = 0; i < 40; i++) {
+    step(1);
+    maxJump = Math.max(maxJump, camera.position.distanceTo(prev));
+    prev = camera.position.clone();
+  }
+  rel('KeyA');
+  Cam.manual = false;
+  assert.ok(maxJump < 0.6, 'camera jumped ' + maxJump.toFixed(2) + ' per frame');
+});
+
 T('camera never sits inside a wall', () => {
   // player just south of the Kissa Sun block; camera forced behind the
   // player puts the wall between camera and player -> must pull in

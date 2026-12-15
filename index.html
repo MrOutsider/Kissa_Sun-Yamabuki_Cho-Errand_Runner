@@ -2938,18 +2938,21 @@ function camBlockedAt(scene, x, y, z) {
 function clampCamDist(scene, head, dir, len) {
   if (!scene) return len;
   const steps = Math.max(4, Math.ceil(len / 0.3));
-  let d = len;
+  const at = (d) => camBlockedAt(scene,
+    head.x + dir.x * d / len, head.y + dir.y * d / len, head.z + dir.z * d / len);
+  // coarse scan for the first blocked sample, then bisect to the exact
+  // entry point so the clamp distance varies smoothly as the player moves
+  let lo = len, hi = -1;
   for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    if (camBlockedAt(scene, head.x + dir.x * t, head.y + dir.y * t, head.z + dir.z * t)) {
-      d = len * (i - 1) / steps;
-      break;
-    }
+    const d = len * i / steps;
+    if (at(d)) { hi = d; lo = len * (i - 1) / steps; break; }
   }
-  // refine so the final camera point itself is clear of the margin band
-  while (d > 0.5 && camBlockedAt(scene,
-      head.x + dir.x * (d / len), head.y + dir.y * (d / len), head.z + dir.z * (d / len))) d -= 0.05;
-  return Math.max(d, 0.5);
+  if (hi < 0) return len;
+  for (let k = 0; k < 8; k++) {
+    const mid = (lo + hi) / 2;
+    if (at(mid)) hi = mid; else lo = mid;
+  }
+  return Math.max(lo, 0.5);
 }
 
 function updateCamera(dt, outdoor) {
@@ -2960,7 +2963,12 @@ function updateCamera(dt, outdoor) {
   }
   const desired = camDesired(p, outdoor);
   Cam.pos.lerp(desired, 1 - Math.pow(0.001, dt));
-  // pull the camera in whenever a wall stands between it and the player
+  // pull the camera in whenever a wall stands between it and the player.
+  // The clamp lives in its own distance (snap in instantly, ease back out
+  // smoothly) and never writes into Cam.pos, so the follow lerp cannot
+  // oscillate against the clamp boundary — that feedback caused the
+  // vibration when standing close to walls
+  let camPos = Cam.pos;
   {
     const cscene = World.scenes[currentSceneName];
     if (!cscene) return;
@@ -2968,12 +2976,17 @@ function updateCamera(dt, outdoor) {
     const dirv = Cam.pos.clone().sub(head);
     const len = dirv.length();
     if (len > 0.001) {
-      const cl = clampCamDist(cscene.scene, head, dirv, len);
-      if (cl < len) Cam.pos.copy(head).add(dirv.multiplyScalar(cl / len));
+      const target = clampCamDist(cscene.scene, head, dirv, len);
+      const ease = 1 - Math.pow(0.002, dt);
+      Cam.clampDist = (Cam.clampDist === undefined || target < Cam.clampDist)
+        ? target
+        : Cam.clampDist + (target - Cam.clampDist) * ease;
+      const d = Math.min(len, Math.max(Cam.clampDist, 0.5));
+      if (d < len) camPos = head.clone().add(dirv.multiplyScalar(d / len));
     }
   }
   Cam.look.lerp(new THREE.Vector3(p.x, p.y + 1.2, p.z), 1 - Math.pow(0.0005, dt));
-  camera.position.copy(Cam.pos);
+  camera.position.copy(camPos);
   if (Cam.shake > 0) {
     Cam.shake = Math.max(0, Cam.shake - dt);
     camera.position.x += (Math.random() - 0.5) * 0.03;
