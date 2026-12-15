@@ -1,36 +1,73 @@
-# 喫茶サン Kissa Sun — Yamabuki-cho Errand Runner
+# Kissa Sun — Yamabuki-cho Errand Runner
 
-A cozy PS1-era-inspired 3D exploration / fetch-quest game, built as a
-**100% self-contained single HTML file** (`index.html`) per
-`kissa_sun_single_file_web_game_llm_dev_guide.md`.
+A cozy 3D exploration / fetch-quest game set in a small Japanese town, rendered in a
+PS1-style low-poly aesthetic. Everything — geometry, textures, audio — is generated
+procedurally at runtime. The whole game ships as **one self-contained HTML file**
+(`index.html`, ~4k lines) with zero external local assets; Three.js comes from a CDN
+via an import map.
 
-## Play
-Open `index.html` in any modern browser (needs internet once for the
-Three.js CDN import). Press **E** to start.
+![town](screenshot/town_topdown.png)
 
-- **WASD / Arrows** — move (camera-relative) · **Shift** — run (drains energy)
-- **E / Enter / Space** — interact (talk, enter, deliver, pick up)
-- **M / Tab** — town map (4 camera angles + quest log) · **Esc** — close
+## Playing
 
-## Features
-- Procedural PS1-style world of Yamabuki-cho: Kissa Sun (2F), river +
-  bridge, station with diesel train, sento, Yakushi Shrine, mart, post
-  office, koban, clinic, town hall, paddies — all low-poly meshes and
-  canvas-generated textures, zero external assets.
-- 6 interior rooms with instant zero-loading scene swaps.
-- Quest engine: coffee deliveries with a cooling **Warmth meter**,
-  supply fetches (milk, bean parcel, shrine charm), and slice-of-life
-  side quests (lost handkerchief, postcard run, vending machine).
-- Day cycle, sleep, ¥ yen economy, café reputation, 4-slot backpack.
-- Web Audio API soundscape: cicadas, river, footsteps, coffee pour,
-  electric-piano chords, quest chimes.
-- Circular minimap with quest `!` markers, typewriter RPG dialogue.
+Open `index.html` in any modern browser (or serve the folder — e.g.
+`python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
-## Dev
-Phases 1–5 of the guide were implemented incrementally (see git log).
-A headless integration test suite (real three.js + DOM stubs) lives in
-`tests/`:
+- **WASD / arrows** — move, **SHIFT** — run
+- **E / SPACE** — interact, talk, pick up
+- **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
+- **M / TAB** — town map, quest log, camera angles, unstuck button
+- click dialogue to advance
 
-```bash
-bash tests/run_tests.sh   # 40 assertions across all quest flows
-```
+## The town
+
+Yamabuki-cho has a crossroads with a roundabout, roundabouts at the map ends,
+a river with an arched bridge, a station with a rail car and tunnel portals,
+a shrine on a hill, rice paddies, a forest ring and a ring of horizon mountains.
+Interiors: your apartment (with a walkable 2F balcony), Kissa Sun cafe, the
+sento, the mart, the post office and the station room.
+
+Six fetch-quest errands run through a small economy: coffee for grandma,
+coffee for the master, a parcel for the post office, milk for the mart,
+and so on — with a day cycle, coffee warmth meter, stamina, yen and an
+inventory.
+
+## Contents
+
+| path | what it is |
+|---|---|
+| `index.html` | the entire game: renderer boot, CRT HUD, procedural texture & audio factories, town + six interiors, player, NPCs, follow camera with wall clamping, quest engine, dialogues, economy, day cycle, minimap, town map modal |
+| `tests/` | headless Node test harness (game module body + DOM/Three stubs) and an extended suite; `bash tests/run_tests.sh` |
+| `tools/` | headless software-rasterized screenshot pipeline (`node tools/screenshot.mjs [view]`) used as visual QA: `minicanvas`, `png`, `softrender`, `screenshot` |
+| `screenshot/` | QA renders used during development (top-down, street views, interiors, tunnel portals) |
+| `tools/README.md` | notes on the rasterizer and the view list |
+
+## Development
+
+- **No build step.** `index.html` is the source of truth; commit per change.
+- **Tests:** `cd Game && bash tests/run_tests.sh` — boots the game module headlessly,
+  simulates input, exercises collision (including oriented-box colliders for
+  rotated buildings), scene switching, the quest chain and the camera wall clamp.
+- **Visual QA:** `node tools/screenshot.mjs` renders every view through a
+  software rasterizer and writes PNGs to `screenshot/`. `THREE.Points` and
+  `THREE.Line` do not rasterize, so particles/wires are verified with scene
+  probes instead (see `tests/.probe*.mjs`).
+- **Layout rule for flat overlays:** every coplanar-ish quad needs ≥1 cm of y
+  separation (roads 0.02, centre lines 0.03, rings 0.03/0.032, apron links 0.04,
+  crosswalks 0.06, sidewalks 0.028, water 0.06) because perspective depth
+  precision is poor at map-view distances.
+
+## Tech notes
+
+- Three.js r160 via CDN import map — the only dependency.
+- Procedural canvas textures (NearestFilter, sRGB) for plaster, wood, tile,
+  asphalt, signage (incl. stacked-letter vertical KISSA SUN blade), kanji signs.
+- Procedural Web Audio: Japanese-jazz background loop (swing comping, walking
+  bass, pentatonic melody), cicadas, river rumble + flow hiss, footsteps,
+  coin insert, door sounds — all synthesized, no audio files.
+- Follow camera with collider-aware wall clamping (snap in / ease out, no
+  vibration), PS1-style nearest-filtered textures, CRT vignette + scanlines.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
