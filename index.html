@@ -1657,15 +1657,15 @@ function buildTown() {
     // tunnel portals where the rails run into the hillsides at each map end
     for (const tz of [-80, 80]) {
       const sgn = Math.sign(tz);
-      // hills flank the rails instead of sitting on them: the track
-      // corridor stays open into the portal, nothing blocks the train
-      hill(scene, x - 7.5, tz, 5.5, 7, tz < 0 ? 1 : 2);
-      hill(scene, x + 7.5, tz, 5.5, 7, tz < 0 ? 1 : 2);
-      B(scene, 1.0, 3.6, 1.0, flatMat('#6a6a62'), x - 2.2, 1.8, tz);
-      B(scene, 1.0, 3.6, 1.0, flatMat('#6a6a62'), x + 2.2, 1.8, tz);
-      B(scene, 5.4, 1.0, 1.0, flatMat('#6a6a62'), x, 3.9, tz);
-      B(scene, 3.6, 3.4, 0.3, flatMat('#0a0a0c'), x, 1.7, tz + sgn * 0.4); // dark mouth between the hills
-      solid(scene, 4.0, 0.6, x, tz + sgn * 0.8); // player stops at the tunnel mouth
+      // a mountain closes the line at each end; a stone headwall at its
+      // foot carries the plainly visible tunnel mouth the rails enter
+      hill(scene, x, tz + sgn * 8, 14, 14, tz < 0 ? 1 : 2);
+      const pz = tz - sgn * 5; // headwall stands at the mountain's foot, town side
+      B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x - 3, 3, pz);
+      B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x + 3, 3, pz);
+      B(scene, 7.6, 1.6, 1.2, flatMat('#8a8a82'), x, 5.6, pz);
+      B(scene, 4.4, 5.2, 0.3, flatMat('#0a0a0c'), x, 2.6, pz + sgn * 0.4); // dark mouth
+      solid(scene, 4.6, 0.6, x, pz + sgn * 0.9); // no walking into the tunnel
     }
     // catenary poles west of the tracks
     [z - 10, z, z + 10].forEach((cz) => {
