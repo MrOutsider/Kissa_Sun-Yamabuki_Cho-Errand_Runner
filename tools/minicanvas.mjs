@@ -69,9 +69,7 @@ export function createCanvasEl() {
     return [255, 0, 255, 255];
   }
 
-  function gradColor(g, y) {
-    const t = Math.max(0, Math.min(1, (y - g.y0) / ((g.y1 - g.y0) || 1)));
-    const stops = g.stops;
+  function stopsAt(stops, t) {
     if (!stops.length) return [255, 255, 255, 255];
     if (t <= stops[0][0]) return stops[0][1];
     if (t >= stops[stops.length - 1][0]) return stops[stops.length - 1][1];
@@ -84,6 +82,18 @@ export function createCanvasEl() {
       }
     }
     return stops[0][1];
+  }
+
+  function gradColor(g, y) {
+    const t = Math.max(0, Math.min(1, (y - g.y0) / ((g.y1 - g.y0) || 1)));
+    return stopsAt(g.stops, t);
+  }
+
+  // radial gradients interpolate by distance from the center pixel-wise
+  function gradRadialColor(g, x, y) {
+    const d = Math.hypot(x - g.cx, y - g.cy);
+    const t = Math.max(0, Math.min(1, (d - g.r0) / ((g.r1 - g.r0) || 1)));
+    return stopsAt(g.stops, t);
   }
 
   ctx = {
@@ -102,6 +112,19 @@ export function createCanvasEl() {
       const fs = this.fillStyle;
       for (let py = Math.max(0, y); py < Math.min(H, y + h); py++) {
         let r, g, b;
+        if (fs && fs.__radial) {
+          // per-pixel radial falloff
+          for (let px = Math.max(0, x); px < Math.min(W, x + w); px++) {
+            const [rr, gg, bb, ra] = gradRadialColor(fs, px, py);
+            const a = (ra / 255) * this.globalAlpha;
+            const o = (py * W + px) * 4;
+            data[o] = data[o] * (1 - a) + rr * a;
+            data[o + 1] = data[o + 1] * (1 - a) + gg * a;
+            data[o + 2] = data[o + 2] * (1 - a) + bb * a;
+            data[o + 3] = Math.min(255, data[o + 3] + a * 255);
+          }
+          continue;
+        }
         if (fs && fs.__gradient) {
           [r, g, b] = gradColor(fs, py);
         } else {
@@ -218,6 +241,13 @@ export function createCanvasEl() {
     createLinearGradient(x0, y0, x1, y1) {
       return {
         __gradient: true, x0, y0, x1, y1, stops: [],
+        addColorStop(off, color) { this.stops.push([off, parseColor(color)]); },
+      };
+    },
+
+    createRadialGradient(x0, y0, r0, x1, y1, r1) {
+      return {
+        __gradient: true, __radial: true, cx: x1, cy: y1, r0, r1, stops: [],
         addColorStop(off, color) { this.stops.push([off, parseColor(color)]); },
       };
     },

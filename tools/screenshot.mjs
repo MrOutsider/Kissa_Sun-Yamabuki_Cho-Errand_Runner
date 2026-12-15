@@ -119,13 +119,52 @@ const shots = [
   { name: 'street_village', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [6, 2.0, 36.6], look: [24, 1.0, 26] },
   { name: 'street_station', scene: 'town', fov: 60, w: 480, h: 270,
-    pos: [-57, 2.8, -18], look: [-75, 1.4, -34] },
+    pos: [-57, 2.8, -22], look: [-66, 1.6, -41] },
   { name: 'street_station_door', scene: 'town', fov: 60, w: 480, h: 270,
-    pos: [-73, 2.0, -26], look: [-67.4, 1.6, -34.5] },
+    pos: [-73, 2.0, -33], look: [-67.4, 1.6, -41] },
   { name: 'street_shrine', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [15, 2.0, -48], look: [15, 2.5, -66] },
   { name: 'street_tunnel', scene: 'town', fov: 60, w: 480, h: 270,
     pos: [-78, 2.2, -62], look: [-78, 2.4, -80] },
+
+  // ---- per-building QA shots (screenshot/tmp/): one per structure, framed
+  // from the sidewalk its door should be reachable from ----
+  ...[
+    // north side of Cafe St (facades face +Z toward the road)
+    ['b_kissa_sun',    [-13.6, 2.4, 0.5], [-13.6, 2.2, -10]],
+    ['b_post_office',  [24, 2.4, 0.5],    [24, 2.2, -10]],
+    ['b_neighbor_west',[ -21.5, 2.4, -1], [-21.5, 1.8, -12]],
+    ['b_north_lane',   [-19, 55, -25], [-19, 0, -25], 40],
+    ['b_corner_shop',  [-11, 2.4, -33],   [-11, 1.6, -42]],
+    ['b_east_row',     [38, 2.6, -3],     [38, 1.6, -13]],
+    ['b_north_filler', [33, 3.0, -6],     [33, 1.2, -16]],
+    ['b_north_ring',   [0, 5.0, -64],     [0, 1.2, -78]],
+    // south side of Cafe St (facades face -Z toward the road)
+    ['b_sento',        [-22, 2.4, -0.5],  [-22, 2.2, 10]],
+    ['b_koban',        [-10, 2.4, -0.5],  [-10, 2.2, 10]],
+    ['b_clinic',       [6, 2.4, -0.5],    [6, 2.2, 10]],
+    ['b_mart',         [24.6, 2.4, -0.5], [22, 2.2, 10]],
+    ['b_town_hall',    [42, 2.4, -0.5],   [42, 2.2, 10]],
+    ['b_south_gap',    [-15, 2.6, 6],     [-15, 1.5, 16]],
+    // west of the crossroads
+    ['b_bike_repair',  [-3.5, 2.2, 20.5], [-11, 1.6, 20.5]],
+    ['b_west_cottages',[-36, 4.5, 22],    [-47, 1.5, 22]],
+    ['b_station',      [-71.0, 2.4, -37.5], [-67.4, 1.8, -41.5]],
+    ['b_station_platform', [-70, 3.0, -20], [-70, 1.0, -38]],
+    // shrine + north path
+    ['b_shrine',       [15, 2.4, -48],    [15, 2.6, -66]],
+    ['b_shrine_path',  [15, 3.0, -30],    [15, 1.5, -44]],
+    // village clusters
+    ['b_se_village',   [31, 6.0, 17.5],   [25, 1.2, 30]],
+    ['b_south_village',[25, 4.0, 40],     [25, 1.2, 54]],
+    ['b_south_ring',   [0, 5.0, 47],      [0, 1.2, 59]],
+    ['b_east_ring',    [64, 3.0, 1],      [74, 1.4, -3]],
+  ].map(([name, pos, look, fov]) => ({
+    name, scene: 'town', fov: fov ?? 62, w: 512, h: 320, fogScale: 0.5, pos, look, tmp: true,
+  })),
+  // fresh high-res top-down for layout QA
+  { name: 'tmp_topdown', scene: 'town', fov: 58, w: 1024, h: 1024, fogScale: 0.05,
+    pos: [0, 150, -12], look: [0, 0, -12], tmp: true },
 
   // Interiors
   { name: 'interior_cafe1f', scene: 'cafe1f', fov: 62, w: 480, h: 270,
@@ -155,7 +194,9 @@ for (const shot of shots) {
   const t0 = Date.now();
   const rgba = softRender(target.scene, camera, shot.w, shot.h);
   const png = encodePNG(shot.w, shot.h, rgba);
-  const outPath = path.join(OUT_DIR, shot.name + '.png');
+  const outDir = shot.tmp ? path.join(OUT_DIR, 'tmp') : OUT_DIR;
+  fs.mkdirSync(outDir, { recursive: true });
+  const outPath = path.join(outDir, shot.name + '.png');
   fs.writeFileSync(outPath, png);
   console.log(`saved ${path.relative(GAME, outPath)}  (${shot.w}x${shot.h}, ${Date.now() - t0}ms)`);
 }

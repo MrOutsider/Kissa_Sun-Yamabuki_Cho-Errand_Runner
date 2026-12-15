@@ -109,11 +109,39 @@ const m2 = GameState.money;
 press('KeyE');
 T('vending purchase works', () => { assert.strictEqual(GameState.money, m2 - 120); });
 
-console.log('== sleep advances day ==');
+console.log('== sleep offers choices, "until tomorrow" advances day ==');
 const dayBefore = GameState.day;
 switchScene('apartment2f', -4.2, -1.2, Math.PI); step(3);
-press('KeyE');
+press('KeyE'); // open the bed dialogue
+T('sleep dialogue opened with choices', () => {
+  assert.strictEqual(UI.Dialogue.active, true);
+  assert.ok(Array.isArray(UI.Dialogue.choices) && UI.Dialogue.choices.length >= 3, 'choices present');
+});
+press('KeyE'); // skip the typing
+press('KeyE'); // reveal the choice list
+T('choice list is shown', () => assert.strictEqual(UI.Dialogue.choicesShown, true));
+UI.Dialogue.moveChoice(1); // highlight "Sleep until tomorrow"
+T('moveChoice wraps and selects', () => assert.strictEqual(UI.Dialogue.choiceIdx, 1));
+press('KeyE'); // confirm
+T('dialogue closed after picking', () => assert.strictEqual(UI.Dialogue.active, false));
 T('day advanced', () => assert.strictEqual(GameState.day, dayBefore + 1));
+T('energy restored', () => assert.ok(Player.energy >= 99));
+
+console.log('== "sleep until night" keeps the same day ==');
+switchScene('apartment2f', -4.2, -1.2, Math.PI); step(3);
+GameState.timeMin = 9 * 60;
+const dayBefore2 = GameState.day;
+press('KeyE'); press('KeyE'); press('KeyE'); // open, skip typing, show choices
+T('choices shown again', () => assert.strictEqual(UI.Dialogue.choicesShown, true));
+UI.Dialogue.moveChoice(-1); // wraps past the top to the last option
+T('moveChoice wraps backwards', () => assert.strictEqual(UI.Dialogue.choiceIdx, 2));
+UI.Dialogue.moveChoice(1); // wrap back around to the first: "until night"
+T('selection wrapped to first choice', () => assert.strictEqual(UI.Dialogue.choiceIdx, 0));
+press('KeyE');
+T('same day, now 18:00', () => {
+  assert.strictEqual(GameState.day, dayBefore2);
+  assert.strictEqual(GameState.timeMin, 18 * 60);
+});
 T('energy restored', () => assert.ok(Player.energy >= 99));
 
 console.log('== handkerchief quest ==');

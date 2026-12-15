@@ -111,6 +111,15 @@
   #dlg-next { position:absolute; right:16px; bottom:10px; font-size:13px; color:#ffd54a;
     animation:blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity:0; } }
+  /* multiple-choice options (reusable: bed, NPC talks, ...) */
+  #dlg-choices { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  .dlg-choice { position:relative; padding:6px 12px 6px 30px; border-radius:7px;
+    font-size:15px; color:#cfd4ea; background:rgba(255,255,255,0.05);
+    border:1px solid rgba(200,200,220,0.25); text-shadow:1px 1px 0 #000; cursor:pointer; }
+  .dlg-choice::before { content:'\25B8'; position:absolute; left:10px; color:#ffd54a; opacity:0; }
+  .dlg-choice.sel { color:#fff3dd; background:rgba(255,213,74,0.14); border-color:#ffd54a; }
+  .dlg-choice.sel::before { opacity:1; }
+  #dlg-choice-hint { margin-top:8px; font-size:11px; color:#9aa2c8; text-shadow:1px 1px 0 #000; }
 
   /* Title / help overlay */
   #title-screen { position:absolute; inset:0; z-index:80; background:
@@ -204,6 +213,8 @@
     <div id="dlg-inner">
       <div id="dlg-text"></div>
       <div id="dlg-next">▼ E</div>
+      <div id="dlg-choices" class="hidden"></div>
+      <div id="dlg-choice-hint" class="hidden">W/S pick · E confirm</div>
     </div>
   </div>
 </div>
@@ -258,6 +269,11 @@ const AudioSynth = {
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.55;
     this.master.connect(this.ctx.destination);
+    // dedicated music bus: the day/night cycle ducks the BGM through it
+    // without touching SFX or ambience levels
+    this.music = this.ctx.createGain();
+    this.music.gain.value = 1;
+    this.music.connect(this.master);
     this.started = true;
     this._buildAmbience();
     this._playAmbientChordLoop();
@@ -279,7 +295,7 @@ const AudioSynth = {
     cicBP.type = 'bandpass'; cicBP.frequency.value = 5200; cicBP.Q.value = 14;
     this.cicadaGain = this.ctx.createGain(); this.cicadaGain.gain.value = 0.012;
     const lfo = this.ctx.createOscillator(); lfo.frequency.value = 7.3;
-    const lfoAmt = this.ctx.createGain(); lfoAmt.gain.value = 0.008;
+    const lfoAmt = this.ctx.createGain(); lfoAmt.gain.value = 0.013;
     lfo.connect(lfoAmt); lfoAmt.connect(this.cicadaGain.gain);
     cicSrc.connect(cicBP); cicBP.connect(this.cicadaGain);
     this.cicadaGain.connect(this.master);
@@ -312,7 +328,9 @@ const AudioSynth = {
     if (this.riverFlowGain) this.riverFlowGain.gain.linearRampToValueAtTime(0.005 + v * 0.03, this.ctx.currentTime + 0.3);
   },
   setCicadaIntensity(v) {
-    if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.008 + v * 0.02, this.ctx.currentTime + 0.5);
+    // quadratic curve: indoors (v≈0.05) stays a faint haze, outdoors (v=0.7)
+    // the chorus is clearly pronounced (~2.5x the old level)
+    if (this.cicadaGain) this.cicadaGain.gain.linearRampToValueAtTime(0.006 + v * v * 0.09, this.ctx.currentTime + 0.5);
   },
 
   // arcade coin slot: slot clunk, coin ping, rattle down the mechanism, thud
@@ -326,14 +344,14 @@ const AudioSynth = {
     this.tone(120, 0.1, 'sine', 0.22, 0.45);      // coin drops into the box
   },
 
-  tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
+  tone(freq, dur, type = 'sine', vol = 0.2, when = 0, bus = null) {
     if (!this.started) return;
     const t = this.ctx.currentTime + when;
     const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = freq;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master);
+    o.connect(g); g.connect(bus || this.master);
     o.start(t); o.stop(t + dur + 0.05);
   },
 
@@ -376,10 +394,25 @@ const AudioSynth = {
 
   _chordTimer: null,
   _playAmbientChordLoop() {
-    // Japanese-style jazz BGM: 80 bpm with a soft swing — rootless maj9/13
-    // comping on electric piano, walking upright bass, a sparse C-pentatonic
-    // melody with city-pop phrases and brush hats on the swung eighths.
-    // Four-bar loop: Fmaj9 - Dm9 - G13 - Cmaj9.
+    // Master BGM scheduler: every few bars it re-checks the sky and picks a
+    // style — the daytime jazz loop, or a quiet somber folk piece at night.
+    // The music bus is ducked as night falls so the swap feels like the
+    // town settling down rather than a playlist change.
+    const tick = () => {
+      if (!this.started) return;
+      if (this.music) this.music.gain.linearRampToValueAtTime(
+        1 - 0.5 * SkyState.nightF, this.ctx.currentTime + 2.5);
+      const ms = SkyState.nightF > 0.5 ? this._folkChunk() : this._jazzChunk();
+      this._bgmTimer = setTimeout(tick, ms - 200);
+    };
+    tick();
+  },
+
+  // Japanese-style jazz BGM: 80 bpm with a soft swing — rootless maj9/13
+  // comping on electric piano, walking upright bass, a sparse C-pentatonic
+  // melody with city-pop phrases and brush hats on the swung eighths.
+  // Four-bar loop: Fmaj9 - Dm9 - G13 - Cmaj9. Returns the chunk length in ms.
+  _jazzChunk() {
     const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
     const SW = 0.66; // swung eighth position
     const chords = [
@@ -402,37 +435,53 @@ const AudioSynth = {
       [[0.5, 76, 0.5], [1 + SW, 74, 0.34], [2.5, 72, 1.5]],
     ];
     const beat = 60 / 80, barLen = beat * 4;
-    let loopIdx = 0;
-    const scheduleLoop = () => {
-      if (!this.started) return;
-      const off = (x) => 0.1 + x;
-      for (let b = 0; b < 4; b++) {
-        const i = (loopIdx + b) % 4;
-        const bt = b * barLen;
-        // comping: short percussive Rhodes-ish stabs on 1 and the swung
-        // beat of 2 — decays are deliberately brief so no sustained pad
-        // washes underneath the jazz
-        chords[i].forEach((m, k) => {
-          this.tone(mf(m), 0.55, 'sine', 0.040, off(bt) + k * 0.02);
-          this.tone(mf(m + 12), 0.35, 'sine', 0.010, off(bt) + k * 0.02);
-          this.tone(mf(m), 0.45, 'sine', 0.030, off(bt + (2 + SW) * beat) + k * 0.02);
-        });
-        // walking bass quarters
-        bass[i].forEach((m, k) =>
-          this.tone(mf(m), 0.55, 'triangle', 0.085, off(bt + k * beat)));
-        // brush hats: straight quarter + swung-eighth accent
-        for (let q = 0; q < 4; q++) {
-          this.tone(6800, 0.03, 'square', 0.007, off(bt + q * beat));
-          this.tone(6800, 0.03, 'square', 0.013, off(bt + (q + SW) * beat));
-        }
-        // melody
-        mel[i].forEach(([mb, mm, md]) =>
-          this.tone(mf(mm), md * beat * 1.4, 'triangle', 0.045, off(bt + mb * beat)));
+    const M = this.music, off = (x) => 0.1 + x;
+    for (let b = 0; b < 4; b++) {
+      const i = b % 4;
+      const bt = b * barLen;
+      // comping: short percussive Rhodes-ish stabs on 1 and the swung
+      // beat of 2 — decays are deliberately brief so no sustained pad
+      // washes underneath the jazz
+      chords[i].forEach((m, k) => {
+        this.tone(mf(m), 0.55, 'sine', 0.040, off(bt) + k * 0.02, M);
+        this.tone(mf(m + 12), 0.35, 'sine', 0.010, off(bt) + k * 0.02, M);
+        this.tone(mf(m), 0.45, 'sine', 0.030, off(bt + (2 + SW) * beat) + k * 0.02, M);
+      });
+      // walking bass quarters
+      bass[i].forEach((m, k) =>
+        this.tone(mf(m), 0.55, 'triangle', 0.085, off(bt + k * beat), M));
+      // brush hats: straight quarter + swung-eighth accent
+      for (let q = 0; q < 4; q++) {
+        this.tone(6800, 0.03, 'square', 0.007, off(bt + q * beat), M);
+        this.tone(6800, 0.03, 'square', 0.013, off(bt + (q + SW) * beat), M);
       }
-      loopIdx += 4;
-      this._bgmTimer = setTimeout(scheduleLoop, barLen * 4 * 1000 - 200);
-    };
-    scheduleLoop();
+      // melody
+      mel[i].forEach(([mb, mm, md]) =>
+        this.tone(mf(mm), md * beat * 1.4, 'triangle', 0.045, off(bt + mb * beat), M));
+    }
+    return barLen * 4 * 1000;
+  },
+
+  // Somber night folk: a slow 56 bpm piece in the D miyako-bushi (in) scale
+  // — D, Eb, G, A, Bb — the semi-tonal scale of Japanese folk ballads.
+  // Low sustained drone, sparse koto-like plucks and one long-breathed,
+  // shakuhachi-like melody line. Deliberately quiet and sparse.
+  _folkChunk() {
+    const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const beat = 60 / 56, barLen = beat * 4, chunk = barLen * 4;
+    const M = this.music, off = (x) => 0.15 + x;
+    // opening drone: D2 with a soft A2 fifth underneath, whole chunk
+    this.tone(mf(38), chunk * 0.95, 'sine', 0.028, off(0), M);
+    this.tone(mf(45), chunk * 0.95, 'sine', 0.014, off(0), M);
+    // koto-ish plucks (bright triangle, fast decay), scattered over 16 beats
+    [[0.5, 74], [2, 79], [4, 75], [6, 74], [8.5, 79], [10, 75],
+     [12.5, 74], [14, 70]].forEach(([b, m]) =>
+      this.tone(mf(m), 0.45, 'triangle', 0.024, off(b * beat), M));
+    // melody: one mournful line — A4 hovering over the Eb, sinking to D
+    [[0, 69, 2.5], [3, 70, 1], [4.5, 69, 1.5], [6.5, 67, 1.5],
+     [8, 63, 2], [10.5, 62, 1.5], [12, 62, 3.5]].forEach(([b, m, d]) =>
+      this.tone(mf(m), d * beat * 1.5, 'sine', 0.036, off(b * beat), M));
+    return chunk * 1000;
   }
 };
 
@@ -495,6 +544,17 @@ const TextureFactory = {
         const jx = (Math.random() * 4 | 0) * 32;
         g.fillRect(jx, Math.random() * 128 | 0, 1, 2 + (Math.random() * 2 | 0));
       }
+    });
+  },
+
+  // soft-edged blob used for the window "sun pools" on interior floors
+  windowPatch() {
+    return this._make('windowPatch', 64, 64, (g) => {
+      const grad = g.createRadialGradient(32, 32, 3, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+      grad.addColorStop(0.6, 'rgba(255,255,255,0.35)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
     });
   },
 
@@ -858,6 +918,8 @@ const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setSize(480, 270, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 400);
 camera.position.set(0, 10, 20);
@@ -923,12 +985,62 @@ function newScene(bgColor, fogDensity) {
   const s = new THREE.Scene();
   s.background = new THREE.Color(bgColor);
   s.fog = new THREE.FogExp2(bgColor, fogDensity);
+  // --- lighting rig: shadow-casting sun + sky/ground hemisphere fill ---
   const dl = new THREE.DirectionalLight('#ffdfba', 1.5);
   dl.position.set(-30, 50, 25);
+  dl.castShadow = true;
+  dl.shadow.mapSize.set(2048, 2048);
+  dl.shadow.bias = -0.0004;
+  dl.shadow.normalBias = 0.05;
+  const sc = dl.shadow.camera;
+  sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60;
+  sc.near = 5; sc.far = 180;
+  sc.updateProjectionMatrix();
   s.add(dl);
-  s.add(new THREE.AmbientLight('#cfd8ff', 0.85));
+  s.add(dl.target);
+  const hemi = new THREE.HemisphereLight('#bcd6ff', '#8a7a5a', 0.45);
+  s.add(hemi);
+  const amb = new THREE.AmbientLight('#cfd8ff', 0.55);
+  s.add(amb);
   s.userData.colliders = [];
+  s.userData.lights = { sun: dl, hemi, amb };
+  s.userData.baseFog = fogDensity;
   return s;
+}
+
+// One-time pass after a scene is fully built: everything casts and receives
+// shadows except transparent things (glass, water — receive only) and meshes
+// tagged noShadow (interior ceilings, so the sun isn't blocked indoors).
+// Also retunes the sun's shadow frustum per scene: tight indoors, wide town.
+function enableShadows(scene, isTown) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const trans = mats.some((m) => m && m.transparent && m.opacity < 0.95);
+    o.castShadow = !(trans || o.userData.noShadow);
+    o.receiveShadow = true;
+  });
+  const lights = scene.userData.lights;
+  if (!lights || !lights.sun) return;
+  const sc = lights.sun.shadow.camera;
+  if (isTown) {
+    sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60;
+    sc.near = 5; sc.far = 180;
+    lights.sun.shadow.mapSize.set(2048, 2048);
+  } else {
+    sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14;
+    sc.near = 1; sc.far = 120;
+    lights.sun.shadow.mapSize.set(1024, 1024);
+    lights.sun.position.set(16, 30, 12);
+    lights.sun.target.position.set(0, 0, 0);
+  }
+  sc.updateProjectionMatrix();
+}
+
+// Characters (player + NPCs) are assembled at runtime — after the build-time
+// shadow pass — so flag their shadow casting/receiving explicitly.
+function castShadowsTree(obj) {
+  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 }
 
 function groundPlane(scene, w, d, material, x, z, y = 0) {
@@ -1167,6 +1279,12 @@ function streetLamp(scene, x, z) {
   pole.position.set(x, 2.25, z); scene.add(pole);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 5), flatMat('#ffe9a0'));
   head.position.set(x, 4.6, z); scene.add(head);
+  // dusk/night bulb — intensity driven by the sky cycle (see updateEnvironment).
+  // Note: three r155+ uses physical light units, so a street lamp needs a
+  // couple of dozen candela to cast a visible pool of light on the pavement.
+  const bulb = new THREE.PointLight('#ffd98a', 0, 14, 1.6);
+  bulb.position.set(x, 4.4, z); scene.add(bulb);
+  (scene.userData.nightLights ||= []).push({ light: bulb, head });
   solid(scene, 0.3, 0.3, x, z);
 }
 
@@ -1205,7 +1323,43 @@ function roomShell(scene, w, d, floorTex, wallTex, noDoor = false) {
   // Ceiling
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), flatMat('#e8e0d0'));
   ceil.rotation.x = Math.PI / 2; ceil.position.y = H;
+  ceil.userData.noShadow = true;
   scene.add(ceil);
+
+  // Windows on the north wall — the ONLY daylight indoors. The panes are
+  // unlit quads that take the current sky colour (bright noon blue, orange
+  // sunset, dark navy night) and each throws a soft additive pool of "sun"
+  // onto the floor. updateEnvironment() drives both via scene.windowFx.
+  const nWin = w >= 14 ? 2 : 1;
+  for (let i = 0; i < nWin; i++) {
+    const wx = nWin === 1 ? 0 : (i === 0 ? -w / 4 : w / 4);
+    const wg = new THREE.Group();
+    wg.position.set(wx, 1.85, -d / 2 + 0.17);
+    scene.add(wg);
+    const frameM = flatMat('#5a4a34');
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.36, 0.08), frameM);
+    frame.userData.noShadow = true;
+    wg.add(frame);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.1),
+      new THREE.MeshBasicMaterial({ color: '#cfe4f2' }));
+    pane.position.z = 0.05;
+    wg.add(pane);
+    // crossbars
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.03), frameM);
+    barV.position.z = 0.07; wg.add(barV);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.03), frameM);
+    barH.position.z = 0.07; wg.add(barH);
+    // the sun pool: a soft warm quad lying on the floor below the window
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.2),
+      new THREE.MeshBasicMaterial({
+        map: TextureFactory.windowPatch(), color: '#ffe8b8', transparent: true,
+        opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+    patch.rotation.set(-Math.PI / 2, 0, 0.3); // skew like a low afternoon sun
+    patch.position.set(wx + 0.9, 0.03, -d / 2 + 2.3);
+    scene.add(patch);
+    (scene.userData.windowFx ||= []).push({ pane: pane.material, patch: patch.material });
+  }
   return H;
 }
 
@@ -1215,6 +1369,12 @@ function roomShell(scene, w, d, floorTex, wallTex, noDoor = false) {
 // Arched bridge camber over the Sayogawa (deck spans x -43..-27, z -4.5..4.5).
 // Shared by the bridge geometry and the player's ground-following code.
 const BRIDGE = { x1: -43, x2: -27, cx: -35, half: 8, h: 1.25 };
+// Vertical band for the low riverside walls (banks, bridge parapets, water):
+// just tall enough that the player (feet y 0..1.25 on the camber) can never
+// walk through, and kept low enough (1.4 < head height ~1.2 + camera margin)
+// that the follow camera flies over the invisible band instead of being
+// pushed in by it. Camera samples above y 1.5 ignore these colliders.
+const WALL_LO = -1, WALL_HI = 1.4;
 function bridgeY(x) {
   const t = (x - BRIDGE.cx) / BRIDGE.half;
   return Math.max(0, BRIDGE.h * (1 - t * t));
@@ -1334,8 +1494,9 @@ function buildTown() {
   // North Lane sidewalk (north side only — the south side keeps the plan's
   // house plots right at the lane edge)
   paveSeg(-17.4, -36.4, 17.2, SW);
-  // station access footpath: West Road ring -> platform
-  paveSeg(-66.65, -35, 3.7, 3);
+  // station access footpath: West Road ring -> platform (follows the station
+  // house, which moved north to clear the West Road sidewalk)
+  paveSeg(-66.65, -41.5, 3.7, 3);
   // Station Rd kerbs stop at the Cafe St crossing — no kerb runs through
   // the intersection asphalt where the sidewalks turn the corner
   kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, -17.4, 0.22, 17.2);
@@ -1370,10 +1531,12 @@ function buildTown() {
   // grass plane never shows touching the water (water spans x -40.3..-29.7)
   B(scene, 0.8, 0.9, 200, stoneMat, -40.5, -0.05, 0);   // west bank: -40.9..-40.1
   B(scene, 0.8, 0.9, 200, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
-  // colliders on the banks (split at the bridge span so it stays crossable)
+  // colliders on the banks (split at the bridge span so it stays crossable).
+  // Height-banded (see WALL_LO/WALL_HI): tall enough to stop the player at
+  // water level, but low enough that the follow camera flies over them.
   for (const bx of [-40.5, -29.5]) {
-    solid(scene, 0.8, 91, bx, -54.5);
-    solid(scene, 0.8, 91, bx, 54.5);
+    solid(scene, 0.8, 91, bx, -54.5, WALL_LO, WALL_HI);
+    solid(scene, 0.8, 91, bx, 54.5, WALL_LO, WALL_HI);
   }
   // rocks in the river (water is impassable, so rocks are safe scenery)
   const rocks = [[-37, -18], [-33.5, -12], [-36, 9], [-33, 16], [-38, 24], [-34.5, -28], [-37, 34]];
@@ -1409,13 +1572,16 @@ function buildTown() {
   }
   B(scene, 1.4, 0.9, 17.6, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
   B(scene, 1.4, 0.9, 17.6, stoneMat, -29.2, -0.05, 0); // east abutment
-  // rail colliders keep the player on the bridge deck
-  solid(scene, 16.4, 0.3, -35, 8.95);
-  solid(scene, 16.4, 0.3, -35, -8.95);
+  // rail colliders keep the player on the bridge deck — only up to just above
+  // the parapet, so the camera isn't shoved by an invisible full-height wall
+  solid(scene, 16.4, 0.3, -35, 8.95, WALL_LO, WALL_HI);
+  solid(scene, 16.4, 0.3, -35, -8.95, WALL_LO, WALL_HI);
 
-  // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5])
-  solid(scene, 11.2, 91, -35, -54.5); // north stretch: z -100 .. -9
-  solid(scene, 11.2, 91, -35, 54.5);  // south stretch: z 9 .. 100
+  // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5]).
+  // Same height band as the banks: blocks a walking/swimming player (feet at
+  // y 0, or y ≤ 1.25 on the bridge camber) but lets the camera pass above.
+  solid(scene, 11.2, 91, -35, -54.5, WALL_LO, WALL_HI); // north stretch: z -100 .. -9
+  solid(scene, 11.2, 91, -35, 54.5, WALL_LO, WALL_HI);  // south stretch: z 9 .. 100
   mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
 
   // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
@@ -1609,6 +1775,11 @@ function buildTown() {
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POLICE BOX', '#20408a', '#ffffff', 120, 30, 16) }));
     kb.geometry = new THREE.BoxGeometry(1.5, 0.38, 0.1);
     kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
+    // door on the street-facing facade (the box had none)
+    B(scene, 1.1, 2.2, 0.08, flatMat('#3a3020'), x, 1.1, z - 2.04);       // frame
+    B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), x, 1.0, z - 2.08);           // leaf
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.3, 1.0, z - 2.15); // knob
+    B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), x, 0.045, z - 2.3);     // step
     mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
 
     const cx = 8.9, cz = 11.8; // front flush with the wide south sidewalk
@@ -1652,6 +1823,13 @@ function buildTown() {
     const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TOWN HALL', '#5a3a1a', '#ffe9b0', 120, 32, 16) }));
     th.position.set(x, 4.2, z - 4.1); scene.add(th);
+    // entrance on the street-facing facade: framed double doors + step stone
+    B(scene, 1.5, 2.4, 0.1, flatMat('#4a3a28'), x, 1.2, z - 4.06);        // frame
+    B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x - 0.34, 1.05, z - 4.1);  // left leaf
+    B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x + 0.34, 1.05, z - 4.1);  // right leaf
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x - 0.12, 1.05, z - 4.18); // knobs
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.12, 1.05, z - 4.18);
+    B(scene, 1.8, 0.09, 0.5, flatMat('#9a9a92'), x, 0.045, z - 4.35);     // step
     mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
   }
 
@@ -1690,18 +1868,22 @@ function buildTown() {
       arm.position.set(x - 1.3, 5.9, cz); scene.add(arm);
       solid(scene, 0.35, 0.35, x - 2.5, cz);
     });
-    // station house east of the platform, door on its west face
-    B(scene, 5, 3, 8, M('plaster', 1, 2), x + 13, 1.5, z, { solid: true });
-    prismRoof(scene, 5.6, 8.6, 1.6, M('rooftile', 2, 2), x + 13, 3, z);
+    // station house east of the platform, door on its west face. hz shifts
+    // the house 6.5 m north: at z it sat ON the West Road west sidewalk
+    // (paving x -64.8..-60, z -36.5..-8.8); at hz it clears that strip and
+    // the (-56,-43) roundabout ring (SE corner lands at r 8.51).
+    const hz = z - 6.5;
+    B(scene, 5, 3, 8, M('plaster', 1, 2), x + 13, 1.5, hz, { solid: true });
+    prismRoof(scene, 5.6, 8.6, 1.6, M('rooftile', 2, 2), x + 13, 3, hz);
     const stSign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.12),
       new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI STATION', '#20408a', '#ffffff', 160, 28, 13) }));
-    stSign.position.set(x + 10.44, 2.6, z); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
+    stSign.position.set(x + 10.44, 2.6, hz); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
     // visible entrance on the platform-side (west) wall: frame, leaf, knob,
     // step stone — the trigger alone was invisible from outside
-    B(scene, 0.14, 2.3, 1.3, M('wood', 1, 1), x + 10.46, 1.15, z);
-    B(scene, 0.1, 2.1, 1.0, M('wood', 2, 1), x + 10.4, 1.05, z);
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 10.34, 1.05, z + 0.35);
-    B(scene, 0.5, 0.09, 1.2, flatMat('#9a9a92'), x + 10.2, 0.045, z);
+    B(scene, 0.14, 2.3, 1.3, M('wood', 1, 1), x + 10.46, 1.15, hz);
+    B(scene, 0.1, 2.1, 1.0, M('wood', 2, 1), x + 10.4, 1.05, hz);
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 10.34, 1.05, hz + 0.35);
+    B(scene, 0.5, 0.09, 1.2, flatMat('#9a9a92'), x + 10.2, 0.045, hz);
     // station clock on the same wall so it reads from the platform
     const clkFace = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12), flatMat('#f0f0e8'));
     clkFace.rotation.z = Math.PI / 2; clkFace.position.set(x + 10.44, 2.3, z + 2.2); scene.add(clkFace);
@@ -1771,18 +1953,18 @@ function buildTown() {
     // station clock on the house's west face
     const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), flatMat('#f0ece0'));
     clockFace.rotation.z = Math.PI / 2;
-    clockFace.position.set(x + 10.46, 3.5, z - 2.6); scene.add(clockFace);
-    B(scene, 0.04, 0.28, 0.05, flatMat('#20242c'), x + 10.4, 3.58, z - 2.6);
-    B(scene, 0.04, 0.05, 0.2, flatMat('#20242c'), x + 10.4, 3.5, z - 2.54);
+    clockFace.position.set(x + 10.46, 3.5, hz - 2.6); scene.add(clockFace);
+    B(scene, 0.04, 0.28, 0.05, flatMat('#20242c'), x + 10.4, 3.58, hz - 2.6);
+    B(scene, 0.04, 0.05, 0.2, flatMat('#20242c'), x + 10.4, 3.5, hz - 2.54);
     // platform vending machine + litter bin
     const ven2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.7),
       [flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'),
        new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#182860')]);
-    ven2.position.set(x + 9.2, 1.4, z - 4); scene.add(ven2);
-    solid(scene, 0.9, 0.7, x + 9.2, z - 4);
-    trashBin(scene, x + 10.1, z + 4.5, '#4a6a8a');
-    mapRect(x + 6, z, 18, 30, '#7080a0', 'Station');
-    addTownDoor(scene, x + 10.2, z, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
+    ven2.position.set(x + 9.2, 1.4, hz - 4); scene.add(ven2);
+    solid(scene, 0.9, 0.7, x + 9.2, hz - 4);
+    trashBin(scene, x + 10.1, hz + 4.5, '#4a6a8a');
+    mapRect(x + 6, hz, 18, 30, '#7080a0', 'Station');
+    addTownDoor(scene, x + 10.2, hz, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
   }
 
   // --- Yakushi Shrine (15, -65) up the north path ---
@@ -1886,7 +2068,7 @@ function buildTown() {
   rowHouse(scene, -22, -23.5, 5, 5, 3, true, 0, true); // North Lane plot, west end
   rowHouse(scene, 10.8, -26, 4, 4.5, 4);         // up Station Road, east side (narrow: clears the shrine path)
   // South side of Cafe Street (filling gaps between services)
-  rowHouse(scene, -15, 15, 3.5, 5, 1, true);     // between Sento and Koban
+  rowHouse(scene, -14.5, 15, 3.5, 5, 1, true);   // between Sento and Koban
   rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
   rowHouse(scene, 32, 15, 5, 5, 0, true);        // between Mart and Town Hall
   rowHouse(scene, -12, 25, 5, 4.5, 2, true);     // south village lane
@@ -1894,21 +2076,30 @@ function buildTown() {
 
   // --- residential clusters (per the town plan) ---
   // around the north roundabout, angled towards the ring
+  // (positions kept clear of the roundabout's paving ring, r 8.5 — several
+  // of these originally had a corner sitting on the ring)
   rowHouse(scene, -11, -79, 4.5, 4, 1, false, 1.0, true);
-  rowHouse(scene, -3, -81, 4, 4, 2, false, 0.32, true);
+  rowHouse(scene, -5.5, -81, 4, 4, 2, false, 0.32, true);
   rowHouse(scene, 5, -79, 4.5, 4, 3, false, -0.62, true);
-  rowHouse(scene, 9, -72, 4, 4.5, 4, false, -1.57, true);
+  rowHouse(scene, 11.5, -72, 4, 4.5, 4, false, -1.57, true);
   rowHouse(scene, -13, -72, 4.5, 4, 0, false, 1.57, true);
   // North Lane plot
   rowHouse(scene, -15, -23.5, 4.5, 4, 1, true, 0, true);
-  // corner shop with striped awning north of North Lane
+  // corner shop with striped awning north of North Lane — kept west of the
+  // Station Rd west sidewalk (x >= -9.8): at x=-11 its east wall jutted
+  // ~1.8 m into the pavement
   {
-    const sx = -11, sz = -42;
+    const sx = -14, sz = -42;
     B(scene, 6, 2.8, 4, M('plaster', 2, 1), sx, 1.4, sz, { solid: true });
     prismRoof(scene, 6.5, 4.5, 1.3, M('rooftile', 2, 1), sx, 2.8, sz);
     for (let i = 0; i < 6; i++)
       B(scene, 1.0, 0.1, 1.8, flatMat(i % 2 ? '#c03030' : '#f0ead8'), sx - 2.5 + i, 2.5, sz + 2.6);
     B(scene, 6, 0.5, 0.1, M('wood', 2, 1), sx, 2.2, sz + 2.05);
+    // door under the awning on the street-facing (+Z) facade
+    B(scene, 1.1, 2.2, 0.08, flatMat('#4a3220'), sx + 1.6, 1.1, sz + 2.02);       // frame
+    B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), sx + 1.6, 1.0, sz + 2.06);           // leaf
+    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), sx + 1.9, 1.0, sz + 2.13);     // knob
+    B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), sx + 1.6, 0.045, sz + 2.28);    // step
   }
   rowHouse(scene, -24, -43, 4, 4, 4, false, 0.4, true);
   // east roundabout
@@ -1931,8 +2122,8 @@ function buildTown() {
   rowHouse(scene, 16, 62, 4, 4.5, 3, true, 0, true);
   // around the south roundabout, angled towards the ring
   rowHouse(scene, -12, 56, 4.5, 4, 1, false, 1.89, true);
-  rowHouse(scene, -2, 62, 4, 4.5, 0, false, 0.2, true);
-  rowHouse(scene, 10, 58, 4.5, 4, 4, false, -2.11, true);
+  rowHouse(scene, -2, 64.5, 4, 4.5, 0, false, 0.2, true);
+  rowHouse(scene, 12.5, 58, 4.5, 4, 4, false, -2.11, true);
   // west-bank cottages, fronts towards the river
   rowHouse(scene, -44.5, 12, 4, 4, 2, false, 1.57, true);
   rowHouse(scene, -44.5, 25, 4.5, 4, 3, false, 1.57, true);
@@ -1940,13 +2131,14 @@ function buildTown() {
   // east row along the post office
   rowHouse(scene, 34, -13, 4.5, 4.5, 0, false, 0, true);
   rowHouse(scene, 42, -13, 4, 4.5, 3, false, 0, true);
-  // parked cars in the village lanes
-  parkedCar(scene, 12.5, 33, '#e8e8e0');
-  parkedCar(scene, 28, 33, '#b03030');
-  parkedCar(scene, 36.5, 33, '#e8e8e0');
+  // parked cars — kerbside on the carriageway edge, never on the sidewalk
+  // paving (the old z=33 / z=46 spots sat on the South Road walks)
+  parkedCar(scene, 12.5, 37.3, '#e8e8e0');
+  parkedCar(scene, 28, 37.3, '#b03030');
+  parkedCar(scene, 36.5, 37.3, '#e8e8e0');
   parkedCar(scene, 52.5, 25, '#4080a0');
-  parkedCar(scene, 18, 46, '#e8e8e0');
-  parkedCar(scene, 28, 46, '#b03030');
+  parkedCar(scene, 18, 42.7, '#e8e8e0');
+  parkedCar(scene, 28, 42.7, '#b03030');
   parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
   // Bike repair shop: moved off the Station Rd sidewalk onto the grass
   // beside it and yawed so the facade (with door, sign and bikes) faces
@@ -2064,7 +2256,9 @@ function buildTown() {
   // never in the carriageway; wires chain within each run only
   // lead pole stands by the station forecourt (West Road east sidewalk) so
   // the station's own drop is a short span instead of a 65 m line
-  const cafePoles = [[-50, -30], [-40, 5], [-24, 5], [-8, 5], [8, 5], [24, 5], [40, 5], [56, 5]];
+  // (pole spots kept clear of doorways: the old (24,5) pole stood exactly on
+  // the Mart's doorstep and (-24,5) crowded the Sento door approach)
+  const cafePoles = [[-50, -30], [-40, 5], [-20, 5], [-8, 5], [8, 5], [19, 5], [40, 5], [56, 5]];
   cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
   const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
   stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
@@ -2097,7 +2291,9 @@ function buildTown() {
     }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
   }
-  [[-18, 5.2], [14, 5.2], [4.9, -20], [4.9, 20]].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
+  [[-18, 5.2], [14, 5.2], [-45, 5.2], [36, -5.2],   // Cafe St sidewalks
+   [4.9, -20], [4.9, 20], [4.9, -44], [-4.9, 30]    // Station Rd sidewalks
+  ].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
 
   // street furniture on the sidewalks
   bench(scene, -18, 4.9); bench(scene, 12, 4.9);
@@ -2235,11 +2431,15 @@ function registerInterior(name, scene, spawnZ = 3.6, townSpawn = { x: 0, z: 0, r
 }
 
 // ---- interior furniture helpers (ref-art pass) ----
-function ceilingLamp(scene, x, z, y = 3.2, warm = '#ffe2b8', intensity = 0.55) {
+function ceilingLamp(scene, x, z, y = 3.2, warm = '#ffe2b8', intensity = 9) {
   const shade = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.9), flatMat('#f7ecd0'));
   shade.position.set(x, y - 0.14, z); scene.add(shade);
-  const pl = new THREE.PointLight(warm, intensity, 10);
+  // physical light units (three r155+): ~9 cd throws a real warm pool on the
+  // floor/counter below. Registered so updateEnvironment can push them
+  // brighter once night falls and the daylight bleed dims.
+  const pl = new THREE.PointLight(warm, intensity, 11, 1.8);
   pl.position.set(x, y - 0.45, z); scene.add(pl);
+  (scene.userData.indoorLamps ||= []).push({ light: pl, base: intensity });
 }
 function poster(scene, x, y, z, color, ry = 0, w = 0.55, h = 0.75) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), flatMat(color));
@@ -2487,7 +2687,7 @@ function buildApartment2F() {
   // wall AC unit near the balcony doors
   B(s, 0.85, 0.35, 0.22, flatMat('#e8e8e0'), 3.4, 2.75, -4.28);
   poster(s, -5.85, 1.9, -1.0, '#d8a060', Math.PI / 2);
-  ceilingLamp(s, 0, 0, H, '#ffedc8', 0.65);
+  ceilingLamp(s, 0, 0, H, '#ffedc8', 10);
   if (!World.doors.apartment2f) World.doors.apartment2f = [];
   // sliding glass doors lead out onto the balcony above the cafe
   World.doors.apartment2f.push({ x: 0, z: -3.9, r: 1.6, label: 'STEP OUT ONTO BALCONY', dest: 'town', sx: -10.2, sz: -8.0, sy: 3.44, sr: 0 });
@@ -2682,7 +2882,7 @@ function buildSento() {
      new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#1a4a5a')]);
   sentoVen.position.set(6.0, 0.9, 5.0); sentoVen.rotation.y = Math.PI; s.add(sentoVen);
   solid(s, 0.9, 0.7, 6.0, 5.0);
-  ceilingLamp(s, 3.5, 0, H, '#eaf4ff', 0.5);
+  ceilingLamp(s, 3.5, 0, H, '#eaf4ff', 8);
   // resting is only possible at the bath tub's edge (south rim), not by the washing stations
   s.userData.sentoSpot = { x: -4, z: 3.9 };
   registerInterior('sento', s, 3.6, { x: -22, z: 6.4, ry: Math.PI });
@@ -2740,12 +2940,14 @@ function buildStationRoom() {
   stBush.position.set(-5.3, 0.72, -3.8); s.add(stBush);
   solid(s, 0.4, 0.4, -5.3, -3.8);
   s.userData.ticketWindow = { x: 0, z: -2.6 };
-  registerInterior('station', s, 3.6, { x: -68.6, z: -35, ry: -Math.PI / 2 });
+  registerInterior('station', s, 3.6, { x: -68.6, z: -41.5, ry: -Math.PI / 2 });
 }
 
 /* ---- Build the whole world ---- */
 buildTown();
 buildInteriors();
+// shadows: cast/receive pass + per-scene shadow frusta
+for (const name in World.scenes) enableShadows(World.scenes[name].scene, name === 'town');
 /* =====================================================================
    4. ENTITY MANAGER — Player child, town NPCs, follow camera, input
    ===================================================================== */
@@ -2762,6 +2964,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
     if (UI.Dialogue.active) UI.Dialogue.advance();
     else if (!UI.Map.open) UI.interact();
+  }
+  // multiple-choice dialogue: W/S (or arrows) move the selection
+  if (UI.Dialogue.active && UI.Dialogue.choices) {
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') UI.Dialogue.moveChoice(-1);
+    else if (e.code === 'KeyS' || e.code === 'ArrowDown') UI.Dialogue.moveChoice(1);
   }
   if (e.code === 'KeyM' || e.code === 'Tab') {
     if (!UI.Dialogue.active) UI.Map.toggleMap();
@@ -2869,6 +3076,7 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
   flap.position.set(0, 1.0, -0.22);
   g.add(pack, flap);
   g.userData.limbs = { arms, legs };
+  castShadowsTree(g);
   return g;
 }
 
@@ -3113,6 +3321,7 @@ function makeNPCMesh(def) {
 
   g.userData.id = def.id;
   g.userData.limbs = { arms, legs, head };
+  castShadowsTree(g);
   return g;
 }
 
@@ -3495,6 +3704,111 @@ World.scenes.station.scene.userData.interactiveObjects = [
 ];
 
 /* =====================================================================
+   7b. SKY, SUN & SHADOWS — dynamic day/night lighting cycle
+
+   The town clock (GameState.timeMin) drives a full lighting rig:
+   - the sun sweeps east → west, climbing through orange dawn/dusk to a
+     warm noon and sinking into blue moonlight at night
+   - sky / fog / ambient / hemisphere fill all track the sun
+   - the sun's shadow frustum follows the player so shadows stay crisp
+     everywhere on the map (town is far bigger than one shadow map)
+   - street lamps fade on at dusk (point light + emissive lamp heads)
+   Interiors keep their own fixed rig (set up in enableShadows).
+   ===================================================================== */
+const SUNRISE_H = 5.5, SUNSET_H = 19;
+const SKY_NIGHT = new THREE.Color('#12172e');
+const SKY_DAWN  = new THREE.Color('#f0a058');
+const SKY_DAY   = new THREE.Color('#ffd9a8');
+const SUN_NOON  = new THREE.Color('#ffdfba');
+const SUN_DUSK  = new THREE.Color('#ff9a4e');
+const SUN_MOON  = new THREE.Color('#93a7e8');
+const AMB_DAY   = new THREE.Color('#cfd8ff');
+const AMB_NIGHT = new THREE.Color('#3d4a78');
+const SkyState = { daylight: 1, nightF: 0 }; // nightF: 0 day → 1 full night
+const _sky = new THREE.Color(), _sunC = new THREE.Color(), _ambC = new THREE.Color();
+const _paneC = new THREE.Color(), _patchC = new THREE.Color();
+const PANE_WHITE = new THREE.Color('#fff6e0');   // pane tint at high noon
+const PATCH_WARM = new THREE.Color('#ffe8b8');   // window sun-pool, midday
+const PATCH_DUSK = new THREE.Color('#ff9a50');   // ...and at the horizon
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+function updateEnvironment() {
+  const town = World.scenes.town;
+  if (!town) return;
+  const s = town.scene, lights = s.userData.lights, sun = lights.sun;
+  const h = (GameState.timeMin / 60) % 24;
+
+  // solar elevation: 0 at horizon, ~1 at solar noon, negative at night
+  let elev = -1;
+  if (h > SUNRISE_H && h < SUNSET_H) elev = Math.sin(Math.PI * (h - SUNRISE_H) / (SUNSET_H - SUNRISE_H));
+  const daylight = clamp01(elev * 2.4);          // snaps to full day quickly after sunrise
+  const horizon = elev > 0 ? clamp01(1 - elev * 3) : 0; // 1 right at sunrise/sunset
+  const night = clamp01((0.35 - daylight) / 0.3);        // lamp ramp
+  SkyState.daylight = daylight; SkyState.nightF = night;
+
+  // sun direction: arcs from the east (-x) over to the west (+x), tilted south;
+  // below the horizon it becomes a fixed high "moon" light
+  if (elev > -0.12) {
+    const th = Math.PI * clamp01((h - SUNRISE_H) / (SUNSET_H - SUNRISE_H));
+    sun.position.set(-Math.cos(th), Math.max(0.22, Math.sin(th)), 0.45).normalize();
+  } else {
+    sun.position.set(-0.45, 0.75, 0.4).normalize();
+  }
+
+  // colors: night → dawn/dusk → day for sky, sun and ambient
+  _sky.copy(SKY_NIGHT).lerp(SKY_DAY, daylight).lerp(SKY_DAWN, horizon * 0.6 * (1 - night * 0.5));
+  _sunC.copy(SUN_DUSK).lerp(SUN_NOON, daylight).lerp(SUN_MOON, night);
+  _ambC.copy(AMB_NIGHT).lerp(AMB_DAY, daylight);
+  s.background.copy(_sky);
+  s.fog.color.copy(_sky);
+  s.fog.density = s.userData.baseFog * (1 + 0.35 * night); // haze thickens at night
+  sun.color.copy(_sunC);
+  sun.intensity = 0.12 + 1.38 * daylight;
+  lights.amb.color.copy(_ambC);
+  lights.amb.intensity = 0.42 + 0.2 * daylight;
+  lights.hemi.intensity = 0.22 + 0.28 * daylight;
+
+  // street lamps: point light + emissive glow fade in with the darkness
+  // (physical units: ~28 cd throws a warm pool of light a few meters wide)
+  for (const nl of (s.userData.nightLights || [])) {
+    nl.light.intensity = 28 * night;
+    nl.head.material.emissive.setRGB(night * 0.95, night * 0.78, night * 0.42);
+  }
+
+  // interiors: NO direct sunlight — rooms are lit by bounce light and the
+  // ceiling lamps; the only "sun" inside is the fake window light (sky-coloured
+  // panes + soft floor pools) driven here from the same cycle
+  _paneC.copy(_sky).lerp(PANE_WHITE, 0.35 + 0.3 * daylight);
+  _patchC.copy(PATCH_WARM).lerp(PATCH_DUSK, horizon);
+  for (const name in World.scenes) {
+    if (name === 'town') continue;
+    const sc = World.scenes[name].scene;
+    const li = sc.userData.lights;
+    if (!li || !li.sun) continue;
+    li.sun.intensity = 0; // no sunlight inside buildings, ever
+    li.amb.intensity = 0.22 + 0.5 * daylight;
+    li.hemi.intensity = 0.15 + 0.4 * daylight;
+    // ceiling lamps swell as dusk falls, taking over from the daylight
+    for (const lamp of (sc.userData.indoorLamps || []))
+      lamp.light.intensity = lamp.base * (0.8 + 0.5 * night);
+    // window light: panes mirror the sky, floor pools fade with the sun
+    for (const fx of (sc.userData.windowFx || [])) {
+      fx.pane.color.copy(_paneC);
+      fx.patch.color.copy(_patchC);
+      fx.patch.opacity = 0.04 + 0.32 * daylight;
+    }
+  }
+
+  // keep the shadow frustum centered on the action (player, or camera focus
+  // while the map modal is open) so a 2048 map covers ~120 m of town crisply
+  const focus = (currentSceneName === 'town' && Player.mesh)
+    ? Player.mesh.position : Cam.look;
+  sun.target.position.set(focus.x, 0, focus.z);
+  sun.position.multiplyScalar(80).add(sun.target.position);
+  sun.position.y = Math.max(sun.position.y, 12);
+}
+
+/* =====================================================================
    8. MAIN LOOP (Phase 3 version — full UI/quest wiring arrives later)
    ===================================================================== */
 const clock = new THREE.Clock();
@@ -3516,6 +3830,7 @@ function animate() {
   else if (!gameStarted) updateTitleCam(dt);
   else updateCamera(dt, World.scenes[currentSceneName].outdoor);
   World.animated.forEach((a) => a.update(dt, t));
+  updateEnvironment();
   UI.Map.drawMinimap();
   renderer.render(UI.Map.open ? World.scenes.town.scene : currentScene, camera);
 }
@@ -3668,6 +3983,8 @@ const UI = {
     el: document.getElementById('dialogue-box'),
     textEl: document.getElementById('dlg-text'),
     nameEl: document.getElementById('dlg-nameplate'),
+    // multiple-choice state (see ask()): choices shown after the last line
+    choices: null, onChoose: null, choiceIdx: 0, choicesShown: false,
 
     start(name, lines, onDone = null) {
       this.active = true;
@@ -3675,8 +3992,64 @@ const UI = {
       this.onDone = onDone;
       this.name = name;
       this.nameEl.textContent = name;
+      this.choices = null; this.onChoose = null; this.choicesShown = false;
+      this._hideChoices();
       this.el.classList.remove('hidden');
       this._showLine();
+    },
+
+    /* Reusable multiple-choice dialogue: types out `lines`, then offers
+       `choices` = [{ label, onPick() }] as a selectable list. Navigate with
+       W/S (or arrows), confirm with E/Enter/Space or a click. Used by the
+       bed (sleep until night / tomorrow) and any NPC conversation. */
+    ask(name, lines, choices, onChoose = null) {
+      this.start(name, lines);
+      this.choices = choices;
+      this.onChoose = onChoose;
+      this.choiceIdx = 0;
+    },
+    _hideChoices() {
+      document.getElementById('dlg-choices').classList.add('hidden');
+      document.getElementById('dlg-choice-hint').classList.add('hidden');
+      document.getElementById('dlg-next').classList.remove('hidden');
+    },
+    _showChoices() {
+      this.choicesShown = true;
+      const box = document.getElementById('dlg-choices');
+      box.innerHTML = '';
+      box.classList.remove('hidden');
+      document.getElementById('dlg-choice-hint').classList.remove('hidden');
+      document.getElementById('dlg-next').classList.add('hidden');
+      this.choices.forEach((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'dlg-choice';
+        el.textContent = c.label;
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this.choiceIdx = i; this._pick();
+        });
+        box.appendChild(el);
+      });
+      this._refreshChoices();
+    },
+    _refreshChoices() {
+      const box = document.getElementById('dlg-choices');
+      const kids = box.childNodes ? box.childNodes : [];
+      for (let i = 0; i < kids.length; i++)
+        kids[i].classList && kids[i].classList.toggle('sel', i === this.choiceIdx);
+    },
+    moveChoice(d) {
+      if (!this.choices || !this.choicesShown) return;
+      this.choiceIdx = (this.choiceIdx + d + this.choices.length) % this.choices.length;
+      this._refreshChoices();
+    },
+    _pick() {
+      const c = this.choices[this.choiceIdx];
+      const cb = this.onChoose;
+      this.choices = null; // so close() doesn't treat it as pending
+      this.close();
+      if (c && c.onPick) c.onPick();
+      if (cb) cb();
     },
     _showLine() {
       this.charIdx = 0;
@@ -3690,6 +4063,7 @@ const UI = {
       }, 22);
     },
     advance() {
+      if (this.choicesShown) { this._pick(); return; } // E confirms the selection
       const line = this.lines[this.idx];
       if (this.charIdx < line.length) { // skip typing
         clearInterval(this.timer);
@@ -3699,11 +4073,14 @@ const UI = {
       }
       this.idx++;
       if (this.idx < this.lines.length) this._showLine();
+      else if (this.choices) this._showChoices();
       else this.close();
     },
     close() {
       this.active = false;
       clearInterval(this.timer);
+      this.choices = null; this.choicesShown = false; this.onChoose = null;
+      this._hideChoices();
       this.el.classList.add('hidden');
       const cb = this.onDone; this.onDone = null;
       if (cb) cb();
@@ -4033,7 +4410,7 @@ function interactObject(id) {
       break;
     }
     case 'sleep': {
-      sleepAndAdvanceDay();
+      askSleep();
       break;
     }
     case 'sentoRest': {
@@ -4052,6 +4429,29 @@ function interactObject(id) {
       break;
     }
   }
+}
+
+/* ---- sleep: a reusable multiple-choice dialogue at the futon ---- */
+function askSleep() {
+  UI.Dialogue.ask('Futon ふとん', [
+    'The futon awaits. How long shall you sleep?',
+  ], [
+    { label: 'Sleep until night (18:00)', onPick: sleepUntilEvening },
+    { label: 'Sleep until tomorrow (07:00)', onPick: sleepAndAdvanceDay },
+    { label: 'Never mind — stay up a while', onPick: () => UI.toast('You pull the blanket back. The night is still young...') },
+  ]);
+}
+
+// Doze through to dusk without burning a day: same calendar day, energy back.
+// If it's already past 18:00 there's no evening left today, so it becomes a
+// proper night's sleep instead.
+function sleepUntilEvening() {
+  if (GameState.timeMin >= 18 * 60) { sleepAndAdvanceDay(); return; }
+  GameState.timeMin = 18 * 60;
+  Player.energy = 100;
+  AudioSynth.chime();
+  UI.toast('You wake as the sun starts to set over Yamabuki-cho. Energy restored!');
+  UI.updateStatus();
 }
 
 function sleepAndAdvanceDay() {

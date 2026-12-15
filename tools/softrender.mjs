@@ -62,6 +62,10 @@ export function makeRenderer(THREE) {
     scene.traverse((o) => {
       if (o.isAmbientLight) {
         amb[0] += o.color.r * o.intensity; amb[1] += o.color.g * o.intensity; amb[2] += o.color.b * o.intensity;
+      } else if (o.isHemisphereLight) {
+        // approximate the hemi fill with its sky color at reduced strength
+        const k = o.intensity * 0.6;
+        amb[0] += o.color.r * k; amb[1] += o.color.g * k; amb[2] += o.color.b * k;
       } else if (o.isDirectionalLight) {
         dirs.push({ c: o.color, i: o.intensity, d: o.position.clone().normalize() });
       } else if (o.isPointLight) {

@@ -64,9 +64,12 @@ inventory.
 - Three.js r160 via CDN import map — the only dependency.
 - Procedural canvas textures (NearestFilter, sRGB) for plaster, wood, tile,
   asphalt, signage (incl. stacked-letter vertical KISSA SUN blade), kanji signs.
-- Procedural Web Audio: Japanese-jazz background loop (swing comping, walking
-  bass, pentatonic melody), cicadas, river rumble + flow hiss, footsteps,
-  coin insert, door sounds — all synthesized, no audio files.
+- Procedural Web Audio: day/night-aware background music — a Japanese-jazz
+  loop by day (swing comping, walking bass, pentatonic melody) that crossfades
+  to a quiet, somber folk piece at night (D in-scale drone, koto plucks,
+  shakuhachi-like melody, ducked volume), plus pronounced cicadas, river
+  rumble + flow hiss, footsteps, coin insert, door sounds — all synthesized,
+  no audio files.
 - Follow camera with collider-aware wall clamping (snap in / ease out, no
   vibration), PS1-style nearest-filtered textures, CRT vignette + scanlines.
 

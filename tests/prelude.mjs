@@ -4,7 +4,7 @@ globalThis.requestAnimationFrame = (cb) => globalThis.__frames.push(cb);
 
 const ctx2d = new Proxy({}, {
   get(t, p) {
-    if (p === 'createLinearGradient') return () => ({ addColorStop() {} });
+    if (p === 'createLinearGradient' || p === 'createRadialGradient') return () => ({ addColorStop() {} });
     return (...a) => undefined;
   },
   set() { return true; },
