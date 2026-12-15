@@ -6,7 +6,7 @@ procedurally at runtime. The whole game ships as **one self-contained HTML file*
 (`index.html`, ~4k lines) with zero external local assets; Three.js comes from a CDN
 via an import map.
 
-![Kissa Sun — Yamabuki-cho](screenshot/closeup_kissa_sun.png)
+<img src="screenshot/closeup_kissa_sun.png" alt="Kissa Sun — Yamabuki-cho" width="100%">
 
 ## Playing
 
