@@ -3,7 +3,10 @@
 Build a single self-contained executable of the game into `export/`:
 
 ```sh
-node tools/build_binary.mjs        # -> export/KissaSun (Linux x64 here)
+node tools/build_binary.mjs
+# -> export/KissaSun-linux-x64
+# -> export/KissaSun-mac-universal  (runs on Intel + Apple Silicon)
+# -> export/KissaSun-win-x64.exe
 ```
 
 What it does (the repo's `index.html` is never modified — the GitHub copy
@@ -21,15 +24,17 @@ stays CDN-based and playable in a browser):
      it feel off.
 3. Runs `neu build --release --embed-resources` (downloads Neutralino
    runtimes via `neu update` if `bin/` is missing).
-4. Copies the current-platform binary from `dist/KissaSun/` to `export/`.
+4. Copies the linux-x64, mac-universal and win-x64 binaries from
+   `dist/KissaSun/` into `export/` (all platforms are always built;
+   other variants — linux_arm64/armhf, mac_x64/arm64 — stay in `dist/`).
 
 Runtime notes:
 
 - Linux: needs `libwebkit2gtk-4.0` (or `-4.1`) + GTK3. Import maps require
   WebKitGTK ≥ 2.42 (Ubuntu ≥ 22.10, Debian ≥ 13, Fedora ≥ 37; fine on Win/mac).
-- Windows/macOS binaries land in `dist/KissaSun/` too — the script only
-  copies the host platform's. Run the build on each target OS (or copy the
-  matching `KissaSun-<platform>` file out of `dist/` manually).
+- Windows: needs Edge WebView2 (preinstalled on Win 10/11).
+  macOS: uses the system WKWebView — nothing to install.
+  Cross-building all targets works from any one OS; no per-OS build needed.
 - All generated dirs (`app/`, `bin/`, `dist/`, `export/`, `node_modules/`)
   are gitignored.
 
