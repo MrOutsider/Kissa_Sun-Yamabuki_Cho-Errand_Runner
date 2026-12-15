@@ -2854,44 +2854,277 @@ Player.mesh.position.set(-12, 0, -4);
 Player.mesh.rotation.y = Math.PI;
 World.scenes.town.scene.add(Player.mesh);
 
-/* ---------- NPCs ---------- */
+/* ---------- NPCs: full low-poly figures, job-specific attire ----------
+   Same box-limb construction as the player (pivot groups for legs/arms so
+   they can animate), adult proportions (~1.75u tall vs the child's 1.5u).
+   Outfits are layered flat-colored boxes: uniforms, aprons, caps, ties,
+   briefcase, kimono — keeping the PS1 low-poly style of the town. */
 const NPC_DEFS = [
-  { id: 'master',   scene: 'cafe1f',      x: 0,    z: -3.8, name: 'マスター Master',  shirt: '#e8e0d0', hat: '#ffffff', talkR: 3.2 },
-  { id: 'clerk',    scene: 'mart',        x: 3,    z: 5.2,  name: '店員 Clerk',        shirt: '#e07020', hat: '#e07020' },
-  { id: 'postmaster', scene: 'postoffice', x: 0,   z: -3.2, name: '局長 Postmaster',   shirt: '#20408a', hat: '#20408a' },
-  { id: 'attendant', scene: 'station',    x: 2.2,  z: -3.8, name: '駅員 Attendant',    shirt: '#303a4a', hat: '#303a4a' },
-  { id: 'stationmaster', scene: 'town',   x: -60,  z: -38,  name: '駅長 Station Master', shirt: '#303a4a', hat: '#303a4a' },
-  { id: 'nurse',    scene: 'town',        x: 8.9,  z: 7.0,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050' },
-  { id: 'grandma',  scene: 'town',        x: -19,  z: 7.0,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null },
-  { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null, y: 0.5 },
+  { id: 'master',   scene: 'cafe1f',      x: 0,    z: -3.8, name: 'マスター Master',  shirt: '#e8e0d0', hat: '#ffffff', talkR: 3.2, ry: 0,
+    look: { pants: '#5a4632', shoes: '#2e241a', hair: '#9a9a9a', hairStyle: 'short', cap: 'skull',
+            apron: '#6a4a2e', mustache: true, idle: 'polish' } },
+  { id: 'clerk',    scene: 'mart',        x: 3,    z: 5.2,  name: '店員 Clerk',        shirt: '#e07020', hat: '#e07020', ry: -1.9,
+    look: { pants: '#3a3a44', shoes: '#26262c', hair: '#3a2a1a', hairStyle: 'short', cap: 'visor',
+            capFront: '#f0f0f0', tag: true } },
+  { id: 'postmaster', scene: 'postoffice', x: 0,   z: -3.2, name: '局長 Postmaster',   shirt: '#20408a', hat: '#20408a', ry: 0,
+    look: { pants: '#1a1a22', shoes: '#14141a', hair: '#4a4a4a', hairStyle: 'short', cap: 'peaked',
+            band: '#101018', badge: '#e8c040', buttons: '#e8c040', shirtPanel: '#f0f0e8', tie: '#101018' } },
+  { id: 'attendant', scene: 'station',    x: 2.2,  z: -3.8, name: '駅員 Attendant',    shirt: '#303a4a', hat: '#303a4a', ry: -0.3,
+    look: { pants: '#262e3a', shoes: '#14141a', hair: '#2a2a2a', hairStyle: 'short', cap: 'peaked',
+            band: '#f0f0e8', badge: '#c0c8d0', gloves: '#f0f0e8', armband: true } },
+  { id: 'stationmaster', scene: 'town',   x: -60,  z: -38,  name: '駅長 Station Master', shirt: '#303a4a', hat: '#303a4a',
+    look: { pants: '#262e3a', shoes: '#14141a', hair: '#7a7a7a', hairStyle: 'short', cap: 'peaked',
+            band: '#e8c040', badge: '#e8c040', coat: true, shirtPanel: '#f0f0e8', tie: '#101018', gloves: '#f0f0e8' } },
+  { id: 'nurse',    scene: 'town',        x: 8.9,  z: 7.0,  name: '看護師 Nurse',      shirt: '#f0f0f0', hat: '#e05050',
+    look: { skirt: '#e8e8ec', shoes: '#c8c8d0', hair: '#3a2a22', hairStyle: 'bun', cap: 'nurse',
+            cross: '#e05050', shortSleeves: true, idle: 'brisk' } },
+  { id: 'grandma',  scene: 'town',        x: -19,  z: 7.0,  name: 'おばあさん Grandma', shirt: '#8a5a8a', hat: null,
+    look: { kimono: true, obi: '#c8a038', collar: '#e8dcd0', shoes: '#4a3a30', hair: '#c8c8c8',
+            hairStyle: 'bun', idle: 'slow' } },
+  { id: 'commuter', scene: 'town',        x: -69,  z: -37.5, name: '通勤客 Commuter',  shirt: '#5a5a68', hat: null, y: 0.5,
+    look: { pants: '#3a3a44', shoes: '#1a1a1a', hair: '#22222a', hairStyle: 'slick',
+            shirtPanel: '#f0f0e8', tie: '#8a2020', kaban: '#6a4a28' } },
 ];
 
 function makeNPCMesh(def) {
+  const look = def.look || {};
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.0, 7), flatMat(def.shirt));
-  body.position.y = 0.62;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flatMat('#e8b890'));
-  head.position.y = 1.35;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), flatMat('#3a3a3a'));
-  hair.position.y = 1.38;
-  g.add(body, head, hair);
-  if (def.hat) {
+  const skin = flatMat('#e8b890');
+  const shirtM = flatMat(def.shirt);
+  const pantsM = flatMat(look.pants || def.shirt);
+  const arms = [], legs = [];
+
+  if (look.kimono) {
+    // Grandma: floor-length kimono robe, wide sleeves, obi belt, geta
+    const robe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.02, 0.34), shirtM);
+    robe.position.y = 0.61;
+    const hem = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.38), flatMat(look.shoes));
+    hem.position.y = 0.1;
+    const obi = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.15, 0.37), flatMat(look.obi));
+    obi.position.y = 0.94;
+    const obiKnot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.06), flatMat(look.obi));
+    obiKnot.position.set(0, 0.94, -0.2);
+    g.add(robe, hem, obi, obiKnot);
+    // crossed collar: two thin angled strips meeting at the chest
+    [-1, 1].forEach((s) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.03), flatMat(look.collar));
+      col.position.set(s * 0.07, 1.18, 0.17);
+      col.rotation.z = s * 0.35;
+      g.add(col);
+    });
+    // wide hanging kimono sleeves on pivots (so they sway with the idle)
+    [-0.31, 0.31].forEach((ox) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(ox, 1.26, 0);
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.18), shirtM);
+      sleeve.position.y = -0.22;
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), skin);
+      hand.position.y = -0.5;
+      pivot.add(sleeve, hand);
+      g.add(pivot); arms.push(pivot);
+    });
+  } else {
+    // legs (pivot groups at the hip, like the player)
+    [-0.13, 0.13].forEach((ox) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(ox, 0.82, 0);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.68, 0.19), pantsM);
+      leg.position.y = -0.36;
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.26), flatMat(look.shoes || '#2a2a2a'));
+      shoe.position.set(0, -0.765, 0.03);
+      pivot.add(leg, shoe);
+      g.add(pivot); legs.push(pivot);
+    });
+    // torso (jacket / uniform shirt) + optional skirt or coat skirt
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.28), shirtM);
+    torso.position.y = 1.08;
+    g.add(torso);
+    g.userData.torso = torso;
+    if (look.skirt) {
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.32), flatMat(look.skirt));
+      skirt.position.y = 0.7;
+      g.add(skirt);
+    }
+    if (look.coat) { // stationmaster's longer uniform coat
+      const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.32), shirtM);
+      coat.position.y = 0.72;
+      g.add(coat);
+    }
+    if (look.apron) { // master's cafe apron: front panel + waist tie + neck strap
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.66, 0.04), flatMat(look.apron));
+      panel.position.set(0, 0.92, 0.16);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.32), flatMat(look.apron));
+      tie.position.y = 1.0;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.03), flatMat(look.apron));
+      strap.position.set(0, 1.38, 0.1);
+      g.add(panel, tie, strap);
+    }
+    if (look.shirtPanel) { // visible dress-shirt strip + tie under the jacket
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.03), flatMat(look.shirtPanel));
+      panel.position.set(0, 1.16, 0.15);
+      g.add(panel);
+    }
+    if (look.tie) {
+      const knot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.03), flatMat(look.tie));
+      knot.position.set(0, 1.3, 0.16);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.03), flatMat(look.tie));
+      blade.position.set(0, 1.13, 0.16);
+      g.add(knot, blade);
+    }
+    if (look.buttons) { // gold uniform buttons
+      [1.2, 1.06].forEach((y) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.03), flatMat(look.buttons));
+        b.position.set(0.09, y, 0.15);
+        g.add(b);
+      });
+    }
+    if (look.tag) { // clerk name badge
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), flatMat('#f0f0e8'));
+      tag.position.set(-0.12, 1.2, 0.15);
+      g.add(tag);
+    }
+    // arms (pivot at shoulder; short sleeves expose skin forearms)
+    [-0.3, 0.3].forEach((ox) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(ox, 1.28, 0);
+      if (look.shortSleeves) {
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.14), shirtM);
+        sl.position.y = -0.08;
+        const fore = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.11), skin);
+        fore.position.y = -0.26;
+        pivot.add(sl, fore);
+      } else {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.13), shirtM);
+        arm.position.y = -0.17;
+        pivot.add(arm);
+      }
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1),
+        flatMat(look.gloves || '#e8b890'));
+      hand.position.y = -0.42;
+      pivot.add(hand);
+      if (look.armband && ox < 0) { // attendant's white armband
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.15), flatMat('#f0f0e8'));
+        band.position.y = -0.1;
+        pivot.add(band);
+      }
+      if (look.kaban && ox > 0) { // commuter's leather briefcase, swings with the arm
+        const kaban = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.09), flatMat(look.kaban));
+        kaban.position.set(0, -0.62, 0.02);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.04), flatMat('#3a2a18'));
+        handle.position.set(0, -0.49, 0.02);
+        pivot.add(kaban, handle);
+      }
+      g.add(pivot); arms.push(pivot);
+    });
+  }
+
+  // head (box, like the player) with hair parented so it turns with the head
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.28), skin);
+  head.position.y = 1.52;
+  const hairM = flatMat(look.hair || '#3a3a3a');
+  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.32), hairM);
+  hairTop.position.y = 0.13;
+  head.add(hairTop);
+  if (look.hairStyle === 'short') {
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.08), hairM);
+    back.position.set(0, -0.03, -0.14);
+    head.add(back);
+  } else if (look.hairStyle === 'bun') {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), hairM);
+    bun.position.set(0, 0.02, -0.2);
+    head.add(bun);
+  } // 'slick': top cap only
+  if (look.mustache) {
+    const mo = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.03), hairM);
+    mo.position.set(0, -0.07, 0.15);
+    head.add(mo);
+  }
+  g.add(head);
+
+  // headwear, styled per job (all keep the old def.hat palette)
+  if (look.cap === 'skull') { // master's white skullcap
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.1, 8), flatMat(def.hat));
+    cap.position.y = 1.74;
+    g.add(cap);
+  } else if (look.cap === 'visor') { // clerk's mart cap with pale front panel
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.12, 8), flatMat(def.hat));
+    cap.position.y = 1.76;
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.04), flatMat(look.capFront));
+    front.position.set(0, 1.75, 0.19);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.14), flatMat(def.hat));
+    brim.position.set(0, 1.71, 0.24);
+    g.add(cap, front, brim);
+  } else if (look.cap === 'peaked') { // uniform peaked cap: band, badge, visor
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.13, 8), flatMat(def.hat));
+    cap.position.y = 1.78;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.045, 8), flatMat(look.band));
+    band.position.y = 1.73;
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.03), flatMat(look.badge));
+    badge.position.set(0, 1.79, 0.21);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.14), flatMat('#14141a'));
+    visor.position.set(0, 1.715, 0.24);
+    g.add(cap, band, badge, visor);
+  } else if (look.cap === 'nurse') { // white nurse cap with red cross
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.18), flatMat('#f8f8f8'));
+    cap.position.y = 1.76;
+    const cv = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.09, 0.02), flatMat(look.cross));
+    cv.position.set(0, 1.76, 0.1);
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.02), flatMat(look.cross));
+    ch.position.set(0, 1.76, 0.1);
+    g.add(cap, cv, ch);
+  } else if (def.hat && !look.cap) { // fallback: the old simple hat
     const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.12, 8), flatMat(def.hat));
-    hat.position.y = 1.55;
+    hat.position.y = 1.72;
     g.add(hat);
   }
+
   g.userData.id = def.id;
+  g.userData.limbs = { arms, legs, head };
   return g;
 }
 
 const NPCs = {};
-NPC_DEFS.forEach((def) => {
+NPC_DEFS.forEach((def, i) => {
   const mesh = makeNPCMesh(def);
   mesh.position.set(def.x, def.y || 0, def.z);
-  mesh.rotation.y = def.scene === 'town' ? 0 : Math.PI;
+  mesh.rotation.y = def.ry ?? (def.scene === 'town' ? 0 : Math.PI);
   World.scenes[def.scene].scene.add(mesh);
-  NPCs[def.id] = { ...def, mesh, talkR: 2.5 };
+  const L = mesh.userData.limbs;
+  const look = def.look || {};
+  NPCs[def.id] = {
+    ...def, mesh, talkR: def.talkR || 2.5, baseY: def.y || 0,
+    anim: {
+      phase: i * 1.7, // desynchronize the idle cycles
+      speed: look.idle === 'brisk' ? 1.6 : look.idle === 'slow' ? 0.7 : 1.0,
+      mode: look.idle || 'default',
+      arms: L.arms, head: L.head,
+    },
+  };
 });
+
+/* NPC idle animation: a slow breathing bob, weight shift, glancing head and
+   gentle arm sway — each character on their own phase/speed, with small
+   personality flourishes (the master polishes a cup, grandma nods). */
+function updateNPCs(t) {
+  for (const id in NPCs) {
+    const a = NPCs[id].anim;
+    const ph = t * a.speed + a.phase;
+    const n = NPCs[id];
+    n.mesh.position.y = n.baseY + Math.sin(ph * 1.9) * 0.012;   // breathing
+    n.mesh.rotation.z = Math.sin(ph * 0.5) * 0.014;              // weight shift
+    a.head.rotation.y = Math.sin(ph * 0.42) * 0.22;              // glance around
+    a.head.rotation.x = Math.sin(ph * 0.9) * 0.03;
+    a.arms[0].rotation.x = Math.sin(ph * 1.05) * 0.06;
+    a.arms[1].rotation.x = Math.sin(ph * 1.05 + 0.4) * 0.06;
+    if (a.mode === 'polish') { // master: right arm busy wiping the counter
+      a.arms[1].rotation.x = -0.55 + Math.sin(ph * 2.3) * 0.2;
+      a.head.rotation.x = 0.1 + Math.sin(ph * 0.6) * 0.04;
+    } else if (a.mode === 'slow') { // grandma: gentle head nod
+      a.head.rotation.x = 0.08 + Math.sin(ph * 0.8) * 0.06;
+    }
+  }
+}
+World.animated.push({ update: (dt, t) => updateNPCs(t) });
 
 /* ---------- Camera Controller ---------- */
 const Cam = {
