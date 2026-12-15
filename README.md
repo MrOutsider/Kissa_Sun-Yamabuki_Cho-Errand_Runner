@@ -6,7 +6,7 @@ procedurally at runtime. The whole game ships as **one self-contained HTML file*
 (`index.html`, ~4k lines) with zero external local assets; Three.js comes from a CDN
 via an import map.
 
-![town](screenshot/town_topdown.png)
+![title](screenshot/title_menu.png)
 
 ## Playing
 
