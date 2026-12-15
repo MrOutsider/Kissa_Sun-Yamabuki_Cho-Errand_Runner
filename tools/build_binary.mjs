@@ -143,21 +143,23 @@ console.log('[build] running neu build --release --embed-resources ...');
 execFileSync('npx', ['neu', 'build', '--release', '--embed-resources', '--clean'],
   { cwd: ROOT, stdio: 'inherit' });
 
-// 5. Copy the binary for the current platform to export/
-const platformTag =
-  os.platform() === 'linux'   ? (os.arch() === 'arm64' ? 'linux_arm64' : os.arch() === 'arm' ? 'linux_armhf' : 'linux_x64') :
-  os.platform() === 'darwin'  ? (os.arch() === 'arm64' ? 'mac_arm64' : 'mac_x64') :
-  os.platform() === 'win32'   ? 'win_x64' : null;
-if (!platformTag) throw new Error('unsupported platform');
-const suffix = os.platform() === 'win32' ? '.exe' : '';
-const built = path.join(ROOT, 'dist', BINARY_NAME, BINARY_NAME + '-' + platformTag + suffix);
-await access(built);
+// 5. Copy the release binaries to export/ (neu builds all platforms every run)
+const TARGETS = [
+  { tag: 'linux_x64',    out: 'KissaSun-linux-x64' },
+  { tag: 'mac_universal', out: 'KissaSun-mac-universal' },
+  { tag: 'win_x64',      out: 'KissaSun-win-x64.exe' },
+];
 await ensure(EXPORT);
-const dest = path.join(EXPORT, BINARY_NAME + suffix);
-await copyFile(built, dest);
+for (const t of TARGETS) {
+  const built = path.join(ROOT, 'dist', BINARY_NAME, BINARY_NAME + '-' + t.tag + (t.out.endsWith('.exe') ? '.exe' : ''));
+  await access(built);
+  await copyFile(built, path.join(EXPORT, t.out));
+  const s = (await stat(path.join(EXPORT, t.out))).size / 1048576;
+  console.log(`[build] export/${t.out}  (${s.toFixed(1)} MB)`);
+}
 // neu leaves stray artifacts around; keep export/ to just the binary
 const { rm } = await import('node:fs/promises');
 for (const junk of ['.tmp', 'neutralinojs.log']) {
   await rm(path.join(EXPORT, junk), { recursive: true, force: true });
 }
-console.log(`[build] done -> ${path.relative(ROOT, dest)}  (${((await stat(dest)).size / 1048576).toFixed(1)} MB)`);
+console.log('[build] done');
