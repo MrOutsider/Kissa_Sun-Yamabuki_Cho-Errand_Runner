@@ -452,5 +452,37 @@ T('camera never sits inside a wall', () => {
   assert.ok(c.distanceTo(head) < 6.5, 'camera not pulled in: ' + c.distanceTo(head).toFixed(2));
 });
 
+console.log('== bike repair shop interior + mechanic ==');
+switchScene('town', -8.6, 21.6, 0); step(3);
+T('bike shop door prompt is reachable outside', () => {
+  assert.ok(focus && focus.label === 'ENTER BIKE SHOP', 'focus=' + (focus && focus.label));
+});
+press('KeyE');
+T('entered the bike shop', () => assert.strictEqual(currentSceneName, 'bikeshop'));
+T('town LEAVE spawn puts you back at the shop door', () => {
+  const d = (World.doors.bikeshop || []).find((x) => x.label === 'LEAVE');
+  assert.ok(d && d.dest === 'town' && Math.abs(d.sx + 8.6) < 0.01 && Math.abs(d.sz - 21.6) < 0.01);
+});
+Player.mesh.position.set(-1.2, 0, -1.6); step(3);
+T('mechanic TALK prompt', () => {
+  assert.ok(focus && focus.type === 'npc' && focus.ref.id === 'mechanic', 'focus=' + (focus && focus.label));
+});
+press('KeyE');
+T('mechanic dialogue opens', () => assert.strictEqual(UI.Dialogue.active, true));
+T('and insults the player\'s bike-riding skill', () => {
+  const txt = UI.Dialogue.lines.join(' ');
+  assert.ok(/ride|rides|pedal|riding|wobbl|steer/i.test(txt), 'no riding insult in: ' + txt);
+});
+closeDialogue();
+T('mechanic rocks a dark-haired man bun', () => {
+  const l = NPCs.mechanic.look;
+  assert.strictEqual(l.hairStyle, 'manbun');
+  assert.ok(parseInt(l.hair.slice(1), 16) < 0x222222, 'hair not dark: ' + l.hair);
+});
+Player.mesh.position.set(0, 0, 4.0); step(2); updateFocus();
+T('LEAVE prompt is reachable at the shop door', () => assert.ok(focus && focus.label === 'LEAVE', 'focus=' + (focus && focus.label)));
+press('KeyE');
+T('back outside the bike shop', () => assert.strictEqual(currentSceneName, 'town'));
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);

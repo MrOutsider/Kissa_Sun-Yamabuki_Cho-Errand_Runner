@@ -27,7 +27,8 @@ Yamabuki-cho has a crossroads with a roundabout, roundabouts at the map ends,
 a river with an arched bridge, a station with a rail car and tunnel portals,
 a shrine on a hill, rice paddies, a forest ring and a ring of horizon mountains.
 Interiors: your apartment (with a walkable 2F balcony), Kissa Sun cafe, the
-sento, the mart, the post office and the station room.
+sento, the mart, the post office, the bike repair shop (home of a very
+opinionated mechanic) and the station room.
 
 Six fetch-quest errands run through a small economy: coffee for grandma,
 coffee for the master, a parcel for the post office, milk for the mart,
