@@ -1119,7 +1119,9 @@ function hill(scene, x, z, r, h, tone = 0) {
   cone.position.set(x, h / 2 - 1, z);
   cone.rotation.y = Math.random() * Math.PI;
   scene.add(cone);
-  solid(scene, r * 1.4, r * 1.4, x, z);
+  // collider matches the cone's full ground-level footprint (base diameter
+  // 2r): the old 1.4r box let the player sink into the visible skirt
+  solid(scene, r * 2, r * 2, x, z);
 }
 
 // Narrow street-facing row house (ref map: buildings line the streets)
@@ -1507,23 +1509,26 @@ function buildTown() {
   // --- Sayogawa River (x = -35, N-S) with bridge at z=0 ---
   // NOTE: water must sit ABOVE the grass ground plane (y=0) or it is occluded.
   // The opaque water texture hides the grass beneath it.
-  const waterMat = M('water', 2, 30);
-  const water = groundPlane(scene, 10.6, 200, waterMat, -35, 0, 0.06);
+  // The river runs the FULL map length (z -200..200, the grass plane's edge)
+  // so its ends are never visible: up north it disappears into the hill
+  // country, and everywhere else the fog + forest ring swallow it first.
+  const waterMat = M('water', 2, 60);
+  const water = groundPlane(scene, 10.6, 400, waterMat, -35, 0, 0.06);
   World.animated.push({ update(dt) { waterMat.map.offset.y += dt * 0.12; } });
   // stone banks (grey masonry, per ref bridge art)
   const stoneTex = TextureFactory.tile('#9a9a92').clone();
-  stoneTex.needsUpdate = true; stoneTex.repeat.set(40, 2);
+  stoneTex.needsUpdate = true; stoneTex.repeat.set(80, 2);
   const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
   // banks hug the waterline: inner faces overlap the water by 0.2m so the
   // grass plane never shows touching the water (water spans x -40.3..-29.7)
-  B(scene, 0.8, 0.9, 200, stoneMat, -40.5, -0.05, 0);   // west bank: -40.9..-40.1
-  B(scene, 0.8, 0.9, 200, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
+  B(scene, 0.8, 0.9, 400, stoneMat, -40.5, -0.05, 0);   // west bank: -40.9..-40.1
+  B(scene, 0.8, 0.9, 400, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
   // colliders on the banks (split at the bridge span so it stays crossable).
   // Height-banded (see WALL_LO/WALL_HI): tall enough to stop the player at
   // water level, but low enough that the follow camera flies over them.
   for (const bx of [-40.5, -29.5]) {
-    solid(scene, 0.8, 91, bx, -54.5, WALL_LO, WALL_HI);
-    solid(scene, 0.8, 91, bx, 54.5, WALL_LO, WALL_HI);
+    solid(scene, 0.8, 191, bx, -104.5, WALL_LO, WALL_HI);
+    solid(scene, 0.8, 191, bx, 104.5, WALL_LO, WALL_HI);
   }
   // rocks in the river (water is impassable, so rocks are safe scenery)
   const rocks = [[-37, -18], [-33.5, -12], [-36, 9], [-33, 16], [-38, 24], [-34.5, -28], [-37, 34]];
@@ -1567,8 +1572,8 @@ function buildTown() {
   // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5]).
   // Same height band as the banks: blocks a walking/swimming player (feet at
   // y 0, or y ≤ 1.25 on the bridge camber) but lets the camera pass above.
-  solid(scene, 11.2, 91, -35, -54.5, WALL_LO, WALL_HI); // north stretch: z -100 .. -9
-  solid(scene, 11.2, 91, -35, 54.5, WALL_LO, WALL_HI);  // south stretch: z 9 .. 100
+  solid(scene, 11.2, 191, -35, -104.5, WALL_LO, WALL_HI); // north stretch: z -200 .. -9
+  solid(scene, 11.2, 191, -35, 104.5, WALL_LO, WALL_HI);  // south stretch: z 9 .. 200
   mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
 
   // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---

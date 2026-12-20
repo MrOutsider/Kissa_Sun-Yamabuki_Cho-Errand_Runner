@@ -497,5 +497,31 @@ T('LEAVE prompt is reachable at the shop door', () => assert.ok(focus && focus.l
 press('KeyE');
 T('back outside the bike shop', () => assert.strictEqual(currentSceneName, 'town'));
 
+console.log('== river runs to the horizon + mountains are solid ==');
+T('river water plane runs the full map length (z -200..200)', () => {
+  let found = false;
+  World.scenes.town.scene.traverse((o) => {
+    if (!o.isMesh || o.geometry.type !== 'PlaneGeometry') return;
+    const p = o.geometry.parameters;
+    if (p.width > 10 && p.width < 11 && p.height > 300) found = true;
+  });
+  assert.ok(found, 'no horizon-length river plane found');
+});
+T('river colliders reach the map edge too', () => {
+  const cols = World.scenes.town.scene.userData.colliders;
+  const spans = cols.filter((c) => c.x1 !== undefined
+    && Math.abs((c.x1 + c.x2) / 2 + 35) < 0.01 && c.z2 - c.z1 > 180);
+  assert.ok(spans.length >= 2, 'found ' + spans.length + ' long river collider(s)');
+});
+T('mountain skirts are solid — no clipping into the cone', () => {
+  // foothill at (40,-80) r18: its ground-level base edge is z -62; the old
+  // 1.4r collider let the player walk inside the visible slope
+  switchScene('town', 40, -58, 0); step(2);
+  Cam.yaw = 0; // walk north (-Z) straight into the hill
+  key('KeyW'); step(120); rel('KeyW');
+  const p = Player.mesh.position;
+  assert.ok(p.z > -62.5, 'sank into the mountain, z=' + p.z.toFixed(2));
+});
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);
