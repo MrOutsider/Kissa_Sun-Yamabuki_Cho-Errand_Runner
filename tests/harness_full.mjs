@@ -142,25 +142,39 @@ T('same day, now 18:00', () => {
   assert.strictEqual(GameState.timeMin, 18 * 60);
 });
 
-console.log('== bike: shift mounts, release despawns ==');
+console.log('== bike: shift toggles it on/off ==');
 switchScene('town', -12, -2, 0); step(2);
 T('no stamina/energy system left', () => {
   assert.strictEqual(Player.energy, undefined);
   assert.strictEqual(Player.running, undefined);
 });
 key('ShiftLeft'); step(3);
-T('holding shift mounts the bike', () => assert.strictEqual(Player.onBike, true));
+T('pressing shift mounts the bike', () => assert.strictEqual(Player.onBike, true));
 T('bike spawns into the current scene', () => assert.ok(Bike.mesh && Bike.mesh.parent === World.scenes.town.scene));
+T('smoke pool spawns with the bike', () => assert.ok(BikeSmoke.pts && BikeSmoke.pts.parent === World.scenes.town.scene));
 T('pedaling pose: legs pitched forward, arms on the bars', () => {
   const { arms, legs } = Player.mesh.userData.limbs;
   assert.ok(legs[0].rotation.x < -0.1 && legs[1].rotation.x < -0.1, 'legs not pedaling: ' + legs[0].rotation.x + '/' + legs[1].rotation.x);
   assert.ok(Math.abs(arms[0].rotation.x + 1.05) < 1e-6, 'arms not on the bars');
 });
-key('KeyW'); step(30);
-T('riding is 50% faster than the old 7.0 cruise', () => {
-  assert.ok(Math.abs(Player.speed - 10.5) < 1e-9, 'speed=' + Player.speed);
-  rel('KeyW');
+step(20); // keep shift held: the toggle must NOT flip back while held
+T('holding shift keeps you mounted (it is a toggle, not a hold)', () =>
+  assert.strictEqual(Player.onBike, true));
+rel('ShiftLeft'); step(3);
+T('releasing shift keeps you mounted too', () => assert.strictEqual(Player.onBike, true));
+key('ShiftLeft'); step(3);
+T('pressing shift again toggles the bike off', () => assert.strictEqual(Player.onBike, false));
+T('bike despawns from the scene graph', () => assert.ok(!Bike.mesh.parent));
+T('smoke pool leaves the scene on dismount', () => assert.ok(!BikeSmoke.pts.parent));
+T('limbs return to neutral', () => {
+  const { arms, legs } = Player.mesh.userData.limbs;
+  assert.ok(Math.abs(arms[0].rotation.x) < 1e-9 && Math.abs(legs[0].rotation.x) < 1e-9);
 });
+
+console.log('== bike: tank controls, momentum & skid smoke ==');
+rel('ShiftLeft'); step(2); // clear the held state from the toggle-off above
+key('ShiftLeft'); step(2); rel('ShiftLeft'); step(2);
+T('shift toggles back on', () => assert.strictEqual(Player.onBike, true));
 T('tank controls: A/D steer the heading instead of strafing', () => {
   Player.facing = 0;
   key('KeyA'); step(12); rel('KeyA');
@@ -168,21 +182,42 @@ T('tank controls: A/D steer the heading instead of strafing', () => {
 });
 T('tank controls: W drives along the heading, not the camera', () => {
   Player.facing = 0;
+  Bike.vel = 0;
   Player.mesh.position.set(-12, 0, -2);
-  key('KeyW'); step(10); rel('KeyW');
+  key('KeyW'); step(30); rel('KeyW');
   const p = Player.mesh.position;
-  assert.ok(p.z > -0.8, 'z=' + p.z.toFixed(2));
+  assert.ok(p.z > -1.3, 'z=' + p.z.toFixed(2));
   assert.ok(Math.abs(p.x + 12) < 0.01, 'x drifted: ' + p.x);
 });
-switchScene('town', -12, -2, 0); step(2); // simulate a scene switch mid-ride
-T('bike re-homes into the scene after a switch', () => assert.ok(Bike.mesh.parent === World.scenes.town.scene));
-rel('ShiftLeft'); step(3);
-T('releasing shift dismounts', () => assert.strictEqual(Player.onBike, false));
-T('bike despawns from the scene graph', () => assert.ok(!Bike.mesh.parent));
-T('limbs return to neutral', () => {
-  const { arms, legs } = Player.mesh.userData.limbs;
-  assert.ok(Math.abs(arms[0].rotation.x) < 1e-9 && Math.abs(legs[0].rotation.x) < 1e-9);
+T('momentum: W accelerates gradually toward the 10.5 cruise', () => {
+  Bike.vel = 0;
+  Player.mesh.position.set(-12, 0, -2);
+  key('KeyW'); step(60); // ~1 s of throttle
+  assert.ok(Player.speed > 5 && Player.speed < 10.5, 'speed=' + Player.speed);
+  step(60); // another second: capped at the cruise speed
+  assert.ok(Math.abs(Player.speed - 10.5) < 1e-9, 'speed=' + Player.speed);
+  rel('KeyW');
 });
+T('momentum: letting off slides (coasts) instead of stopping dead', () => {
+  const v0 = Bike.vel;
+  step(15);
+  assert.ok(Bike.vel > 0 && Bike.vel < v0, 'vel ' + v0.toFixed(2) + ' -> ' + Bike.vel.toFixed(2));
+});
+T('skidding at speed blows tire smoke off the rear wheel', () => {
+  const alive = [...BikeSmoke.life].filter((l) => l > 0).length;
+  assert.ok(alive > 0, 'no live smoke particles while coasting at ' + Bike.vel.toFixed(1));
+});
+step(300);
+T('coast friction eventually slides to a full stop', () => assert.strictEqual(Bike.vel, 0));
+T('no smoke once stopped', () => {
+  step(60); // let the pool expire
+  assert.strictEqual([...BikeSmoke.life].filter((l) => l > 0).length, 0);
+});
+switchScene('town', -12, -2, 0); step(2); // simulate a scene switch mid-ride
+T('bike + smoke re-home into the scene after a switch', () =>
+  assert.ok(Bike.mesh.parent === World.scenes.town.scene && BikeSmoke.pts.parent === World.scenes.town.scene));
+key('ShiftLeft'); step(2); rel('ShiftLeft'); step(2);
+T('final toggle dismounts', () => assert.strictEqual(Player.onBike, false));
 
 console.log('== handkerchief quest ==');
 switchScene('town', -19, 8, Math.PI); step(3);
