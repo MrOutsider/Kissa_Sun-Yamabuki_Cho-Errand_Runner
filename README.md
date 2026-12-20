@@ -15,7 +15,7 @@ via an import map.
 Or open `index.html` in any modern browser (or serve the folder — e.g.
 `python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
-- **WASD / arrows** — move, **SHIFT** — run
+- **WASD / arrows** — move, **SHIFT** (hold) — ride the bike (it spawns under you and despawns when you let go)
 - **E / SPACE** — interact, talk, pick up
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
 - **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider, also `[` / `]`)
@@ -31,8 +31,7 @@ sento, the mart, the post office and the station room.
 
 Six fetch-quest errands run through a small economy: coffee for grandma,
 coffee for the master, a parcel for the post office, milk for the mart,
-and so on — with a day cycle, coffee warmth meter, stamina, yen and an
-inventory.
+and so on — with a day cycle, coffee warmth meter, yen and an inventory.
 
 ## Contents
 

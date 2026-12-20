@@ -114,7 +114,6 @@ const dayBefore = GameState.day;
 switchScene('apartment2f', -4.2, -1.2, Math.PI); step(3);
 press('KeyE');
 T('day advanced', () => assert.strictEqual(GameState.day, dayBefore + 1));
-T('energy restored', () => assert.ok(Player.energy >= 99));
 
 console.log('== handkerchief quest ==');
 switchScene('town', -19, 8, Math.PI); step(3);

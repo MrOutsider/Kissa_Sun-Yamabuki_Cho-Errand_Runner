@@ -125,7 +125,6 @@ T('moveChoice wraps and selects', () => assert.strictEqual(UI.Dialogue.choiceIdx
 press('KeyE'); // confirm
 T('dialogue closed after picking', () => assert.strictEqual(UI.Dialogue.active, false));
 T('day advanced', () => assert.strictEqual(GameState.day, dayBefore + 1));
-T('energy restored', () => assert.ok(Player.energy >= 99));
 
 console.log('== "sleep until night" keeps the same day ==');
 switchScene('apartment2f', -4.2, -1.2, Math.PI); step(3);
@@ -142,7 +141,35 @@ T('same day, now 18:00', () => {
   assert.strictEqual(GameState.day, dayBefore2);
   assert.strictEqual(GameState.timeMin, 18 * 60);
 });
-T('energy restored', () => assert.ok(Player.energy >= 99));
+
+console.log('== bike: shift mounts, release despawns ==');
+switchScene('town', -12, -2, 0); step(2);
+T('no stamina/energy system left', () => {
+  assert.strictEqual(Player.energy, undefined);
+  assert.strictEqual(Player.running, undefined);
+});
+key('ShiftLeft'); step(3);
+T('holding shift mounts the bike', () => assert.strictEqual(Player.onBike, true));
+T('bike spawns into the current scene', () => assert.ok(Bike.mesh && Bike.mesh.parent === World.scenes.town.scene));
+T('pedaling pose: legs pitched forward, arms on the bars', () => {
+  const { arms, legs } = Player.mesh.userData.limbs;
+  assert.ok(legs[0].rotation.x < -0.1 && legs[1].rotation.x < -0.1, 'legs not pedaling: ' + legs[0].rotation.x + '/' + legs[1].rotation.x);
+  assert.ok(Math.abs(arms[0].rotation.x + 1.05) < 1e-6, 'arms not on the bars');
+});
+key('KeyW'); step(30);
+T('riding is faster than walking', () => {
+  rel('KeyW');
+  assert.ok(Player.speed > 3.1, 'speed=' + Player.speed);
+});
+switchScene('town', -12, -2, 0); step(2); // simulate a scene switch mid-ride
+T('bike re-homes into the scene after a switch', () => assert.ok(Bike.mesh.parent === World.scenes.town.scene));
+rel('ShiftLeft'); step(3);
+T('releasing shift dismounts', () => assert.strictEqual(Player.onBike, false));
+T('bike despawns from the scene graph', () => assert.ok(!Bike.mesh.parent));
+T('limbs return to neutral', () => {
+  const { arms, legs } = Player.mesh.userData.limbs;
+  assert.ok(Math.abs(arms[0].rotation.x) < 1e-9 && Math.abs(legs[0].rotation.x) < 1e-9);
+});
 
 console.log('== handkerchief quest ==');
 switchScene('town', -19, 8, Math.PI); step(3);

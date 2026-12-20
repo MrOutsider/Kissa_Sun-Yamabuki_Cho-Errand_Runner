@@ -48,18 +48,6 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,0.4);
     transition:width 0.3s linear; }
 
-  /* stamina meter (sprinting) — bottom HUD row: minimap left, inventory right */
-  #stamina-wrap { position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
-    padding:5px 14px; font-size:11px; color:#b8e8c0; display:flex; align-items:center; gap:8px; }
-  #stamina-bar-bg { width:140px; height:10px; background:#0a1a0c; border:1px solid #8a6f4a;
-    border-radius:5px; overflow:hidden; box-shadow:inset 0 2px 3px rgba(0,0,0,0.6); }
-  #stamina-bar { height:100%; width:100%;
-    background:linear-gradient(180deg,#8ce878,#40a838 60%,#2a7828);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,0.4);
-    transition:width 0.15s linear; }
-  #stamina-bar.low { background:linear-gradient(180deg,#e8b060,#c05820 60%,#903810); }
-  #stamina-wrap.exhausted { animation:blink 0.8s steps(2) infinite; }
-
   #minimap-container { position:absolute; left:14px; bottom:14px; padding:6px; border-radius:50%;
     border:2px solid #d8b26a; }
   #minimap { display:block; border-radius:50%; background:#1a2416;
@@ -203,7 +191,6 @@
   <div id="status-bar" class="badge">--:-- --- | YAMABUKI-CHO | <span class="yen">¥500</span></div>
   <div id="quest-tracker" class="badge hidden"></div>
   <div id="coffee-wrap" class="badge hidden">☕ COFFEE <div id="coffee-bar-bg"><div id="coffee-bar"></div></div></div>
-  <div id="stamina-wrap" class="badge">🏃 STAMINA <div id="stamina-bar-bg"><div id="stamina-bar"></div></div></div>
   <div id="minimap-container" class="badge"><canvas id="minimap" width="150" height="150"></canvas><div id="minimap-n">N</div></div>
   <div id="inventory-bar" class="badge"></div>
   <div id="toast-stack"></div>
@@ -244,7 +231,7 @@
     <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
     <div class="press-start">— CLICK TO START —</div>
     <div class="controls">
-      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Run &nbsp;•&nbsp; E / SPACE: Interact<br/>
+      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Bike (hold to ride) &nbsp;•&nbsp; E / SPACE: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
       M / TAB: Town Map (Options inside) &nbsp;•&nbsp; [ / ]: Look sensitivity<br/>
       Click dialogue to advance
@@ -3080,6 +3067,92 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
   return g;
 }
 
+/* ---------- Player bike: PS1-style low-poly city bike ----------
+   Mounted by HOLDING shift: the bike spawns into the current scene under
+   the player's feet and despawns (leaves the scene graph) the moment
+   shift is released. Same flat-colored box/cylinder construction as the
+   parked bikes around town, scaled to a child's ride. */
+const Bike = { mesh: null, wheels: [], crank: null, spin: 0 };
+
+function makeBikeMesh() {
+  const g = new THREE.Group();
+  const frameMat = flatMat('#c8382a'); // cheerful red frame
+  const darkMat = flatMat('#26262c');  // tires, bars, saddle
+  const wheelR = 0.28;
+  const wheels = [];
+  // wheels: one group per wheel (spins on X) holding a flat cylinder tire
+  for (const wz of [0.5, -0.5]) {
+    const wg = new THREE.Group();
+    wg.position.set(0, wheelR, wz);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.05, 10), darkMat);
+    tire.rotation.z = Math.PI / 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.06, wheelR * 1.7, 0.06), flatMat('#d8d8d0'));
+    wg.add(tire, spoke);
+    g.add(wg); wheels.push(wg);
+  }
+  // frame: thin boxes strung between the key points (side view, +Z forward)
+  const strut = (x1, y1, z1, x2, y2, z2) => {
+    const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, a.distanceTo(b)), frameMat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.lookAt(b);
+    g.add(m);
+  };
+  const BB = [0, 0.30, -0.02];   // bottom bracket (crank center)
+  const HEAD = [0, 0.70, 0.38];  // top of the head tube
+  const SEAT = [0, 0.66, -0.20]; // saddle clamp
+  strut(BB[0], BB[1], BB[2], HEAD[0], HEAD[1], HEAD[2]);       // down tube
+  strut(0, 0.62, -0.16, HEAD[0], HEAD[1], HEAD[2]);            // top tube
+  strut(BB[0], BB[1], BB[2], SEAT[0], SEAT[1], SEAT[2]);       // seat tube
+  strut(0, wheelR, -0.5, SEAT[0], SEAT[1], SEAT[2]);           // seat stay
+  strut(BB[0], BB[1], BB[2], 0, wheelR, -0.5);                 // chain stay
+  strut(HEAD[0], HEAD[1], HEAD[2], 0, wheelR, 0.5);            // fork
+  strut(HEAD[0], HEAD[1], HEAD[2], 0, 0.82, 0.42);             // stem
+  const bars = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), darkMat);
+  bars.position.set(0, 0.82, 0.42);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.3), darkMat);
+  saddle.position.set(0, 0.70, -0.20);
+  // crank axle + pedals: spin with the wheels while riding
+  const crank = new THREE.Group();
+  crank.position.set(BB[0], BB[1], BB[2]);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), darkMat);
+  axle.rotation.z = Math.PI / 2;
+  crank.add(axle);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), darkMat);
+    arm.position.set(side * 0.17, -side * 0.07, 0); // crank arms opposite
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.14), flatMat('#909098'));
+    pedal.position.set(side * 0.19, -side * 0.14, 0);
+    crank.add(arm, pedal);
+  }
+  g.add(bars, saddle, crank);
+  castShadowsTree(g);
+  g.userData.wheels = wheels;
+  g.userData.crank = crank;
+  return g;
+}
+
+function mountBike() {
+  Player.onBike = true;
+  if (!Bike.mesh) {
+    Bike.mesh = makeBikeMesh();
+    Bike.wheels = Bike.mesh.userData.wheels;
+    Bike.crank = Bike.mesh.userData.crank;
+  }
+  Bike.spin = 0;
+  // spawn: the bike only lives in the scene graph while it is being ridden
+  if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
+}
+
+function dismountBike() {
+  Player.onBike = false;
+  // despawn: pull the bike out of the scene graph until it is used again
+  if (Bike.mesh && Bike.mesh.parent) Bike.mesh.parent.remove(Bike.mesh);
+  const { arms, legs } = Player.mesh.userData.limbs;
+  arms[0].rotation.x = arms[1].rotation.x = 0;
+  legs[0].rotation.x = legs[1].rotation.x = 0;
+}
+
 const Player = {
   mesh: makeChildMesh(),
   radius: 0.38,
@@ -3087,8 +3160,7 @@ const Player = {
   walkPhase: 0,
   stepDist: 0,
   speed: 0,
-  running: false,
-  energy: 100,
+  onBike: false,     // true while shift is held and the bike is spawned
   facing: Math.PI, // radians, model faces +Z at 0 — start facing the cafe
 };
 Player.mesh.position.set(-12, 0, -4);
@@ -3557,9 +3629,13 @@ function updatePlayer(dt) {
   if (Keys['KeyD'] || Keys['ArrowRight']) ix += 1;
   const hasInput = (ix !== 0 || iz !== 0);
 
-  const wantRun = (Keys['ShiftLeft'] || Keys['ShiftRight'] || Keys['KeyK']) && Player.energy > 5;
-  Player.running = wantRun && hasInput;
-  const maxSpeed = Player.running ? 6.2 : 3.1;
+  // bike: hold SHIFT to mount (the bike spawns under you), release to
+  // dismount (it despawns). No stamina bar — the bike has no limits.
+  const wantBike = !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
+  if (wantBike && !Player.onBike) mountBike();
+  else if (!wantBike && Player.onBike) dismountBike();
+
+  const maxSpeed = Player.onBike ? 7.0 : 3.1;
 
   if (hasInput) {
     // rotate input by camera yaw (camera looks from behind)
@@ -3580,25 +3656,37 @@ function updatePlayer(dt) {
     Player.speed = 0;
   }
 
-  // energy drain/regen
-  if (Player.running) Player.energy = Math.max(0, Player.energy - dt * 7);
-  else Player.energy = Math.min(100, Player.energy + dt * 4);
-
   // collisions
   resolveCollisions(scene, Player.mesh.position, Player.radius);
 
   // limb-swing animation tied to velocity
   const m = Player.mesh;
-  if (Player.speed > 0) {
+  if (Player.onBike) {
+    // riding: legs pump the pedals around a forward base angle while the
+    // arms stay locked out on the bars; wheels + cranks spin with speed
+    if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh); // re-home across scene switches
+    Player.walkPhase += dt * (1.6 + Player.speed * 1.5);
+    const s = Math.sin(Player.walkPhase) * 0.38;
+    const { arms, legs } = m.userData.limbs;
+    legs[0].rotation.x = -0.6 + s;
+    legs[1].rotation.x = -0.6 - s;
+    arms[0].rotation.x = arms[1].rotation.x = -1.05;
+    m.position.y = Player.baseY + 0.12; // raised onto the saddle
+    Bike.mesh.position.set(m.position.x, Player.baseY, m.position.z);
+    Bike.mesh.rotation.y = Player.facing;
+    Bike.spin += (Player.speed / 0.28) * dt;
+    for (const w of Bike.wheels) w.rotation.x = -Bike.spin;
+    Bike.crank.rotation.x = -Bike.spin;
+  } else if (Player.speed > 0) {
     Player.walkPhase += dt * Player.speed * 2.4;
-    const s = Math.sin(Player.walkPhase) * (Player.running ? 0.85 : 0.55);
+    const s = Math.sin(Player.walkPhase) * 0.55;
     const { arms, legs } = m.userData.limbs;
     arms[0].rotation.x = s; arms[1].rotation.x = -s;
     legs[0].rotation.x = -s; legs[1].rotation.x = s;
     m.position.y = Player.baseY + Math.abs(Math.sin(Player.walkPhase)) * 0.06;
     // footsteps
     Player.stepDist += Player.speed * dt;
-    const stepLen = Player.running ? 1.5 : 1.2;
+    const stepLen = 1.2;
     if (Player.stepDist > stepLen) {
       Player.stepDist = 0;
       AudioSynth.footstep(!outdoor);
@@ -4136,16 +4224,6 @@ const UI = {
     } else wrap.classList.add('hidden');
   },
 
-  /* ---- stamina meter (sprinting) ---- */
-  updateStaminaMeter() {
-    const bar = document.getElementById('stamina-bar');
-    const wrap = document.getElementById('stamina-wrap');
-    const e = Math.round(Player.energy);
-    bar.style.width = e + '%';
-    bar.classList.toggle('low', e <= 30);
-    wrap.classList.toggle('exhausted', e <= 5);
-  },
-
   /* ---- contextual action prompt ---- */
   updatePrompt(f) {
     const el = document.getElementById('action-prompt');
@@ -4356,9 +4434,8 @@ function interactObject(id) {
     case 'vending': {
       if (GameState.money < 120) { UI.Dialogue.start('', ['The vending machine hums cheerfully. You need ¥120...']); break; }
       GameState.money -= 120;
-      Player.energy = Math.min(100, Player.energy + 35);
       AudioSynth.pickup();
-      UI.toast('-¥120 | Cold corn soup! Energy +35', 'reward');
+      UI.toast('-¥120 | Cold corn soup! Warm and soothing.', 'reward');
       UI.updateStatus();
       GameState.flags.vendingDrinks = (GameState.flags.vendingDrinks || 0) + 1;
       break;
@@ -4414,9 +4491,8 @@ function interactObject(id) {
       break;
     }
     case 'sentoRest': {
-      Player.energy = 100;
       AudioSynth.chime();
-      UI.toast('Steam soaks your bones. Energy restored!');
+      UI.toast('Steam soaks your bones. Ahhh... so relaxing!');
       GameState.timeMin += 45;
       UI.updateStatus();
       break;
@@ -4442,22 +4518,20 @@ function askSleep() {
   ]);
 }
 
-// Doze through to dusk without burning a day: same calendar day, energy back.
+// Doze through to dusk without burning a day: same calendar day.
 // If it's already past 18:00 there's no evening left today, so it becomes a
 // proper night's sleep instead.
 function sleepUntilEvening() {
   if (GameState.timeMin >= 18 * 60) { sleepAndAdvanceDay(); return; }
   GameState.timeMin = 18 * 60;
-  Player.energy = 100;
   AudioSynth.chime();
-  UI.toast('You wake as the sun starts to set over Yamabuki-cho. Energy restored!');
+  UI.toast('You wake as the sun starts to set over Yamabuki-cho.');
   UI.updateStatus();
 }
 
 function sleepAndAdvanceDay() {
   GameState.day++;
   GameState.timeMin = 7 * 60;
-  Player.energy = 100;
   // repeatable coffee delivery resets overnight
   if (qDone('coffee')) delete QState.coffee;
   AudioSynth.chime();
@@ -4512,10 +4586,10 @@ const GameLoop = {
     if (playing) {
       const outdoor = World.scenes[currentSceneName].outdoor;
       const rate = outdoor ? (Player.speed > 0 ? 0.9 : 0.45) : 0.5; // game-min per sec
-      GameState.timeMin += dt * rate * (Player.running ? 1.3 : 1);
-      // coffee cools: walking 1.1/s, running 3.2/s
+      GameState.timeMin += dt * rate * (Player.onBike ? 1.3 : 1);
+      // coffee cools: walking 1.1/s, biking 3.2/s
       if (GameState.carryingCoffee) {
-        const cool = Player.running ? 3.2 : (Player.speed > 0 ? 1.1 : 0.25);
+        const cool = Player.onBike ? 3.2 : (Player.speed > 0 ? 1.1 : 0.25);
         GameState.coffeeWarmth = Math.max(0, GameState.coffeeWarmth - dt * cool);
         if (GameState.coffeeWarmth <= 0 && !GameState.flags.coffeeGone) {
           GameState.flags.coffeeGone = true;
@@ -4537,7 +4611,6 @@ const GameLoop = {
       this.acc = 0;
       UI.updateStatus();
       UI.updateCoffeeMeter();
-      UI.updateStaminaMeter();
     }
   },
 };
