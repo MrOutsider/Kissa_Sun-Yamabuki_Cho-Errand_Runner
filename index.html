@@ -3720,23 +3720,35 @@ function updatePlayer(dt) {
   if (wantBike && !Player.onBike) mountBike();
   else if (!wantBike && Player.onBike) dismountBike();
 
-  const maxSpeed = Player.onBike ? 7.0 : 3.1;
+  // riding is 50% faster than the old 7.0 cruise
+  const maxSpeed = Player.onBike ? 10.5 : 3.1;
 
   if (hasInput) {
-    // rotate input by camera yaw (camera looks from behind)
-    const cy = Math.cos(Cam.yaw), sy = Math.sin(Cam.yaw);
-    // camera forward on XZ: (-sin(yaw), -cos(yaw)) since cam sits behind at +yaw
-    const fwdX = -Math.sin(Cam.yaw), fwdZ = -Math.cos(Cam.yaw);
-    const rightX = -fwdZ, rightZ = fwdX;
-    let mx = fwdX * -iz + rightX * ix;
-    let mz = fwdZ * -iz + rightZ * ix;
-    const len = Math.hypot(mx, mz);
-    mx /= len; mz /= len;
-    Player.mesh.position.x += mx * maxSpeed * dt;
-    Player.mesh.position.z += mz * maxSpeed * dt;
-    Player.speed = maxSpeed;
-    Player.facing = lerpAngle(Player.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0001, dt));
-    Player.mesh.rotation.y = Player.facing;
+    if (Player.onBike) {
+      // TANK CONTROLS on the bike: A/D swing the heading, W/S drive along
+      // it (forward / slow reverse) — no camera-relative strafing. On
+      // foot the normal camera-relative scheme below applies.
+      Player.facing += -ix * 2.5 * dt; // A steers left, D steers right
+      const drive = iz < 0 ? 1 : iz > 0 ? -0.55 : 0;
+      Player.mesh.position.x += Math.sin(Player.facing) * maxSpeed * drive * dt;
+      Player.mesh.position.z += Math.cos(Player.facing) * maxSpeed * drive * dt;
+      Player.speed = maxSpeed * Math.abs(drive);
+      Player.mesh.rotation.y = Player.facing;
+    } else {
+      // rotate input by camera yaw (camera looks from behind)
+      // camera forward on XZ: (-sin(yaw), -cos(yaw)) since cam sits behind at +yaw
+      const fwdX = -Math.sin(Cam.yaw), fwdZ = -Math.cos(Cam.yaw);
+      const rightX = -fwdZ, rightZ = fwdX;
+      let mx = fwdX * -iz + rightX * ix;
+      let mz = fwdZ * -iz + rightZ * ix;
+      const len = Math.hypot(mx, mz);
+      mx /= len; mz /= len;
+      Player.mesh.position.x += mx * maxSpeed * dt;
+      Player.mesh.position.z += mz * maxSpeed * dt;
+      Player.speed = maxSpeed;
+      Player.facing = lerpAngle(Player.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0001, dt));
+      Player.mesh.rotation.y = Player.facing;
+    }
   } else {
     Player.speed = 0;
   }
@@ -3760,7 +3772,7 @@ function updatePlayer(dt) {
     Bike.mesh.position.set(m.position.x, Player.baseY, m.position.z);
     Bike.mesh.rotation.y = Player.facing;
     Bike.spin += (Player.speed / 0.28) * dt;
-    for (const w of Bike.wheels) w.rotation.x = -Bike.spin;
+    for (const w of Bike.wheels) w.rotation.x = Bike.spin; // wheels spin this way round
     Bike.crank.rotation.x = -Bike.spin;
   } else if (Player.speed > 0) {
     Player.walkPhase += dt * Player.speed * 2.4;

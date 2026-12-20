@@ -157,9 +157,22 @@ T('pedaling pose: legs pitched forward, arms on the bars', () => {
   assert.ok(Math.abs(arms[0].rotation.x + 1.05) < 1e-6, 'arms not on the bars');
 });
 key('KeyW'); step(30);
-T('riding is faster than walking', () => {
+T('riding is 50% faster than the old 7.0 cruise', () => {
+  assert.ok(Math.abs(Player.speed - 10.5) < 1e-9, 'speed=' + Player.speed);
   rel('KeyW');
-  assert.ok(Player.speed > 3.1, 'speed=' + Player.speed);
+});
+T('tank controls: A/D steer the heading instead of strafing', () => {
+  Player.facing = 0;
+  key('KeyA'); step(12); rel('KeyA');
+  assert.ok(Player.facing > 0.3, 'facing=' + Player.facing); // ~2.5 rad/s * 0.2 s
+});
+T('tank controls: W drives along the heading, not the camera', () => {
+  Player.facing = 0;
+  Player.mesh.position.set(-12, 0, -2);
+  key('KeyW'); step(10); rel('KeyW');
+  const p = Player.mesh.position;
+  assert.ok(p.z > -0.8, 'z=' + p.z.toFixed(2));
+  assert.ok(Math.abs(p.x + 12) < 0.01, 'x drifted: ' + p.x);
 });
 switchScene('town', -12, -2, 0); step(2); // simulate a scene switch mid-ride
 T('bike re-homes into the scene after a switch', () => assert.ok(Bike.mesh.parent === World.scenes.town.scene));

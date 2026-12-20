@@ -15,7 +15,7 @@ via an import map.
 Or open `index.html` in any modern browser (or serve the folder — e.g.
 `python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
-- **WASD / arrows** — move, **SHIFT** (hold) — ride the bike (it spawns under you and despawns when you let go)
+- **WASD / arrows** — move, **SHIFT** (hold) — ride the bike (it spawns under you and despawns when you let go; tank controls while riding: W/S drive, A/D steer)
 - **E / SPACE** — interact, talk, pick up
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
 - **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider, also `[` / `]`)
