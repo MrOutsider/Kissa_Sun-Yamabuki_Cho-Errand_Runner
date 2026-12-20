@@ -3810,7 +3810,9 @@ function updatePlayer(dt) {
       if (Bike.vel > 0.5) Bike.vel = Math.max(0, Bike.vel - 11.0 * dt); // brake
       else Bike.vel = Math.max(-5.5, Bike.vel - 4.2 * dt);              // reverse
     } else {
-      const drop = 3.2 * dt; // coasting friction: slides, doesn't stop dead
+      // coasting friction: from the 10.5 cruise the bike scrubs to a halt
+      // in half a second (10.5 / 21 = 0.5 s)
+      const drop = 21.0 * dt;
       Bike.vel = Math.abs(Bike.vel) <= drop ? 0 : Bike.vel - Math.sign(Bike.vel) * drop;
     }
     Player.mesh.position.x += Math.sin(Player.facing) * Bike.vel * dt;

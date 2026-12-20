@@ -207,7 +207,14 @@ T('skidding at speed blows tire smoke off the rear wheel', () => {
   const alive = [...BikeSmoke.life].filter((l) => l > 0).length;
   assert.ok(alive > 0, 'no live smoke particles while coasting at ' + Bike.vel.toFixed(1));
 });
-step(300);
+T('coasting from cruise scrubs to a stop within 0.5 s', () => {
+  Bike.vel = 10.5;
+  let frames = 0;
+  while (Bike.vel > 0 && frames < 60) { step(1); frames++; }
+  assert.ok(frames <= 31, 'took ' + frames + ' frames (> 0.5 s)');
+  assert.strictEqual(Bike.vel, 0);
+});
+step(60);
 T('coast friction eventually slides to a full stop', () => assert.strictEqual(Bike.vel, 0));
 T('no smoke once stopped', () => {
   step(60); // let the pool expire
