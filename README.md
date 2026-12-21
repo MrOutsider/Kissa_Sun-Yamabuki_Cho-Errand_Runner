@@ -19,7 +19,7 @@ Or open `index.html` in any modern browser (or serve the folder — e.g.
 - **E** — interact, talk, pick up (SPACE deliberately does nothing)
 - **~** — debug menu (centered box, scrollable): set the time of day; the town clock pauses while it's open
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
-- **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider, also `[` / `]`)
+- **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider 0.25–2×, default 1×, also `[` / `]`)
 - click dialogue to advance
 
 ## The town

@@ -250,7 +250,7 @@
     </div>
     <div id="map-options" class="hidden">
       <div class="sens-row"><span>MOUSE SENSITIVITY</span><span id="sens-val">1.00×</span></div>
-      <input type="range" id="sens-slider" min="25" max="400" step="5" value="100">
+      <input type="range" id="sens-slider" min="25" max="200" step="5" value="100">
       <div class="sens-note">Also adjustable in-game with [ and ]</div>
     </div>
   </div>
@@ -3115,10 +3115,10 @@ let mouseDrag = null;
 let LOOK_SENS = 1;
 try {
   const s = parseFloat(localStorage.getItem('ks_look_sens'));
-  if (s >= 0.25 && s <= 4) LOOK_SENS = s;
+  if (s >= 0.25 && s <= 2) LOOK_SENS = s;
 } catch (e) {}
 function setLookSens(v) {
-  LOOK_SENS = Math.max(0.25, Math.min(4, v));
+  LOOK_SENS = Math.max(0.25, Math.min(2, v)); // slider + [ / ] keys live in 0.25..2, default 1.0
   try { localStorage.setItem('ks_look_sens', String(LOOK_SENS)); } catch (e) {}
   const sl = document.getElementById('sens-slider');
   const vl = document.getElementById('sens-val');

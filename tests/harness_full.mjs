@@ -568,6 +568,16 @@ T('mountain skirts are solid — no clipping into the cone', () => {
   assert.ok(p.z > -62.5, 'sank into the mountain, z=' + p.z.toFixed(2));
 });
 
+console.log('== mouse sens range ==');
+T('look sens clamps to 0.25..2 with 1.0 default', () => {
+  setLookSens(1);
+  assert.strictEqual(LOOK_SENS, 1);
+  setLookSens(10); assert.strictEqual(LOOK_SENS, 2);
+  setLookSens(0.001); assert.strictEqual(LOOK_SENS, 0.25);
+  setLookSens(1.5); assert.strictEqual(LOOK_SENS, 1.5);
+  setLookSens(1); // leave it at the default
+});
+
 console.log('== debug menu (~) ==');
 switchScene('town', -12, -2, 0); step(2);
 press('Backquote');
