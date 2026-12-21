@@ -179,6 +179,14 @@ T('bike spawns into the current scene', () => assert.ok(Bike.mesh && Bike.mesh.p
 T('smoke pool spawns with the bike', () => assert.ok(BikeSmoke.pts && BikeSmoke.pts.parent === World.scenes.town.scene));
 T('a helmet appears on the rider\u2019s head', () =>
   assert.ok(Player.mesh.userData.helmet.visible));
+T('the helmet carries a forehead headlamp', () => {
+  let lamp = false, lens = false;
+  Player.mesh.userData.helmet.traverse((o) => {
+    if (o.isSpotLight) lamp = true;
+    if (o.isMesh && o.material.isMeshBasicMaterial) lens = true;
+  });
+  assert.ok(lamp && lens, 'lamp=' + lamp + ' lens=' + lens);
+});
 T('pedaling pose: legs pitched forward, arms on the bars', () => {
   const { arms, legs } = Player.mesh.userData.limbs;
   assert.ok(legs[0].rotation.x < -0.1 && legs[1].rotation.x < -0.1, 'legs not pedaling: ' + legs[0].rotation.x + '/' + legs[1].rotation.x);
@@ -484,6 +492,13 @@ T('UNSTUCK key returns you to Kissa Sun', () =>
 T('menu closes cleanly', () => assert.strictEqual(UI.Menu.open, false));
 
 console.log('== river collision ==');
+T('rocks line both banks for the whole river', () => {
+  const r = World.riverRocks;
+  assert.ok(r && r.length >= 30, 'n=' + (r && r.length));
+  const zs = r.map((p) => p[1]);
+  assert.ok(Math.min(...zs) < -90 && Math.max(...zs) > 90, 'z span');
+  assert.ok(r.some((p) => p[0] < -36) && r.some((p) => p[0] > -36), 'both banks');
+});
 switchScene('town', 0, 20, -Math.PI / 2); step(3);
 Cam.yaw = Math.PI / 2; // camera faces west so KeyW walks due west
 T('river blocks crossing away from bridge', () => {
