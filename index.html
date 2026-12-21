@@ -3280,14 +3280,16 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
   g.add(head, hair, hairBack);
   // helmet: hidden until the bike is mounted (mount/dismount toggle it)
   const helmet = new THREE.Group();
+  // big enough that the hair box never pokes through the dome
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(0.32, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
     flatMat('#d83030'));
-  dome.position.y = 1.32;
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.4), flatMat('#f0f0e8'));
-  stripe.position.y = 1.5;
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), flatMat('#20242c'));
-  visor.position.set(0, 1.31, 0.17);
+  dome.scale.y = 0.94; // squashed dome, semi-height 0.30
+  dome.position.y = 1.24;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.44), flatMat('#f0f0e8'));
+  stripe.position.y = 1.52;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.08), flatMat('#20242c'));
+  visor.position.set(0, 1.34, 0.28);
   helmet.add(dome, stripe, visor);
   helmet.visible = false;
   g.add(helmet);
