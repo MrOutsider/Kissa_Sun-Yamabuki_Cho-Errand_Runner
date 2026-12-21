@@ -389,6 +389,12 @@ T('the bike despawns out of the wipeout', () => {
 T('the player stands back up', () =>
   assert.ok(Math.abs(Player.mesh.rotation.x) < 0.01 && Math.abs(Player.mesh.rotation.z) < 0.01));
 
+console.log('== town sign collision ==');
+switchScene('town', 2.5, -4.9, Math.PI / 2); step(2); // face the signpost from the west
+key('KeyW'); step(50); rel('KeyW');
+T('the town name signpost is solid', () =>
+  assert.ok(Player.mesh.position.x < 4.0, 'x=' + Player.mesh.position.x.toFixed(2)));
+
 console.log('== collision sanity ==');
 switchScene('town', -12, -4, 0); step(2);
 key('KeyW'); // walk north into Kissa Sun walls

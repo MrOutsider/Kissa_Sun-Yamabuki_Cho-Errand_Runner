@@ -2432,6 +2432,9 @@ function buildTown() {
     new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI-CHO', '#2a5a8a', '#ffffff', 130, 26, 14) }));
   sp.position.set(4.9, 1.84, -4.9); scene.add(sp); // NE sidewalk corner, board on top of the post
   B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
+  // the signpost is solid: post and board share one full-height footprint,
+  // so nobody walks through (or bike-clips under) the town name
+  solid(scene, 2.4, 0.3, 4.9, -4.9);
 
   World.scenes.town = { scene, spawn: { x: -12, z: -4, ry: Math.PI }, outdoor: true };
   return scene;
