@@ -177,6 +177,8 @@ key('Space'); step(3);
 T('pressing SPACE mounts the bike', () => assert.strictEqual(Player.onBike, true));
 T('bike spawns into the current scene', () => assert.ok(Bike.mesh && Bike.mesh.parent === World.scenes.town.scene));
 T('smoke pool spawns with the bike', () => assert.ok(BikeSmoke.pts && BikeSmoke.pts.parent === World.scenes.town.scene));
+T('a helmet appears on the rider\u2019s head', () =>
+  assert.ok(Player.mesh.userData.helmet.visible));
 T('pedaling pose: legs pitched forward, arms on the bars', () => {
   const { arms, legs } = Player.mesh.userData.limbs;
   assert.ok(legs[0].rotation.x < -0.1 && legs[1].rotation.x < -0.1, 'legs not pedaling: ' + legs[0].rotation.x + '/' + legs[1].rotation.x);
@@ -191,6 +193,8 @@ key('Space'); step(3);
 T('pressing SPACE again toggles the bike off', () => assert.strictEqual(Player.onBike, false));
 T('bike despawns from the scene graph', () => assert.ok(!Bike.mesh.parent));
 T('smoke pool leaves the scene on dismount', () => assert.ok(!BikeSmoke.pts.parent));
+T('the helmet comes off with the dismount', () =>
+  assert.ok(!Player.mesh.userData.helmet.visible));
 T('limbs return to neutral', () => {
   const { arms, legs } = Player.mesh.userData.limbs;
   assert.ok(Math.abs(arms[0].rotation.x) < 1e-9 && Math.abs(legs[0].rotation.x) < 1e-9);

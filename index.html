@@ -3283,6 +3283,20 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
   const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.1), flatMat(hairColor));
   hairBack.position.set(0, 1.26, -0.13);
   g.add(head, hair, hairBack);
+  // helmet: hidden until the bike is mounted (mount/dismount toggle it)
+  const helmet = new THREE.Group();
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    flatMat('#d83030'));
+  dome.position.y = 1.32;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.4), flatMat('#f0f0e8'));
+  stripe.position.y = 1.5;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), flatMat('#20242c'));
+  visor.position.set(0, 1.31, 0.17);
+  helmet.add(dome, stripe, visor);
+  helmet.visible = false;
+  g.add(helmet);
+  g.userData.helmet = helmet;
   // signature brown leather backpack
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.18), flatMat('#7a4a28'));
   pack.position.set(0, 0.85, -0.22);
@@ -3438,6 +3452,7 @@ function mountBike() {
   Bike.vel = 0; // fresh start from a standstill each time it is summoned
   Bike.gear = 'base';
   Bike.straightFor = 0;
+  Player.mesh.userData.helmet.visible = true; // heads protected on the ride
   // spawn: the bike (and its smoke pool) only live in the scene graph while ridden
   if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
   BikeSmoke.show(currentScene);
@@ -3446,6 +3461,7 @@ function mountBike() {
 function dismountBike() {
   Player.onBike = false;
   Bike.vel = 0;
+  Player.mesh.userData.helmet.visible = false; // bare head back outdoors
   // despawn: pull the bike and its smoke out of the scene graph
   if (Bike.mesh && Bike.mesh.parent) Bike.mesh.parent.remove(Bike.mesh);
   BikeSmoke.hide();
