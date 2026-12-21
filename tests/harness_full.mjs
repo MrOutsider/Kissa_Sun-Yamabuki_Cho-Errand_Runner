@@ -565,5 +565,38 @@ T('mountain skirts are solid — no clipping into the cone', () => {
   assert.ok(p.z > -62.5, 'sank into the mountain, z=' + p.z.toFixed(2));
 });
 
+console.log('== debug menu (~) ==');
+switchScene('town', -12, -2, 0); step(2);
+press('Backquote');
+T('~ opens the debug menu', () => assert.strictEqual(UI.Debug.open, true));
+const dpx = Player.mesh.position.x, dpz = Player.mesh.position.z;
+key('KeyW'); step(20); rel('KeyW');
+T('player is frozen while the menu is open', () => {
+  assert.strictEqual(Player.mesh.position.x, dpx);
+  assert.strictEqual(Player.mesh.position.z, dpz);
+});
+const t0 = GameState.timeMin; step(30);
+T('the town clock is paused while the menu is open', () =>
+  assert.strictEqual(GameState.timeMin, t0));
+press('KeyM');
+T('gameplay keys are swallowed while the menu is open', () =>
+  assert.strictEqual(UI.Map.open, false));
+UI.Debug.setTime(22 * 60);
+step(2);
+T('setting the time drives the lighting rig (night)', () =>
+  assert.ok(SkyState.nightF > 0.5, 'nightF=' + SkyState.nightF));
+UI.Debug.setTime(12 * 60);
+step(2);
+T('...and back to noon', () => assert.ok(SkyState.nightF < 0.2, 'nightF=' + SkyState.nightF));
+UI.Debug.setTime(-60);
+T('times wrap around the 24 h clock', () => assert.strictEqual(GameState.timeMin, 1380));
+press('Backquote');
+T('~ closes the debug menu', () => assert.strictEqual(UI.Debug.open, false));
+key('KeyW'); step(20); rel('KeyW');
+T('player moves again after closing', () =>
+  assert.ok(Math.abs(Player.mesh.position.x - dpx) + Math.abs(Player.mesh.position.z - dpz) > 0.01));
+step(10);
+T('clock runs again after closing', () => assert.ok(GameState.timeMin !== 1380));
+
 console.log(fails.length ? '\nFAILURES: ' + fails.join(', ') : '\nALL EXTENDED TESTS PASSED');
 process.exit(fails.length ? 1 : 0);

@@ -172,6 +172,37 @@
   #map-hint { position:absolute; left:16px; top:16px; font-size:12px; color:#cfe0ff;
     background:rgba(10,12,20,0.85); padding:9px 16px; border-radius:8px;
     border:1px solid #50679a; box-shadow:0 4px 12px rgba(0,0,0,0.5); }
+
+  /* ============ 3b. DEBUG MENU (~) ============ */
+  /* centered box over the game; the inner container scrolls as sections accrue */
+  #debug-modal { position:absolute; inset:0; z-index:80; display:flex;
+    align-items:center; justify-content:center; background:rgba(6,8,14,0.5); }
+  #debug-box { width:620px; max-width:92%; color:#e8e0cc; padding:18px 22px;
+    background:linear-gradient(rgba(16,18,30,0.97), rgba(10,11,20,0.97));
+    border:2px solid #d8b26a; border-radius:10px;
+    box-shadow:0 16px 48px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08); }
+  #debug-title { color:#ffdf9a; font-size:17px; letter-spacing:4px; margin-bottom:14px;
+    text-shadow:0 0 12px rgba(255,223,154,0.35); }
+  #debug-title .debug-sub { color:#9fb0d0; font-size:11px; letter-spacing:2px; }
+  #debug-scroll { max-height:420px; overflow-y:auto; padding-right:8px; }
+  #debug-scroll::-webkit-scrollbar { width:8px; }
+  #debug-scroll::-webkit-scrollbar-thumb { background:#50679a; border-radius:4px; }
+  #debug-box h3 { color:#ffdf9a; font-size:14px; letter-spacing:3px; margin:0 0 10px;
+    border-bottom:1px solid #7a5a30; padding-bottom:6px;
+    text-shadow:0 0 10px rgba(255,223,154,0.3); }
+  .debug-section { margin-bottom:18px; }
+  .debug-section:last-child { margin-bottom:4px; }
+  .debug-row { display:flex; align-items:center; gap:14px; }
+  #debug-time-val { color:#ffd54a; font-size:24px; min-width:92px; font-weight:bold;
+    text-shadow:0 0 8px rgba(255,213,74,0.4); }
+  #debug-box input[type=range] { flex:1; accent-color:#6aa8e8; cursor:pointer; }
+  .debug-presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .debug-btn { padding:6px 12px; background:linear-gradient(#26355a, #1c2844);
+    color:#cfe0ff; border:1px solid #50679a; border-radius:7px; font-family:inherit;
+    font-size:11px; letter-spacing:1px; cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 6px rgba(0,0,0,0.4); }
+  .debug-btn:hover { background:linear-gradient(#3a5488, #2c4066); border-color:#ffd54a;
+    color:#fff; }
 </style>
 <script type="importmap">
 {
@@ -225,6 +256,30 @@
   </div>
 </div>
 
+<div id="debug-modal" class="hidden">
+  <div id="debug-box">
+    <div id="debug-title">DEBUG MENU <span class="debug-sub">— PRESS ~ TO CLOSE</span></div>
+    <div id="debug-scroll">
+      <div class="debug-section">
+        <h3>TIME OF DAY</h3>
+        <div class="debug-row">
+          <span id="debug-time-val">09:00</span>
+          <input type="range" id="debug-time-slider" min="0" max="1439" step="5" value="540">
+        </div>
+        <div class="debug-presets">
+          <button class="debug-btn" data-min="0">00:00 MIDNIGHT</button>
+          <button class="debug-btn" data-min="330">05:30 DAWN</button>
+          <button class="debug-btn" data-min="480">08:00 MORNING</button>
+          <button class="debug-btn" data-min="720">12:00 NOON</button>
+          <button class="debug-btn" data-min="1080">18:00 EVENING</button>
+          <button class="debug-btn" data-min="1320">22:00 NIGHT</button>
+        </div>
+      </div>
+      <!-- more debug sections go here; #debug-scroll scrolls as they accrue -->
+    </div>
+  </div>
+</div>
+
 <div id="title-screen">
   <div class="title-panel">
     <h1>喫茶サン</h1>
@@ -234,6 +289,7 @@
       WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Bike (toggle) &nbsp;•&nbsp; E / SPACE: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
       M / TAB: Town Map (Options inside) &nbsp;•&nbsp; [ / ]: Look sensitivity<br/>
+      ~: Debug menu<br/>
       Click dialogue to advance
     </div>
   </div>
@@ -923,7 +979,7 @@ function layoutHud() {
   // so one uniform scale factor fits both axes); the larger design surface
   // makes every element render 25% smaller on screen
   const k = w / 1280;
-  for (const id of ['hud', 'town-map-modal']) {
+  for (const id of ['hud', 'town-map-modal', 'debug-modal']) {
     const el = document.getElementById(id);
     el.style.left = left + 'px'; el.style.top = top + 'px';
     el.style.transform = 'scale(' + k + ')';
@@ -3026,6 +3082,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'BracketLeft') setLookSens(LOOK_SENS / 1.25);
   if (e.code === 'BracketRight') setLookSens(LOOK_SENS * 1.25);
   if (!gameStarted) return; // the title screen only starts on a click
+  if (e.code === 'Backquote') { UI.Debug.toggle(); e.preventDefault(); return; }
+  if (UI.Debug.open) { // the debug menu is modal: swallow gameplay keys, ESC closes too
+    if (e.code === 'Escape') UI.Debug.toggle();
+    return;
+  }
   if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
     if (UI.Dialogue.active) UI.Dialogue.advance();
     else if (!UI.Map.open) UI.interact();
@@ -3065,14 +3126,14 @@ function setLookSens(v) {
   if (vl) vl.textContent = LOOK_SENS.toFixed(2) + '\u00d7';
 }
 function applyMouseLook(dx, dy) {
-  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
+  if (!gameStarted || UI.Dialogue.active || UI.Map.open || UI.Debug.open) return;
   dx *= LOOK_SENS; dy *= LOOK_SENS;
   Cam.yaw -= dx * 0.0042;
   Cam.pitch = Math.max(0.10, Math.min(1.30, Cam.pitch + dy * 0.0032));
   Cam.manual = true;
 }
 canvas.addEventListener('mousedown', (e) => {
-  if (!gameStarted || UI.Dialogue.active || UI.Map.open) return;
+  if (!gameStarted || UI.Dialogue.active || UI.Map.open || UI.Debug.open) return;
   mouseDrag = { x: e.clientX, y: e.clientY };
   if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
     try { canvas.requestPointerLock(); } catch (err) { /* not available; drag still works */ }
@@ -3777,6 +3838,7 @@ function switchScene(name, sx, sz, sr, sy) {
 
 /* ---------- Player update: movement, animation, footsteps ---------- */
 function updatePlayer(dt) {
+  if (UI.Debug.open) return; // the debug menu is modal — freeze the player
   const scene = currentScene;
   const outdoor = World.scenes[currentSceneName].outdoor;
 
@@ -4098,7 +4160,7 @@ function animate() {
   if (gameStarted && !UI.Dialogue.active && !UI.Map.open) {
     updatePlayer(dt);
   }
-  if ((UI.Dialogue.active || UI.Map.open) && document.pointerLockElement === canvas && document.exitPointerLock) {
+  if ((UI.Dialogue.active || UI.Map.open || UI.Debug.open) && document.pointerLockElement === canvas && document.exitPointerLock) {
     document.exitPointerLock(); // free the cursor for UI clicks
   }
   if (gameStarted) GameLoop.tick(dt, !UI.Dialogue.active && !UI.Map.open);
@@ -4417,7 +4479,7 @@ const UI = {
   /* ---- contextual action prompt ---- */
   updatePrompt(f) {
     const el = document.getElementById('action-prompt');
-    if (!f || UI.Dialogue.active || UI.Map.open) { el.classList.add('hidden'); return; }
+    if (!f || UI.Dialogue.active || UI.Map.open || UI.Debug.open) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     document.getElementById('action-prompt-text').textContent = f.label;
   },
@@ -4790,7 +4852,7 @@ const GameLoop = {
     if (playing) {
       const outdoor = World.scenes[currentSceneName].outdoor;
       const rate = outdoor ? (Player.speed > 0 ? 0.9 : 0.45) : 0.5; // game-min per sec
-      GameState.timeMin += dt * rate * (Player.onBike ? 1.3 : 1);
+      if (!UI.Debug.open) GameState.timeMin += dt * rate * (Player.onBike ? 1.3 : 1); // paused while the debug menu is up
       // coffee cools: walking 1.1/s, biking 3.2/s
       if (GameState.carryingCoffee) {
         const cool = Player.onBike ? 3.2 : (Player.speed > 0 ? 1.1 : 0.25);
@@ -4822,6 +4884,37 @@ const GameLoop = {
 document.getElementById('dialogue-box').addEventListener('click', () => {
   if (UI.Dialogue.active) UI.Dialogue.advance();
 });
+
+/* ---------- Debug menu (~): a growing box of dev tools, centered on screen.
+   First section: time of day (slider + presets driving GameState.timeMin).
+   New sections just append inside #debug-scroll, which scrolls. ---------- */
+UI.Debug = {
+  open: false,
+  modal: document.getElementById('debug-modal'),
+  toggle() {
+    this.open = !this.open;
+    if (this.open) this.syncTimeUI();
+    this.modal.classList.toggle('hidden', !this.open);
+    AudioSynth.doorOpen();
+  },
+  setTime(mins) {
+    GameState.timeMin = ((Math.round(mins) % 1440) + 1440) % 1440;
+    this.syncTimeUI();
+  },
+  syncTimeUI() {
+    const m = Math.round(GameState.timeMin) % 1440;
+    const txt = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const val = document.getElementById('debug-time-val');
+    const sl = document.getElementById('debug-time-slider');
+    if (val) val.textContent = txt;
+    if (sl) sl.value = String(m);
+  },
+};
+document.getElementById('debug-time-slider').addEventListener('input', (e) => {
+  UI.Debug.setTime(parseInt(e.target.value, 10) || 0);
+});
+for (const b of document.querySelectorAll('.debug-presets .debug-btn'))
+  b.addEventListener('click', () => UI.Debug.setTime(parseInt(b.dataset.min, 10) || 0));
 
 UI.renderInv();
 UI.updateStatus();
