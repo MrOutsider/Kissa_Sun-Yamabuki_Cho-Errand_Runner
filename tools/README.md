@@ -42,18 +42,18 @@ Runtime notes:
 
 Renders the game's **real three.js scene graphs** to PNGs without a browser,
 using a small software rasterizer. Useful for minimap-style top-down views,
-map presets, street views, and interiors.
+overhead QA angles, street views, and interiors.
 
 ## Usage
 
 ```sh
-cd Game
-node tools/screenshot.mjs              # render all shots -> ../screenshot/
+# from the repo root
+node tools/screenshot.mjs              # render all shots -> screenshot/
 node tools/screenshot.mjs street cafe  # only shots whose name contains "street" or "cafe"
 NOTESS=1 node tools/screenshot.mjs x   # skip ground/water plane tessellation (debug)
 ```
 
-Output lands in `Game/screenshot/*.png`.
+Output lands in `screenshot/*.png` (per-building QA renders in `screenshot/tmp/`).
 
 ## How it works
 

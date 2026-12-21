@@ -51,7 +51,7 @@ together.
 ## Development
 
 - **No build step.** `index.html` is the source of truth; commit per change.
-- **Tests:** `cd Game && bash tests/run_tests.sh` — boots the game module headlessly,
+- **Tests:** `bash tests/run_tests.sh` (from the repo root) — boots the game module headlessly,
   simulates input, exercises collision (including oriented-box colliders for
   rotated buildings), scene switching, the daily errand system and the camera wall clamp.
 - **Visual QA:** `node tools/screenshot.mjs` renders every view through a

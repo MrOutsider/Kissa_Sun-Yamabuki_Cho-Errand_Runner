@@ -1469,976 +1469,1088 @@ function bridgeY(x) {
 
 function buildTown() {
   const scene = newScene('#ffd9a8', 0.010);
-  const OUTDOOR = true;
 
-  // Ground
-  const gMat = M('grass', 60, 60);
-  groundPlane(scene, 400, 400, gMat, 0, 0, 0);
-
-  // --- Roads: Cafe St (E-W along z=0) & Station Rd (N-S along x=0) ---
-  const roadMat = M('asphalt', 14, 1);
-  // Every carriageway plane sits at the same height (y=0.02) and the planes
-  // are split at junctions so they butt-join: no coplanar overlaps, no
-  // z-fighting speckle anywhere on the network
-  groundPlane(scene, 23, 8, roadMat, -15.5, 0, 0.02);    // Cafe St west of Station Rd
-  groundPlane(scene, 8, 59.5, M('asphalt', 1, 10), 0, -33.75, 0.02); // Station Rd north
-  groundPlane(scene, 8, 39.5, M('asphalt', 1, 7), 0, 23.75, 0.02);   // Station Rd south
-  groundPlane(scene, 8, 8, M('asphalt', 1, 1), 0, 0, 0.02);          // centre crossing patch
-  groundPlane(scene, 9.5, 8, M('asphalt', 4, 1), -47.75, 0, 0.02); // bridge approach east
-  groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, -19.25, 0.02); // West Road north
-  groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, 19.25, 0.02);  // West Road south
-  groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, -30, 0.02);   // North Lane
-  groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, 40, 0.02);    // South Road west
-  groundPlane(scene, 33.5, 8, M('asphalt', 6, 1), 20.75, 40, 0.02); // South Road east
-  groundPlane(scene, 7.5, 8, M('asphalt', 1, 1), -55.75, 0, 0.02); // West Rd x Cafe St crossing patch
-  groundPlane(scene, 52.5, 8, roadMat, 30.25, 0, 0.02);  // Cafe St east of Station Rd
-  // asphalt apron links: roads stop at the ring outer edge and these short
-  // plates carry them over the paving ring to the island disc, so the pale
-  // ring never paints itself on top of a carriageway
-  groundPlane(scene, 2, 8, M('asphalt', 1, 1), -60.5, 0, 0.04); // reaches over the ring annulus band
-  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 57.5, 0, 0.04);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, -64.5, 0.04);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, 44.5, 0.04);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, -35.5, 0.04);
-  groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, 35.5, 0.04);
-  groundPlane(scene, 2, 8, M('asphalt', 1, 1), 38.5, 40, 0.04);
-  // roundabouts: paving ring with an asphalt disc on top
-  for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]]) {
-    const ring = new THREE.Mesh(new THREE.CircleGeometry(8.5, 28), M('paving', 5, 5));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(rx, 0.03, rz); scene.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28), M('asphalt', 4, 4));
-    disc.rotation.x = -Math.PI / 2; disc.position.set(rx, 0.032, rz); scene.add(disc);
-  }
-  // center lines — dashes run parallel to each road, split so they never
-  // cross the intersection (both stop at the crosswalks, |x|/|z| = 8)
-  groundPlane(scene, 19, 0.5, M('roadline', 4, 1), -17.5, 0, 0.03); // Cafe St west of crossing
-  groundPlane(scene, 47.7, 0.5, M('roadline', 10, 1), 32.65, 0, 0.03); // Cafe St east of crossing
-  groundPlane(scene, 4.5, 0.5, M('roadline', 2, 1), -49.75, 0, 0.03); // Cafe St bridge approach
-  groundPlane(scene, 0.5, 54.5, M('roadlinev', 1, 9), 0, -36.25, 0.03); // Station Rd north
-  groundPlane(scene, 0.5, 34.7, M('roadlinev', 1, 6), 0, 26.15, 0.03);  // Station Rd south
-  groundPlane(scene, 0.5, 25.7, M('roadlinev', 1, 6), -56, -21.65, 0.03); // West Road
-  groundPlane(scene, 0.5, 25.7, M('roadlinev', 1, 6), -56, 21.65, 0.03);
-  groundPlane(scene, 17.2, 0.5, M('roadline', 4, 1), -17.4, -30, 0.03); // North Lane
-  groundPlane(scene, 17.2, 0.5, M('roadline', 4, 1), -17.4, 40, 0.03); // South Road west
-  groundPlane(scene, 28.7, 0.5, M('roadline', 7, 1), 23.15, 40, 0.03); // South Road east
-  // crosswalks at intersection — bars run parallel to the traffic they serve:
-  // E/W pairs cross Cafe St (bars along X), N/S pairs cross Station Rd (bars along Z)
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.06);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.06);
-  // West Road crossing with Cafe St
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -62.5, 0, 0.06);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -49.5, 0, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, -6.5, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, 6.5, 0.06);
-  // North Lane T-junction with Station Rd
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, -30, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -36.5, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -23.5, 0.06);
-  // South Road crossing with Station Rd
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 40, 0.06);
-  groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 40, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 33.5, 0.06);
-  groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 46.5, 0.06);
-
-  // --- Sidewalks & kerbs (concrete slabs, raised kerb at the road edge) ---
-  // Paving tile is 4 slabs per repeat; ~0.8m slabs => repeat = len / 3.2
-  const mkPave = (lx, lz) => M('paving', Math.max(1, Math.round(lx / 3.2)), Math.max(1, Math.round(lz / 3.2)));
-  const SW = 4.8; // sidewalk width (tripled)
-  const paveSeg = (cx, cz, lx, lz) => groundPlane(scene, lx, lz, mkPave(lx, lz), cx, cz, 0.028);
-  const kerbM = flatMat('#b4b0a4');
-  const kerb = (cx, cz, lx, lz) => B(scene, lx, 0.14, lz, kerbM, cx, 0.07, cz);
-  // Cafe St (E-W, x -27..73): sidewalks split around the Station Rd crossing
-  // Cafe St strips stop at the Station Rd sidewalk edge (x = ±8.8) so the
-  // two paving runs never overlap (coplanar quads z-fight)
-  paveSeg(-17.9, -6.4, 18.2, SW); paveSeg(-47.5, -6.4, 9, SW);
-  paveSeg(32.65, -6.4, 47.7, SW);
-  paveSeg(-17.9, 6.4, 18.2, SW); paveSeg(-47.5, 6.4, 9, SW);
-  paveSeg(32.65, 6.4, 47.7, SW);
-  kerb(-15.65, -4.06, 22.7, 0.22); kerb(32.65, -4.06, 47.7, 0.22);
-  kerb(-15.65, 4.06, 22.7, 0.22); kerb(32.65, 4.06, 47.7, 0.22);
-  // Station Rd (N-S, z -85..45): west strip continuous (the old row house
-  // that forced a gap here was removed)
-  // Station Rd strips stop at the Cafe St sidewalk edge (z = ±8.8), plus the
-  // four corner blocks — tiling without overlaps
-  // strips stop short of the North Lane / South Road mouths
-  // three strips per side: north of North Lane, between the lane and the
-  // corner blocks, and south of the corner blocks — never overlapping them
-  paveSeg(-6.4, -48.75, SW, 29.5); paveSeg(-6.4, -17.4, SW, 17.2);
-  paveSeg(-6.4, 22.4, SW, 27.2);
-  paveSeg(6.4, -48.75, SW, 29.5); paveSeg(6.4, -17.4, SW, 17.2);
-  paveSeg(6.4, 22.4, SW, 27.2);
-  paveSeg(-6.4, -6.4, SW, SW); paveSeg(6.4, -6.4, SW, SW);
-  paveSeg(-6.4, 6.4, SW, SW); paveSeg(6.4, 6.4, SW, SW);
-  // West Road sidewalks (stop at the Cafe St crossing and the end rings)
-  // west strip reaches the station footpath junction (z=-36.5) with no grass gap
-  paveSeg(-62.4, -22.65, SW, 27.7); paveSeg(-62.4, 21.65, SW, 25.7);
-  paveSeg(-49.6, -21.65, SW, 25.7); paveSeg(-49.6, 21.65, SW, 25.7);
-  // South Road sidewalks (split at the Station Rd crossing)
-  paveSeg(-17.4, 33.6, 17.2, SW); paveSeg(23.15, 33.6, 28.7, SW);
-  paveSeg(-17.4, 46.4, 17.2, SW); paveSeg(23.15, 46.4, 28.7, SW);
-  // North Lane sidewalk (north side only — the south side keeps the plan's
-  // house plots right at the lane edge)
-  paveSeg(-17.4, -36.4, 17.2, SW);
-  // station access footpath: West Road ring -> platform (follows the station
-  // house, which moved north to clear the West Road sidewalk)
-  paveSeg(-66.65, -41.5, 3.7, 3);
-  // Station Rd kerbs stop at the Cafe St crossing — no kerb runs through
-  // the intersection asphalt where the sidewalks turn the corner
-  kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, -17.4, 0.22, 17.2);
-  kerb(-4.06, 22.4, 0.22, 27.2);
-  kerb(4.06, -48.75, 0.22, 29.5); kerb(4.06, -17.4, 0.22, 17.2);
-  kerb(4.06, 22.4, 0.22, 27.2);
-  // manhole covers on the carriageway
-  const mhMat = new THREE.MeshLambertMaterial({ map: TextureFactory.manhole() });
-  [[20, 1.5], [-15, -2], [1, -25], [-1.5, 20], [46, -1.5]].forEach(([mx, mz]) => {
-    const mh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12), mhMat);
-    mh.rotation.x = -Math.PI / 2; mh.position.set(mx, 0.03, mz);
-    scene.add(mh);
-  });
-
-  mapRect(-1.5, 0, 133, 8, '#555', 'Cafe St');
-  mapRect(0, -10, 8, 124, '#555', 'Station Rd');
-  mapRect(-56, 0, 8, 86, '#555', 'West Road');
-  mapRect(-11, -30, 30, 8, '#555', 'North Lane');
-  mapRect(10, 40, 72, 8, '#555', 'South Road');
-
-  // --- Sayogawa River (x = -35, N-S) with bridge at z=0 ---
-  // NOTE: water must sit ABOVE the grass ground plane (y=0) or it is occluded.
-  // The opaque water texture hides the grass beneath it.
-  // The river runs the FULL map length (z -200..200, the grass plane's edge)
-  // so its ends are never visible: up north it disappears into the hill
-  // country, and everywhere else the fog + forest ring swallow it first.
-  const waterMat = M('water', 2, 60);
-  const water = groundPlane(scene, 10.6, 400, waterMat, -35, 0, 0.06);
-  World.animated.push({ update(dt) { waterMat.map.offset.y += dt * 0.12; } });
-  // stone banks (grey masonry, per ref bridge art)
-  const stoneTex = TextureFactory.tile('#9a9a92').clone();
-  stoneTex.needsUpdate = true; stoneTex.repeat.set(80, 2);
-  const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
-  // banks hug the waterline: inner faces overlap the water by 0.2m so the
-  // grass plane never shows touching the water (water spans x -40.3..-29.7)
-  B(scene, 0.8, 0.9, 400, stoneMat, -40.5, -0.05, 0);   // west bank: -40.9..-40.1
-  B(scene, 0.8, 0.9, 400, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
-  // colliders on the banks (split at the bridge span so it stays crossable).
-  // Height-banded (see WALL_LO/WALL_HI): tall enough to stop the player at
-  // water level, but low enough that the follow camera flies over them.
-  for (const bx of [-40.5, -29.5]) {
-    solid(scene, 0.8, 191, bx, -104.5, WALL_LO, WALL_HI);
-    solid(scene, 0.8, 191, bx, 104.5, WALL_LO, WALL_HI);
-  }
-  // rocks along the ENTIRE river with MIXED density per strip (0-3): some
-  // strips bare, some a lone boulder, some bank + midstream + bank. Stones sit
-  // on the west bank, MIDSTREAM or the east bank — water is impassable, so
-  // they are safe scenery; every rock gets a foam collar downstream
-  const rocks = [];
-  for (let rz = -96; rz <= 96; rz += 12) {
-    const n = Math.floor(Math.random() * 4); // 0-3 rocks in this strip
-    for (let i = 0; i < n; i++) {
-      let z = rz + (Math.random() - 0.5) * 10;
-      const zone = Math.random();
-      let x;
-      if (zone < 0.35) x = -39.3 + Math.random() * 2.0; // west bank
-      else if (zone < 0.65) {                           // midstream
-        if (Math.abs(z) < 7) z += 8 * Math.sign(z || 1); // keep the bridge arch clear
-        x = -36.3 + Math.random() * 2.6;
-      } else x = -33.3 + Math.random() * 2.0;           // east bank
-      rocks.push([x, z]);
-    }
-  }
-  // guarantees so the river never reads bare and every zone shows up:
-  // end caps first, so the full-length span is deterministic even when the
-  // outer strips happen to roll empty
-  rocks.push([-38.5 + Math.random() * 1.2, -93 + Math.random() * 4]);
-  rocks.push([-32.6 + Math.random() * 1.2, 91 + Math.random() * 4]);
-  const anywhere = (x) => {
-    let z = -95 + Math.random() * 190;
-    if (Math.abs(z) < 7) z += 8;
-    rocks.push([x, z]);
-  };
-  if (!rocks.some((p) => Math.abs(p[0] + 35) < 1.4)) anywhere(-35.6 + Math.random() * 1.2);
-  while (rocks.length < 22) anywhere(-35.6 + Math.random() * 1.2); // top up midstream
-  World.riverRocks = rocks;
-  rocks.forEach(([rx, rz], i) => {
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0), flatMat('#8a8a84'));
-    rock.position.set(rx, 0.15, rz);
-    rock.rotation.set(Math.random(), Math.random(), Math.random());
-    scene.add(rock);
-  });
-  // splash foam: drifting white particles along both waterlines and around
-  // every rock (same particle style as the bath-house steam)
-  makeRiverFoam(scene, rocks);
-  // Arched road bridge: cambered deck in 16 stepped segments, stone parapets
-  // with caps following the camber, elliptical stone arch ribs under the deck,
-  // and abutments where the arch meets the banks
-  for (let i = 0; i < 16; i++) {
-    const bx = -42.5 + i; // segment centre
-    const top = bridgeY(bx);
-    B(scene, 1.04, 0.25, 8, M('asphalt', 1, 2), bx, top - 0.125, 0);       // carriageway
-    for (const sz of [6.4, -6.4])
-      B(scene, 1.04, 0.25, 4.8, M('paving', 1, 2), bx, top - 0.125, sz);   // sidewalk strips
-    for (const pz of [8.85, -8.85]) {
-      B(scene, 1.04, 0.5, 0.3, stoneMat, bx, top + 0.25, pz);              // parapet
-      B(scene, 1.04, 0.09, 0.44, flatMat('#7a7e84'), bx, top + 0.54, pz);  // coping
-    }
-  }
-  for (const az of [4.0, -4.0]) { // stepped elliptical arch ribs, both sides
-    for (let k = 0; k <= 12; k++) {
-      const th = Math.PI * (0.08 + 0.84 * (k / 12));
-      B(scene, 0.95, 0.5, 0.5, stoneMat,
-        -35 + 5.3 * Math.cos(th), 0.05 + 0.95 * Math.sin(th), az);
-    }
-  }
-  B(scene, 1.4, 0.9, 17.6, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
-  B(scene, 1.4, 0.9, 17.6, stoneMat, -29.2, -0.05, 0); // east abutment
-  // rail colliders keep the player on the bridge deck — only up to just above
-  // the parapet, so the camera isn't shoved by an invisible full-height wall
-  solid(scene, 16.4, 0.3, -35, 8.95, WALL_LO, WALL_HI);
-  solid(scene, 16.4, 0.3, -35, -8.95, WALL_LO, WALL_HI);
-
-  // River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5]).
-  // Same height band as the banks: blocks a walking/swimming player (feet at
-  // y 0, or y ≤ 1.25 on the bridge camber) but lets the camera pass above.
-  solid(scene, 11.2, 191, -35, -104.5, WALL_LO, WALL_HI); // north stretch: z -200 .. -9
-  solid(scene, 11.2, 191, -35, 104.5, WALL_LO, WALL_HI);  // south stretch: z 9 .. 200
-  mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
-
-  // --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
-  {
-    const x = -12, z = -12.8, w = 10, d = 8, H = 6.6; // front flush with the wide north sidewalk
-    B(scene, w, H, d, M('plaster', 3, 2), x, H / 2, z, { solid: true });
-    prismRoof(scene, w + 0.8, d + 0.8, 2.2, M('rooftile', 3, 2), x, H, z);
-    // 1F storefront: wooden sliding door + windows
-    B(scene, 2.2, 2.3, 0.15, M('shoji', 1, 1), x - 1.6, 1.15, z + d / 2 + 0.08);
-    B(scene, 2.6, 1.7, 0.1, flatMat('#a8c8d8'), x + 1.8, 1.5, z + d / 2 + 0.08); // window
-    B(scene, 3.0, 0.2, 0.12, M('wood', 2, 1), x + 1.8, 0.62, z + d / 2 + 0.1);
-    // brick base bands on the street-facing faces (ref: kissaten masonry base)
-    B(scene, w, 1.0, 0.1, M('brick', 4, 1), x, 0.5, z + d / 2 + 0.04);
-    B(scene, 0.1, 1.0, d, M('brick', 3, 1), x + w / 2 + 0.04, 0.5, z);
-    B(scene, 0.1, 1.0, d, M('brick', 3, 1), x - w / 2 - 0.04, 0.5, z);
-    // green awning with COFFEE (front)
-    const awn = B(scene, 6.5, 0.12, 1.6, M('awning', 3, 1), x, 2.9, z + d / 2 + 0.8);
-    awn.rotation.x = 0.28;
-    const signM = new THREE.MeshBasicMaterial({ map: TextureFactory.sign('COFFEE', '#2a5a3a', '#ffe9b0', 128, 36, 22) });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
-    // hung on the balcony railing so the balcony doesn't block it
-    sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
-    // KISSA SUN vertical blade sign: sticks out of the WEST END of the
-    // facade like a barber-shop sign, clear of the balcony, reading top
-    // to bottom (K I S S A S U N stacked)
-    const vsCanvas = document.createElement('canvas');
-    vsCanvas.width = 96; vsCanvas.height = 400;
-    const vg = vsCanvas.getContext('2d');
-    vg.fillStyle = '#7a2a1a'; vg.fillRect(0, 0, 96, 400);
-    vg.strokeStyle = '#ffe9b0'; vg.lineWidth = 6; vg.strokeRect(4, 4, 88, 392);
-    vg.fillStyle = '#ffe9b0'; vg.font = 'bold 50px monospace';
-    vg.textAlign = 'center'; vg.textBaseline = 'middle';
-    // stacked, with a word gap between KISSA and SUN
-    'KISSASUN'.split('').forEach((ch, i) => {
-      vg.fillText(ch, 48, i < 5 ? 40 + i * 40 : 276 + (i - 5) * 40);
-    });
-    const vsTex = new THREE.CanvasTexture(vsCanvas);
-    vsTex.magFilter = THREE.NearestFilter; vsTex.minFilter = THREE.NearestFilter;
-    vsTex.colorSpace = THREE.SRGBColorSpace;
-    const vsSide = flatMat('#5a1a10');
-    const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.0, 0.14),
-      [vsSide, vsSide, vsSide, vsSide,
-        new THREE.MeshBasicMaterial({ map: vsTex }), vsSide]);
-    sign2.position.set(x - 3.9, 4.7, z + d / 2 + 0.35);
-    scene.add(sign2);
-    // two steel brackets anchoring the blade to the wall
-    for (const by of [3.7, 5.7]) B(scene, 0.08, 0.08, 0.42, flatMat('#8a8a92'), x - 3.9, by, z + d / 2 + 0.16);
-    // menu chalkboard outside
-    const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
-    // board leans on its own bottom edge on the paving (no legs), plus a collider
-    chb.position.set(x + 0.8, 0.62, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
-    solid(scene, 0.9, 0.5, x + 0.8, z + d / 2 + 1.3);
-    // potted shrubs flanking the door + A-frame OPEN board
-    for (const px of [x - 2.8, x - 0.4]) {
-      B(scene, 0.4, 0.35, 0.4, flatMat('#8a5a30'), px, 0.17, z + d / 2 + 0.5);
-      const bush2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), flatMat('#4a7a3a'));
-      bush2.position.set(px, 0.58, z + d / 2 + 0.5); scene.add(bush2);
-      solid(scene, 0.45, 0.45, px, z + d / 2 + 0.5);
-    }
-    // A-frame OPEN board: the face leans on two rear legs joined by a
-    // crossbar — a clean sandwich board, with a collider so nobody walks
-    // through it
-    const afG = new THREE.Group();
-    afG.position.set(x + 2.6, 0, z + d / 2 + 1.1); afG.rotation.y = -0.35; scene.add(afG);
-    const aframe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 0.05),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('OPEN', '#2a5a3a', '#ffe9b0', 48, 48, 12) }));
-    aframe.position.set(0, 0.44, 0); aframe.rotation.x = -0.25; afG.add(aframe);
-    solid(scene, 0.8, 0.6, x + 2.6, z + d / 2 + 1.1);
-    // bicycle leaning by the east wall
-    {
-      const bike = new THREE.Group();
-      const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), flatMat('#222'));
-      const w2 = w1.clone();
-      w1.position.set(-0.4, 0.32, 0); w2.position.set(0.4, 0.32, 0);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat('#7040a0'));
-      frame.position.y = 0.55;
-      const bars = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.3), flatMat('#222'));
-      bars.position.set(0.42, 0.62, 0);
-      bike.add(w1, w2, frame, bars);
-      bike.position.set(x + w / 2 + 0.5, 0, z + 1.5);
-      bike.rotation.y = Math.PI / 2 - 0.15;
-      scene.add(bike);
-    }
-    // 2F: balcony, railing, laundry, AC, sliding glass
-    B(scene, 6, 0.18, 1.6, M('wood', 2, 1), x, 3.35, z + d / 2 + 0.8);
-    for (let i = -3; i <= 3; i++) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + i * 0.9, 3.85, z + d / 2 + 1.5);
-    B(scene, 6, 0.1, 0.1, M('wood', 3, 1), x, 4.25, z + d / 2 + 1.5);
-    B(scene, 2.1, 1.9, 0.06, M('wood', 1, 1), x, 4.6, z + d / 2 + 0.04); // door frame
-    B(scene, 1.8, 1.6, 0.1, M('shoji', 1, 1), x, 4.6, z + d / 2 + 0.08); // glass doors
-    // 2F apartment windows flanking the balcony door — makes the flat read as a home
-    [[-3.2], [3.2]].forEach(([wx]) => {
-      B(scene, 1.6, 1.4, 0.06, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.04);
-      B(scene, 1.35, 1.15, 0.1, flatMat('#a8c8d8'), x + wx, 4.6, z + d / 2 + 0.07);
-      B(scene, 1.35, 0.08, 0.12, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.09);
-    });
-    // one apartment window on the east wall
-    B(scene, 0.06, 1.4, 1.6, M('wood', 1, 1), x + w / 2 + 0.04, 4.6, z);
-    B(scene, 0.1, 1.15, 1.35, flatMat('#a8c8d8'), x + w / 2 + 0.07, 4.6, z);
-    const ac = B(scene, 0.7, 0.5, 0.3, flatMat('#d8d8d0'), x + 2.5, 4.1, z + d / 2 + 0.2);
-    // hanging laundry shirts (sway)
-    const shirts = [];
-    ['#e05050', '#5080d0', '#e8e0c0'].forEach((c, i) => {
-      const s = B(scene, 0.55, 0.65, 0.05, flatMat(c), x - 2 + i * 0.8, 4.6, z + d / 2 + 1.45);
-      shirts.push(s);
-    });
-    World.animated.push({ update(dt, t) { shirts.forEach((s, i) => { s.rotation.x = Math.sin(t * 1.4 + i * 1.7) * 0.12; }); } });
-    // red vending machine outside
-    const ven = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 0.8),
-      [flatMat('#b02828'), flatMat('#b02828'), flatMat('#b02828'), flatMat('#b02828'),
-       new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#802020')]);
-    ven.position.set(x - 3.6, 0.95, z + d / 2 + 0.6); scene.add(ven);
-    solid(scene, 1.0, 0.8, x - 3.6, z + d / 2 + 0.6);
-    scene.userData.vendingMachine = { x: x - 3.6, z: z + d / 2 + 1.4 };
-    // side railings so the balcony reads as enclosed (east side left open
-    // at the ladder); invisible y-aware colliders keep the player on it
-    for (const lz of [-0.7, 0.0]) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x - 2.95, 3.85, z + d / 2 + 0.8 + lz);
-    B(scene, 0.1, 0.1, 1.6, M('wood', 3, 1), x - 2.95, 4.25, z + d / 2 + 0.8);
-    for (const lz of [-0.7, 0.0]) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + 2.95, 3.85, z + d / 2 + 0.8 + lz);
-    B(scene, 0.1, 0.1, 1.6, M('wood', 3, 1), x + 2.95, 4.25, z + d / 2 + 0.8);
-    solid(scene, 6.3, 0.15, x, z + d / 2 + 1.55, 3.3, 5.0);        // south rail
-    solid(scene, 0.15, 1.8, x - 3.02, z + d / 2 + 0.8, 3.3, 5.0);  // west rail
-    solid(scene, 0.15, 1.8, x + 3.02, z + d / 2 + 0.8, 3.3, 5.0);  // east rail
-    // the balcony itself: walkable footprint, height-gated; the only door
-    // on/off it is the room's sliding glass doors
-    scene.userData.balcony = { x1: x - 3.1, x2: x + 3.15, z1: z + d / 2 - 0.2, z2: z + d / 2 + 1.7, y: 3.44 };
-    // (x, z, label, dest, sx, sz, sr, triggerHeight, radius, spawnHeight)
-    addTownDoor(scene, x, z + d / 2 + 0.3, 'ENTER MY ROOM', 'apartment2f', 0, -3.3, 0, 3.44, 1.3);
-    mapRect(x, z, w, d, '#c8a060', 'Kissa Sun');
-    addTownDoor(scene, x - 1.6, z + d / 2 + 1.2, 'ENTER KISSA SUN', 'cafe1f', 0, 4.2, Math.PI);
-  }
-
-  // --- Yamabuki Post Office (14, -14), faces +Z ---
-  {
-    const x = 24, z = -12.3, w = 8, d = 7; // front flush with the wide north sidewalk (clear of the shrine path)
-    B(scene, w, 3.4, d, M('plaster', 2, 1), x, 1.7, z, { solid: true });
-    prismRoof(scene, w + 0.6, d + 0.6, 1.8, M('rooftile', 2, 2), x, 3.4, z);
-    B(scene, 1.8, 2.2, 0.12, M('wood', 1, 1), x, 1.1, z + d / 2 + 0.07);
-    const postal = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.15),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POST OFFICE', '#b02828', '#ffffff', 140, 48, 20) }));
-    postal.position.set(x - 2.4, 2.4, z + d / 2 + 0.1); scene.add(postal);
-    // red post box on the corner
-    const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 10), flatMat('#c83030'));
-    postBox.position.set(x + 2.9, 0.55, z + d / 2 + 1.5); scene.add(postBox);
-    B(scene, 0.3, 0.06, 0.12, flatMat('#201818'), x + 2.9, 0.95, z + d / 2 + 1.72);
-    solid(scene, 0.5, 0.5, x + 2.9, z + d / 2 + 1.5);
-    mapRect(x, z, w, d, '#d8b080', 'Post Office');
-    addTownDoor(scene, x, z + d / 2 + 1.2, 'ENTER POST OFFICE', 'postoffice', 0, 4.2, Math.PI);
-  }
-
-  // --- Sento (-22, 14), faces -Z (toward road) ---
-  {
-    const x = -22, z = 12.8, w = 10, d = 8; // front flush with the wide south sidewalk
-    B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
-    prismRoof(scene, w + 0.8, d + 0.8, 2.4, M('rooftile', 3, 2), x, 3.6, z);
-    // brick smokestack
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 6, 8), M('brick', 2, 3));
-    stack.position.set(x - 3.6, 3, z - 2); scene.add(stack);
-    solid(scene, 1.2, 1.2, x - 3.6, z - 2);
-    // blue noren entrance (-Z side) with raised entry gable (ref art)
-    B(scene, 2.4, 2.4, 0.12, M('shoji', 1, 1), x, 1.2, z - d / 2 - 0.07);
-    B(scene, 3.6, 0.5, 1.0, M('wood', 2, 1), x, 2.7, z - d / 2 - 0.3);
-    prismRoof(scene, 4.0, 1.4, 0.9, M('rooftile', 2, 1), x, 2.95, z - d / 2 - 0.35);
-    const norenM = new THREE.MeshBasicMaterial({ map: TextureFactory.noren('湯'), side: THREE.DoubleSide });
-    const noren = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.3), norenM);
-    noren.position.set(x, 2.0, z - d / 2 - 0.25); scene.add(noren);
-    World.animated.push({ update(dt, t) { noren.rotation.x = Math.sin(t * 1.1) * 0.06; } });
-    // steam from roof
-    const steam = makeSteam(scene, x - 3.6, 6.2, z - 2, 14, 0.5);
-    // wooden benches with elders' vibe
-    B(scene, 2.2, 0.35, 0.5, M('wood', 2, 1), x + 3, 0.35, z - d / 2 - 0.8);
-    // water jar + wash buckets by the entrance
-    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 8), flatMat('#6a4a3a'));
-    jar.position.set(x + 1.9, 0.35, z - d / 2 - 0.6); scene.add(jar);
-    solid(scene, 0.8, 0.8, x + 1.9, z - d / 2 - 0.6);
-    for (const bxx of [x - 1.9, x - 1.5]) {
-      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 7), flatMat('#c8b080'));
-      bucket.position.set(bxx, 0.11, z - d / 2 - 0.5); scene.add(bucket);
-    }
-
-    mapRect(x, z, w, d, '#8090b0', 'Sento');
-    addTownDoor(scene, x, z - d / 2 - 1.2, 'ENTER SENTO', 'sento', 0, 4.2, 0);
-  }
-
-  // --- Koban (-10, 14) & Clinic (6, 14), faces -Z ---
-  {
-    const x = -10, z = 10.8; // front flush with the wide south sidewalk
-    B(scene, 4, 2.8, 4, M('plaster', 1, 1), x, 1.4, z, { solid: true });
-    prismRoof(scene, 4.6, 4.6, 1.4, M('rooftile', 2, 2), x, 2.8, z);
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POLICE BOX', '#20408a', '#ffffff', 120, 30, 16) }));
-    kb.geometry = new THREE.BoxGeometry(1.5, 0.38, 0.1);
-    kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
-    // door on the street-facing facade (the box had none)
-    B(scene, 1.1, 2.2, 0.08, flatMat('#3a3020'), x, 1.1, z - 2.04);       // frame
-    B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), x, 1.0, z - 2.08);           // leaf
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.3, 1.0, z - 2.15); // knob
-    B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), x, 0.045, z - 2.3);     // step
-    mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
-
-    const cx = 8.9, cz = 11.8; // front flush with the wide south sidewalk
-    B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, cz, { solid: true });
-    prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, cz);
-    const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
-    B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
-    const cl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI CLINIC', '#2a6a4a', '#ffffff', 160, 30, 15) }));
-    cl.position.set(cx, 2.4, cz - 3.05); scene.add(cl);
-    // entrance on the street-facing facade, east of the red cross
-    B(scene, 1.1, 2.2, 0.1, flatMat('#2a4a3a'), cx + 1.6, 1.1, cz - 3.0);
-    B(scene, 0.9, 2.0, 0.12, flatMat('#e8f0ea'), cx + 1.6, 1.0, cz - 2.98);
-    B(scene, 0.07, 0.07, 0.18, flatMat('#d8b26a'), cx + 1.9, 1.05, cz - 3.05);
-    mapRect(cx, cz, 6, 6, '#90c0a0', 'Clinic');
-  }
-
-  // --- Yamabuki Mart (22, 14), faces -Z ---
-  {
-    const x = 22, z = 12.8, w = 10, d = 8; // front flush with the wide south sidewalk
-    B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
-    prismRoof(scene, w + 0.6, d + 0.6, 1.6, M('corrugated', 3, 2), x, 3.6, z);
-    B(scene, 2.6, 2.4, 0.12, flatMat('#a8d0e0'), x, 1.2, z - d / 2 - 0.07); // glass front
-    B(scene, 1.8, 2.3, 0.14, M('wood', 1, 1), x + 2.6, 1.15, z - d / 2 - 0.07); // door
-    const martSign = new THREE.Mesh(new THREE.BoxGeometry(5, 0.9, 0.2),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI MART', '#e07020', '#ffffff', 160, 32, 18) }));
-    martSign.position.set(x, 3.1, z - d / 2 - 0.15); scene.add(martSign);
-    // stacked crates by the glass front
-    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.25, z - d / 2 - 0.7, { solid: true });
-    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.75, z - d / 2 - 0.7);
-    B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 1.4, 0.25, z - d / 2 - 0.95, { solid: true });
-    mapRect(x, z, w, d, '#e0a060', 'Mart');
-    addTownDoor(scene, x + 2.6, z - d / 2 - 1.2, 'ENTER MART', 'mart', 0, 4.2, 0);
-  }
-
-  // --- Town Hall (42, 14) ---
-  {
-    const x = 42, z = 12.8; // front flush with the wide south sidewalk
-    B(scene, 12, 5, 8, M('plaster', 3, 2), x, 2.5, z, { solid: true });
-    prismRoof(scene, 12.8, 8.8, 2.4, M('rooftile', 3, 2), x, 5, z);
-    const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TOWN HALL', '#5a3a1a', '#ffe9b0', 120, 32, 16) }));
-    th.position.set(x, 4.2, z - 4.1); scene.add(th);
-    // entrance on the street-facing facade: framed double doors + step stone
-    B(scene, 1.5, 2.4, 0.1, flatMat('#4a3a28'), x, 1.2, z - 4.06);        // frame
-    B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x - 0.34, 1.05, z - 4.1);  // left leaf
-    B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x + 0.34, 1.05, z - 4.1);  // right leaf
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x - 0.12, 1.05, z - 4.18); // knobs
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.12, 1.05, z - 4.18);
-    B(scene, 1.8, 0.09, 0.5, flatMat('#9a9a92'), x, 0.045, z - 4.35);     // step
-    mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
-  }
-
-  // --- Yamabuki Station: tracks run N-S (along Z) west of the river ---
-  {
-    const x = -78, z = -35; // track centerline (well clear of the river at x=-35)
-    // track bed along Z — runs the full length of the map, through the forest
-    groundPlane(scene, 4, 200, flatMat('#7a6a5a'), x, 0, 0.02);
-    for (let i = -99; i <= 99; i += 2) B(scene, 2.6, 0.1, 0.4, M('wood', 1, 1), x, 0.07, i);
-    B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x - 0.8, 0.18, 0);
-    B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x + 0.8, 0.18, 0);
-    // platform east of the tracks + yellow safety line at the track edge (ref art)
-    B(scene, 6, 0.5, 24, M('tile', 2, 8), x + 6.5, 0.25, z, { solid: false });
-    B(scene, 0.45, 0.06, 24, flatMat('#e8c830'), x + 3.8, 0.53, z);
-    // half-height steps at both platform ends so the raise can be climbed
-    B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z - 12.35);
-    B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z + 12.35);
-    // tunnel portals where the rails run into the hillsides at each map end
-    for (const tz of [-80, 80]) {
-      const sgn = Math.sign(tz);
-      // a mountain closes the line at each end; a stone headwall at its
-      // foot carries the plainly visible tunnel mouth the rails enter
-      hill(scene, x, tz + sgn * 8, 14, 14, tz < 0 ? 1 : 2);
-      const pz = tz - sgn * 5; // headwall stands at the mountain's foot, town side
-      B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x - 3, 3, pz);
-      B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x + 3, 3, pz);
-      B(scene, 7.6, 1.6, 1.2, flatMat('#8a8a82'), x, 5.6, pz);
-      B(scene, 4.4, 5.2, 0.3, flatMat('#0a0a0c'), x, 2.6, pz + sgn * 0.4); // dark mouth
-      solid(scene, 4.6, 0.6, x, pz + sgn * 0.9); // no walking into the tunnel
-    }
-    // catenary poles west of the tracks
-    [z - 10, z, z + 10].forEach((cz) => {
-      const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 5), flatMat('#5a6a5a'));
-      cp.position.set(x - 2.5, 3.1, cz); scene.add(cp);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.08), flatMat('#5a6a5a'));
-      arm.position.set(x - 1.3, 5.9, cz); scene.add(arm);
-      solid(scene, 0.35, 0.35, x - 2.5, cz);
-    });
-    // station house east of the platform, door on its west face. hz shifts
-    // the house 6.5 m north: at z it sat ON the West Road west sidewalk
-    // (paving x -64.8..-60, z -36.5..-8.8); at hz it clears that strip and
-    // the (-56,-43) roundabout ring (SE corner lands at r 8.51).
-    const hz = z - 6.5;
-    B(scene, 5, 3, 8, M('plaster', 1, 2), x + 13, 1.5, hz, { solid: true });
-    prismRoof(scene, 5.6, 8.6, 1.6, M('rooftile', 2, 2), x + 13, 3, hz);
-    const stSign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.12),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI STATION', '#20408a', '#ffffff', 160, 28, 13) }));
-    stSign.position.set(x + 10.44, 2.6, hz); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
-    // visible entrance on the platform-side (west) wall: frame, leaf, knob,
-    // step stone — the trigger alone was invisible from outside
-    B(scene, 0.14, 2.3, 1.3, M('wood', 1, 1), x + 10.46, 1.15, hz);
-    B(scene, 0.1, 2.1, 1.0, M('wood', 2, 1), x + 10.4, 1.05, hz);
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 10.34, 1.05, hz + 0.35);
-    B(scene, 0.5, 0.09, 1.2, flatMat('#9a9a92'), x + 10.2, 0.045, hz);
-    // station clock on the same wall so it reads from the platform
-    const clkFace = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12), flatMat('#f0f0e8'));
-    clkFace.rotation.z = Math.PI / 2; clkFace.position.set(x + 10.44, 2.3, z + 2.2); scene.add(clkFace);
-    const clkHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), flatMat('#222'));
-    clkHand.position.set(x + 10.38, 2.38, z + 2.2); scene.add(clkHand);
-    const clkHand2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.24), flatMat('#222'));
-    clkHand2.position.set(x + 10.38, 2.3, z + 2.3); scene.add(clkHand2);
-    // covered platform roof + posts + benches
-    B(scene, 4, 0.15, 14, M('corrugated', 1, 3), x + 6.5, 2.6, z);
-    [z - 6, z, z + 6].forEach((cz) => {
-      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 4.9, 1.3, cz);
-      B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 8.1, 1.3, cz);
-    });
-    B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z - 3.2);
-    B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z + 3.2);
-    // bicycle rack + bikes
-    for (let i = 0; i < 3; i++) {
-      const bike = new THREE.Group();
-      const wheelM = flatMat('#222');
-      const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), wheelM);
-      const w2 = w1.clone();
-      w1.position.set(-0.4, 0.32, 0); w2.position.set(0.4, 0.32, 0);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat(['#c03030', '#3060c0', '#30a050'][i]));
-      frame.position.y = 0.55;
-      bike.add(w1, w2, frame);
-      bike.position.set(x + 11 + i * 0.9, 0, z + 5.5);
-      bike.rotation.y = Math.PI / 2 + 0.2;
-      scene.add(bike);
-    }
-    // one-car diesel train on tracks
-    const trainG = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(12, 2.6, 2.4), flatMat('#e9e4d2'));
-    body.position.y = 1.7;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.45, 2.45), flatMat('#3f7a4e'));
-    stripe.position.y = 1.35;
-    const roofT = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 2.2), flatMat('#5a5a60'));
-    roofT.position.y = 3.1;
-    // cream local with green stripe + dark front cab windows (ref art)
-    trainG.add(body, stripe, roofT);
-    // bogies, wheels, headlights, roof vent
-    for (const bx of [-3.8, 3.8]) {
-      const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.0), flatMat('#2a2a2e'));
-      bogie.position.set(bx, 0.35, 0); trainG.add(bogie);
-      for (const wx of [-0.7, 0.7]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 8), flatMat('#1a1a1e'));
-        wheel.rotation.x = Math.PI / 2;
-        wheel.position.set(bx + wx, 0.3, 1.05); trainG.add(wheel);
-        const w2 = wheel.clone(); w2.position.z = -1.05; trainG.add(w2);
-      }
-    }
-    for (const lx of [-5.9, 5.9]) {
-      for (const lz of [0.7, -0.7]) {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.3), flatMat('#ffe9a0'));
-        hl.position.set(lx, 1.15, lz); trainG.add(hl);
-      }
-    }
-    const vent = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.4), flatMat('#8a8a90'));
-    vent.position.set(-2, 3.32, 0); trainG.add(vent);
-    for (let i = -2; i <= 2; i++) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 2.5), flatMat('#1a2a3a'));
-      win.position.set(i * 2.2, 2.2, 0); trainG.add(win);
-    }
-    trainG.rotation.y = Math.PI / 2; // sit along the Z-running tracks
-    trainG.position.set(x, 0.3, z + 4);
-    scene.add(trainG);
-    solid(scene, 2.6, 12, x, z + 4); // one-car body: players can't walk through it
-    // station clock on the house's west face
-    const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), flatMat('#f0ece0'));
-    clockFace.rotation.z = Math.PI / 2;
-    clockFace.position.set(x + 10.46, 3.5, hz - 2.6); scene.add(clockFace);
-    B(scene, 0.04, 0.28, 0.05, flatMat('#20242c'), x + 10.4, 3.58, hz - 2.6);
-    B(scene, 0.04, 0.05, 0.2, flatMat('#20242c'), x + 10.4, 3.5, hz - 2.54);
-    // platform vending machine + litter bin
-    const ven2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.7),
-      [flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'),
-       new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#182860')]);
-    ven2.position.set(x + 9.2, 1.4, hz - 4); scene.add(ven2);
-    solid(scene, 0.9, 0.7, x + 9.2, hz - 4);
-    trashBin(scene, x + 10.1, hz + 4.5, '#4a6a8a');
-    mapRect(x + 6, hz, 18, 30, '#7080a0', 'Station');
-    addTownDoor(scene, x + 10.2, hz, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
-  }
-
-  // --- Yakushi Shrine (15, -65) up the north path ---
-  {
-    const x = 15;
-    // path from crossroads north — warm grey stone (the default tile is
-    // near-white and reads as a glaring ribbon from above)
-    const mkTile = (rx, ry) => {
-      const t = TextureFactory.tile('#a29e92').clone();
-      t.needsUpdate = true; t.repeat.set(rx, ry);
-      return new THREE.MeshLambertMaterial({ map: t });
-    };
-    // runs from the shrine plaza all the way south to the north sidewalk edge
-    groundPlane(scene, 4, 56.2, mkTile(2, 14), x, -36.9, 0.025);
-    // stone plaza
-    groundPlane(scene, 16, 14, mkTile(6, 5), x, -66, 0.03);
-    // Grand red Torii gate with black kasagi cap (ref art)
-    const toriiM = flatMat('#c03020');
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 5.2, 8), toriiM);
-    p1.position.set(x - 2.2, 2.6, -56); scene.add(p1);
-    const p2 = p1.clone(); p2.position.x = x + 2.2; scene.add(p2);
-    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.4, 0.5), toriiM);
-    beam1.position.set(x, 5.3, -56); scene.add(beam1);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.22, 0.6), flatMat('#1a1a1a'));
-    cap.position.set(x, 5.6, -56); scene.add(cap);
-    const beam2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.3, 0.35), toriiM);
-    beam2.position.set(x, 4.3, -56); scene.add(beam2);
-    [x - 2.2, x + 2.2].forEach((bx) => {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.35, 8), flatMat('#8a8a84'));
-      base.position.set(bx, 0.17, -56); scene.add(base);
-    });
-    solid(scene, 0.8, 0.8, x - 2.2, -56); solid(scene, 0.8, 0.8, x + 2.2, -56);
-    // stone retaining walls flanking the steps (ref: walled stairway)
-    const wallTex2 = TextureFactory.tile('#a2a29a').clone();
-    wallTex2.needsUpdate = true; wallTex2.repeat.set(6, 1);
-    const wallMat2 = new THREE.MeshLambertMaterial({ map: wallTex2 });
-    B(scene, 0.7, 1.4, 6, wallMat2, x - 2.8, 0.7, -63.5, { solid: true });
-    B(scene, 0.7, 1.4, 6, wallMat2, x + 2.8, 0.7, -63.5, { solid: true });
-    // evergreen pines around the shrine precinct
-    pine(scene, x - 5.5, -58, 1.3); pine(scene, x + 5.5, -58, 1.2);
-    pine(scene, x - 6, -69, 1.4); pine(scene, x + 6, -69, 1.3);
-    pine(scene, x - 4, -73, 1.1); pine(scene, x + 4.5, -73.5, 1.2);
-    pine(scene, x - 7, -50, 1.0); pine(scene, x + 7, -51, 1.1);
-    // stone lanterns
-    [x - 3.5, x + 3.5].forEach((lx) => {
-      B(scene, 0.5, 0.5, 0.5, flatMat('#9a9a92'), lx, 0.25, -60);
-      B(scene, 0.3, 0.9, 0.3, flatMat('#9a9a92'), lx, 0.95, -60);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.5, 4), flatMat('#8a8a82'));
-      cap.position.set(lx, 1.6, -60); scene.add(cap);
-      solid(scene, 0.6, 0.6, lx, -60);
-    });
-    // stone steps (decorative, walkable flat)
-    for (let i = 0; i < 5; i++) B(scene, 4, 0.22, 0.9, M('tile', 2, 1), x, 0.11 + i * 0.22, -62 - i * 0.9);
-    // honden (worship hall) with green copper roof (ref art)
-    B(scene, 6, 3.2, 5, M('wood', 2, 1), x, 1.6, -68, { solid: true });
-    prismRoof(scene, 7, 6, 2.2, flatMat('#4a7a5a'), x, 3.2, -68);
-    B(scene, 1.6, 2.0, 0.1, M('wood', 1, 1), x, 1.0, -65.45);
-    // offering box
-    B(scene, 1.4, 0.9, 0.8, M('wood', 1, 1), x, 0.45, -64, { solid: true });
-    const charmSign = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.4, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAKUSHI SHRINE', '#5a2a1a', '#ffe9b0', 150, 30, 15) }));
-    charmSign.position.set(x, 2.6, -65.4); scene.add(charmSign);
-    mapRect(x, -66, 16, 16, '#c08060', 'Shrine');
-    mapRect(x, -40, 4, 50, '#a09080', 'Shrine Path');
-  }
-
-  // --- Rice paddies (kept east of the N-S tracks) & fields east ---
-  groundPlane(scene, 28, 36, M('ricePaddy', 6, 6), -59, -72, 0.015);
-  groundPlane(scene, 40, 30, M('ricePaddy', 6, 5), 45, -45, 0.015);
-  mapRect(-59, -72, 28, 36, '#8ab060', 'Paddies');
-  mapRect(45, -45, 40, 30, '#8ab060', 'Fields');
-
-  // --- Filler houses for atmosphere ---
-  const houseSpots = [
-    [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
-    [15, 28, '#dcccb0'], [34, 30, '#e0d4b8'], [-44, 20, '#d8c8a8'],
-    [55, 12, '#e0d0b0'], [50, 32, '#d8c8a8'],
-  ];
-  houseSpots.forEach(([hx, hz, col], i) => {
-    const w = 5 + (i % 3), d = 4 + (i % 2);
-    B(scene, w, 2.6, d, M('plaster', 1.5, 1), hx, 1.3, hz, { solid: true });
-    prismRoof(scene, w + 0.6, d + 0.6, 1.6, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
-    mapRect(hx, hz, w, d, '#a89878');
-  });
-
-  // picket fences on two filler-house front yards
-  {
-    const fence = (fx, fz, len) => {
-      const n = Math.round(len / 1.2);
-      for (let i = 0; i <= n; i++) {
-        B(scene, 0.09, 0.9, 0.09, flatMat('#9a8a68'), fx - len / 2 + (len / n) * i, 0.45, fz);
-      }
-      for (const yy of [0.35, 0.72]) B(scene, len, 0.07, 0.06, flatMat('#9a8a68'), fx, yy, fz);
-    };
-    fence(28, -12.6, 6); fence(38, -10.9, 6.5);
-  }
-
-  // --- Ref-map layout: buildings lining the streets ---
-  // North side of Cafe Street (flanking Kissa Sun & Post Office)
-  rowHouse(scene, -21.5, -12.3, 5.5, 7, 0);      // neighbor west of cafe, front on the sidewalk
-  rowHouse(scene, -22, -23.5, 5, 5, 3, true, 0, true); // North Lane plot, west end
-  rowHouse(scene, 10.8, -26, 4, 4.5, 4);         // up Station Road, east side (narrow: clears the shrine path)
-  // South side of Cafe Street (filling gaps between services)
-  rowHouse(scene, -14.5, 15, 3.5, 5, 1, true);   // between Sento and Koban
-  rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
-  rowHouse(scene, 32, 15, 5, 5, 0, true);        // between Mart and Town Hall
-  rowHouse(scene, -12, 25, 5, 4.5, 2, true);     // south village lane
-  rowHouse(scene, 20, 25, 5, 4.5, 4, true);
-
-  // --- residential clusters (per the town plan) ---
-  // around the north roundabout, angled towards the ring
-  // (positions kept clear of the roundabout's paving ring, r 8.5 — several
-  // of these originally had a corner sitting on the ring)
-  rowHouse(scene, -11, -79, 4.5, 4, 1, false, 1.0, true);
-  rowHouse(scene, -5.5, -81, 4, 4, 2, false, 0.32, true);
-  rowHouse(scene, 5, -79, 4.5, 4, 3, false, -0.62, true);
-  rowHouse(scene, 11.5, -72, 4, 4.5, 4, false, -1.57, true);
-  rowHouse(scene, -13, -72, 4.5, 4, 0, false, 1.57, true);
-  // North Lane plot
-  rowHouse(scene, -15, -23.5, 4.5, 4, 1, true, 0, true);
-  // corner shop with striped awning north of North Lane — kept west of the
-  // Station Rd west sidewalk (x >= -9.8): at x=-11 its east wall jutted
-  // ~1.8 m into the pavement
-  {
-    const sx = -14, sz = -42;
-    B(scene, 6, 2.8, 4, M('plaster', 2, 1), sx, 1.4, sz, { solid: true });
-    prismRoof(scene, 6.5, 4.5, 1.3, M('rooftile', 2, 1), sx, 2.8, sz);
-    for (let i = 0; i < 6; i++)
-      B(scene, 1.0, 0.1, 1.8, flatMat(i % 2 ? '#c03030' : '#f0ead8'), sx - 2.5 + i, 2.5, sz + 2.6);
-    B(scene, 6, 0.5, 0.1, M('wood', 2, 1), sx, 2.2, sz + 2.05);
-    // door under the awning on the street-facing (+Z) facade
-    B(scene, 1.1, 2.2, 0.08, flatMat('#4a3220'), sx + 1.6, 1.1, sz + 2.02);       // frame
-    B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), sx + 1.6, 1.0, sz + 2.06);           // leaf
-    B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), sx + 1.9, 1.0, sz + 2.13);     // knob
-    B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), sx + 1.6, 0.045, sz + 2.28);    // step
-  }
-  rowHouse(scene, -24, -43, 4, 4, 4, false, 0.4, true);
-  // east roundabout
-  rowHouse(scene, 76, 0, 4.5, 4, 2, false, -1.57, true);
-  B(scene, 2, 1.8, 1.6, M('corrugated', 1, 1), 72, 0.9, -7, { solid: true });
-  // southeast village
-  rowHouse(scene, 9, 28.5, 4.5, 4.5, 3, true, 0, true);
-  rowHouse(scene, 24, 28.5, 5, 4.5, 0, true, 0, true);
-  rowHouse(scene, 33, 28, 4.5, 4, 1, true, 0, true);
-  rowHouse(scene, 47, 25, 4.5, 4.5, 4, true, -0.5, true);
-  rowHouse(scene, 18, 20, 4, 4.5, 2, true, 0, true);
-  rowHouse(scene, 62, 12, 4.5, 4, 1, false, 0, true);
-  rowHouse(scene, -24, 21, 4.5, 4.5, 0, true, 0, true);
-  rowHouse(scene, -16, 21, 4, 4.5, 3, true, 0, true);
-  rowHouse(scene, -18, 28, 4.5, 4.5, 1, true, 0, true);
-  // south of South Road
-  rowHouse(scene, 14, 52, 4.5, 4.5, 2, true, 0, true);
-  rowHouse(scene, 25, 52, 5, 4.5, 4, true, 0, true);
-  rowHouse(scene, 37, 55, 4.5, 4.5, 0, true, 0, true);
-  rowHouse(scene, 16, 62, 4, 4.5, 3, true, 0, true);
-  // around the south roundabout, angled towards the ring
-  rowHouse(scene, -12, 56, 4.5, 4, 1, false, 1.89, true);
-  rowHouse(scene, -2, 64.5, 4, 4.5, 0, false, 0.2, true);
-  rowHouse(scene, 12.5, 58, 4.5, 4, 4, false, -2.11, true);
-  // west-bank cottages, fronts towards the river
-  rowHouse(scene, -44.5, 12, 4, 4, 2, false, 1.57, true);
-  rowHouse(scene, -44.5, 25, 4.5, 4, 3, false, 1.57, true);
-  rowHouse(scene, -44.5, 33, 4, 4.5, 1, false, 1.57, true);
-  // east row along the post office
-  rowHouse(scene, 34, -13, 4.5, 4.5, 0, false, 0, true);
-  rowHouse(scene, 42, -13, 4, 4.5, 3, false, 0, true);
-  // parked cars — kerbside on the carriageway edge, never on the sidewalk
-  // paving (the old z=33 / z=46 spots sat on the South Road walks)
-  parkedCar(scene, 12.5, 37.3, '#e8e8e0');
-  parkedCar(scene, 28, 37.3, '#b03030');
-  parkedCar(scene, 36.5, 37.3, '#e8e8e0');
-  parkedCar(scene, 52.5, 25, '#4080a0');
-  parkedCar(scene, 18, 42.7, '#e8e8e0');
-  parkedCar(scene, 28, 42.7, '#b03030');
-  parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
-  // Bike repair shop: moved off the Station Rd sidewalk onto the grass
-  // beside it and yawed so the facade (with door, sign and bikes) faces
-  // the sidewalk; a service pole next door feeds its power drop
-  {
-    const bx = -10.9, bz = 20.5, RY = -Math.PI / 2;
-    const g = new THREE.Group();
-    g.position.set(bx, 0, bz);
-    g.rotation.y = RY;
-    B(g, 4, 2.4, 3.5, M('plaster', 1, 1), 0, 1.2, 0);
-    prismRoof(g, 4.5, 4, 1.3, M('corrugated', 2, 1), 0, 2.4, 0);
-    // door on the facade (local -Z), east end
-    B(g, 1.0, 2.1, 0.1, flatMat('#3a2a1a'), 1.1, 1.05, -1.76);
-    B(g, 0.8, 1.9, 0.12, flatMat('#6a4a2a'), 1.1, 0.95, -1.72);
-    B(g, 0.07, 0.07, 0.18, flatMat('#d8b26a'), 1.38, 1.0, -1.7);
-    const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
-      new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BIKE REPAIR', '#3a4a5a', '#ffe9b0', 128, 24, 13) }));
-    bikeSign.position.set(0, 2.0, -1.8); g.add(bikeSign);
-    for (let i = 0; i < 2; i++) {
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 10), flatMat('#222'));
-      wheel.position.set(-1.4 + i * 1.2, 0.3, -2.2);
-      g.add(wheel);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), flatMat(i ? '#c06020' : '#3070b0'));
-      frame.position.set(-1.4 + i * 1.2, 0.5, -2.2);
-      g.add(frame);
-    }
-    scene.add(g);
-    // oriented collider for the rotated footprint
-    scene.userData.colliders.push({ obb: true, ox: bx, oz: bz, hw: 2, hd: 1.75,
-      cos: Math.cos(RY), sin: Math.sin(RY) });
-    mapRect(bx, bz, 3.5, 4, '#90a0b0', 'Bike Repair');
-    // front door on the facade (local +X side after the yaw): step inside
-    addTownDoor(scene, -8.6, 21.6, 'ENTER BIKE SHOP', 'bikeshop', 0, 4.2, 0);
-  }
-
-  // --- Hills ringing the town (ref: low-poly mountains on the horizon) ---
-  hill(scene, -10, -125, 38, 30, 0); hill(scene, 35, -118, 30, 24, 1);
-  hill(scene, -55, -115, 26, 20, 2); hill(scene, 85, -85, 30, 22, 0);
-  hill(scene, 120, -20, 34, 26, 1);  hill(scene, 115, 45, 28, 20, 2);
-  hill(scene, 70, 95, 32, 22, 0);    hill(scene, 5, 120, 36, 26, 1);
-  hill(scene, -65, 110, 28, 20, 2);  hill(scene, -115, 55, 30, 22, 0);
-  hill(scene, -120, -30, 34, 26, 1); hill(scene, -112, -84, 26, 18, 2); // west of the rail corridor
-  // a couple of closer foothills behind the shrine & paddies
-  hill(scene, 40, -80, 18, 12, 1); hill(scene, -97, 35, 15, 10, 0); // west of the rail corridor
-
-  // --- Trees, poles, lamps ---
-  // scattered trees — kept off roads, sidewalks, water and the paddies
-  [[-30, -8], [-12, -20], [12, -11], [-44, 14], [18, 10], [30, 10], [-45, 11], [-58, -24],
-   [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-46, -50], [11, -50], [20, -58],
-   [-60, 10], [52, -11], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
-
-  // --- Forest ring against the mountains + invisible boundary wall ---
-  {
-    const inBand = (x, z) => {
-      const m = Math.max(Math.abs(x), Math.abs(z));
-      return m > 50 && m < 80;
-    };
-    const blocked = (x, z) =>
-      Math.abs(x + 78) <= 3.5 ||                       // rail corridor: no trees on the tracks
-      Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
-      (x > -75 && x < -43 && z > -92 && z < -52) ||    // west rice paddy
-      (x > 23 && x < 67 && z > -62 && z < -28) ||      // east rice paddy
-      Math.hypot(x - 15, z + 64) < 14 ||               // shrine precinct
-      (Math.abs(z) <= 9.5 && x <= -40 && x >= -80) ||  // Cafe St bridge approach + West Rd ring
-      (Math.abs(x + 56) <= 9.5 && z <= 52 && z >= -52) || // West Road
-      (Math.abs(z - 40) <= 8 && x <= 56 && x >= -30) ||  // South Road
-      (Math.abs(z + 30) <= 7 && x <= 8 && x >= -30) ||   // North Lane
-      (Math.abs(x) <= 9.5 && z <= -60) ||                // Station Rd north end + ring
-      (Math.abs(x) <= 9.5 && z >= 42) ||                 // Station Rd south end + ring
-      (Math.abs(x - 15) <= 4 && z <= -4) ||            // shrine path
-      (Math.abs(x) <= 9.5 && Math.abs(z) >= 40) ||     // Station Rd beyond town
-      (Math.abs(z) <= 9.5 && x >= 38) ||               // Cafe St east beyond town
-      Math.abs(x + 35) <= 8;                           // river corridor
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let gx = -80; gx <= 80; gx += 4.5) {
-      for (let gz = -80; gz <= 80; gz += 4.5) {
-        const x = gx + (rnd() - 0.5) * 4, z = gz + (rnd() - 0.5) * 4;
-        if (!inBand(x, z) || blocked(x, z)) continue;
-        if (rnd() < 0.25) continue; // thin out a little so it reads as woods, not a wall
-        if (rnd() < 0.55) pine(scene, x, z, 1.2 + rnd() * 1.0);
-        else tree(scene, x, z, 1.2 + rnd() * 0.9);
-      }
-    }
-    // invisible wall at the forest edge: the rails run through the forest to
-    // the map edge, but the player can never follow them out of the town
-    solid(scene, 176, 1, 0, -84); solid(scene, 176, 1, 0, 84);
-    solid(scene, 1, 176, -84, 0); solid(scene, 1, 176, 84, 0);
-  }
-
-  // Safety net: drop any tree that ended up on a carriageway, a roundabout
-  // ring, or inside a building footprint (forest scatter vs. the house list)
-  {
-    const roadRects = [
-      [-68, 65, -4, 4], [-4, 4, -72, 52], [-60, -52, -43, 43],
-      [-26, 4, -34, -26], [-26, 46, 36, 44], [-43, -27, -8.8, 8.8],
-    ];
-    const ringPos = [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]];
-    const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station', 'Bike Repair'];
-    const bldRects = World.mapRects.filter((r) => r.c === '#a89878' || bldNames.includes(r.label));
-    bldRects.push({ x: 15, z: -68, w: 6, d: 5 }); // shrine honden only — the precinct pines stay
-    for (const t of World.trees || []) {
-      // margins approximate the canopy radius so foliage can't overhang either
-      const bad = roadRects.some(([x1, x2, z1, z2]) => t.x > x1 - 1.2 && t.x < x2 + 1.2
-                            && t.z > z1 - 1.2 && t.z < z2 + 1.2)
-        || ringPos.some(([rx, rz]) => Math.hypot(t.x - rx, t.z - rz) < 9.5)
-        || bldRects.some((r) => t.x > r.x - r.w / 2 - 1.5 && t.x < r.x + r.w / 2 + 1.5
-                            && t.z > r.z - r.d / 2 - 1.5 && t.z < r.z + r.d / 2 + 1.5);
-      if (bad) {
-        for (const m of t.meshes) scene.remove(m);
-        scene.userData.colliders.splice(t.c0, t.c1 - t.c0);
-      }
-    }
-  }
-
-  // power poles: along the Cafe St verge, and on the Station Rd shoulder —
-  // never in the carriageway; wires chain within each run only
-  // lead pole stands by the station forecourt (West Road east sidewalk) so
-  // the station's own drop is a short span instead of a 65 m line
-  // (pole spots kept clear of doorways: the old (24,5) pole stood exactly on
-  // the Mart's doorstep and (-24,5) crowded the Sento door approach)
-  const cafePoles = [[-50, -30], [-40, 5], [-20, 5], [-8, 5], [8, 5], [19, 5], [40, 5], [56, 5]];
-  cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
-  const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
-  stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
-  // service pole for the bike repair shop (kept out of the sidewalk)
-  powerPole(scene, -13.6, 20.5);
-  // service drops: exactly ONE wire per building — from the closest pole to
-  // the roof ridge, sagging like a real catenary. A building never gets a
-  // second drop, and no building is left unconnected.
-  const wireM = new THREE.LineBasicMaterial({ color: '#222222' });
-  const poles = [...cafePoles, ...stPoles];
-  const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.2, 'Sento': 5.6, 'Post Office': 5.4,
-    'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4, 'Bike Repair': 3.7 };
-  for (const r of World.mapRects) {
-    const h = r.c === '#a89878' ? 4.6 : bhOf[r.label];
-    if (!h) continue;
-    let px = poles[0][0], pz = poles[0][1], bd = Infinity;
-    for (const [qx, qz] of poles) {
-      const d = (qx - r.x) ** 2 + (qz - r.z) ** 2;
-      if (d < bd) { bd = d; px = qx; pz = qz; }
-    }
-    const span = Math.sqrt(bd);
-    const sag = 0.6 + span * 0.03;
-    const pts = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      pts.push(new THREE.Vector3(
-        px + (r.x - px) * t,
-        6.2 + (h - 6.2) * t - sag * 4 * t * (1 - t),
-        pz + (r.z - pz) * t));
-    }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
-  }
-  [[-18, 5.2], [14, 5.2], [-45, 5.2], [36, -5.2],   // Cafe St sidewalks
-   [4.9, -20], [4.9, 20], [4.9, -44], [-4.9, 30]    // Station Rd sidewalks
-  ].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
-
-  // street furniture on the sidewalks
-  bench(scene, -18, 4.9); bench(scene, 12, 4.9);
-  trashBin(scene, 7.0, 4.8); trashBin(scene, 7.6, 4.8, '#4a6a8a');
-  // cafe-front bins: shifted west, clear of the walkway up to the cafe door
-  trashBin(scene, -18.2, -4.8); trashBin(scene, -17.6, -4.8, '#4a6a8a'); // clear of the cafe vending machine
-  // no-entry signs tucked into the sidewalk corners of the crossroads
-  // faces point down the Cafe St approaches they guard (east sign faces
-  // east, west sign faces west)
-  roadSign(scene, 4.4, 4.4, Math.PI / 2); roadSign(scene, -4.4, -4.4, -Math.PI / 2);
-
-  // town name signpost at crossroads
-  const sp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.48, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI-CHO', '#2a5a8a', '#ffffff', 130, 26, 14) }));
-  sp.position.set(4.9, 1.84, -4.9); scene.add(sp); // NE sidewalk corner, board on top of the post
-  B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
-  // the signpost is solid: post and board share one full-height footprint,
-  // so nobody walks through (or bike-clips under) the town name
-  solid(scene, 2.4, 0.3, 4.9, -4.9);
+  /* Section order matters: it fixes the scene-graph (draw) order, the
+   collider order, and the shared Math.random() stream that places the
+   rocks, trees and hills. Do not reorder these calls. */
+  buildTownGround(scene);
+  buildRoadNetwork(scene);
+  buildSidewalksAndKerbs(scene);
+  buildRiverAndBridge(scene);
+  buildKissaSun(scene);
+  buildTownPostOffice(scene);
+  buildTownSento(scene);
+  buildKobanAndClinic(scene);
+  buildTownMart(scene);
+  buildTownHall(scene);
+  buildStationAndTracks(scene);
+  buildYakushiShrine(scene);
+  buildTownFields(scene);
+  buildFillerHouses(scene);
+  buildStreetHousing(scene);
+  buildParkedCars(scene);
+  buildBikeRepairShop(scene);
+  buildHorizonHills(scene);
+  scatterTownTrees(scene);
+  buildForestRing(scene);
+  pruneTreesOnBuiltAreas(scene);
+  buildPowerGridAndLamps(scene);
+  buildStreetFurniture(scene);
 
   World.scenes.town = { scene, spawn: { x: -12, z: -4, ry: Math.PI }, outdoor: true };
   return scene;
 }
+
+/* ---- town section builders, one per buildTown() call above ---- */
+
+/** Grass base plane under the whole town. */
+function buildTownGround(scene) {
+// Ground
+const gMat = M('grass', 60, 60);
+groundPlane(scene, 400, 400, gMat, 0, 0, 0);
+}
+
+/** Carriageway planes, aprons, roundabouts, center lines and
+crosswalks. Every plane is split at junctions so nothing z-fights. */
+function buildRoadNetwork(scene) {
+// --- Roads: Cafe St (E-W along z=0) & Station Rd (N-S along x=0) ---
+const roadMat = M('asphalt', 14, 1);
+// Every carriageway plane sits at the same height (y=0.02) and the planes
+// are split at junctions so they butt-join: no coplanar overlaps, no
+// z-fighting speckle anywhere on the network
+groundPlane(scene, 23, 8, roadMat, -15.5, 0, 0.02);    // Cafe St west of Station Rd
+groundPlane(scene, 8, 59.5, M('asphalt', 1, 10), 0, -33.75, 0.02); // Station Rd north
+groundPlane(scene, 8, 39.5, M('asphalt', 1, 7), 0, 23.75, 0.02);   // Station Rd south
+groundPlane(scene, 8, 8, M('asphalt', 1, 1), 0, 0, 0.02);          // centre crossing patch
+groundPlane(scene, 9.5, 8, M('asphalt', 4, 1), -47.75, 0, 0.02); // bridge approach east
+groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, -19.25, 0.02); // West Road north
+groundPlane(scene, 8, 30.5, M('asphalt', 1, 5), -56, 19.25, 0.02);  // West Road south
+groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, -30, 0.02);   // North Lane
+groundPlane(scene, 22, 8, M('asphalt', 4, 1), -15, 40, 0.02);    // South Road west
+groundPlane(scene, 33.5, 8, M('asphalt', 6, 1), 20.75, 40, 0.02); // South Road east
+groundPlane(scene, 7.5, 8, M('asphalt', 1, 1), -55.75, 0, 0.02); // West Rd x Cafe St crossing patch
+groundPlane(scene, 52.5, 8, roadMat, 30.25, 0, 0.02);  // Cafe St east of Station Rd
+// asphalt apron links: roads stop at the ring outer edge and these short
+// plates carry them over the paving ring to the island disc, so the pale
+// ring never paints itself on top of a carriageway
+groundPlane(scene, 2, 8, M('asphalt', 1, 1), -60.5, 0, 0.04); // reaches over the ring annulus band
+groundPlane(scene, 2, 8, M('asphalt', 1, 1), 57.5, 0, 0.04);
+groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, -64.5, 0.04);
+groundPlane(scene, 8, 2, M('asphalt', 1, 1), 0, 44.5, 0.04);
+groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, -35.5, 0.04);
+groundPlane(scene, 8, 2, M('asphalt', 1, 1), -56, 35.5, 0.04);
+groundPlane(scene, 2, 8, M('asphalt', 1, 1), 38.5, 40, 0.04);
+// roundabouts: paving ring with an asphalt disc on top
+for (const [rx, rz] of [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]]) {
+  const ring = new THREE.Mesh(new THREE.CircleGeometry(8.5, 28), M('paving', 5, 5));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(rx, 0.03, rz); scene.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28), M('asphalt', 4, 4));
+  disc.rotation.x = -Math.PI / 2; disc.position.set(rx, 0.032, rz); scene.add(disc);
+}
+// center lines — dashes run parallel to each road, split so they never
+// cross the intersection (both stop at the crosswalks, |x|/|z| = 8)
+groundPlane(scene, 19, 0.5, M('roadline', 4, 1), -17.5, 0, 0.03); // Cafe St west of crossing
+groundPlane(scene, 47.7, 0.5, M('roadline', 10, 1), 32.65, 0, 0.03); // Cafe St east of crossing
+groundPlane(scene, 4.5, 0.5, M('roadline', 2, 1), -49.75, 0, 0.03); // Cafe St bridge approach
+groundPlane(scene, 0.5, 54.5, M('roadlinev', 1, 9), 0, -36.25, 0.03); // Station Rd north
+groundPlane(scene, 0.5, 34.7, M('roadlinev', 1, 6), 0, 26.15, 0.03);  // Station Rd south
+groundPlane(scene, 0.5, 25.7, M('roadlinev', 1, 6), -56, -21.65, 0.03); // West Road
+groundPlane(scene, 0.5, 25.7, M('roadlinev', 1, 6), -56, 21.65, 0.03);
+groundPlane(scene, 17.2, 0.5, M('roadline', 4, 1), -17.4, -30, 0.03); // North Lane
+groundPlane(scene, 17.2, 0.5, M('roadline', 4, 1), -17.4, 40, 0.03); // South Road west
+groundPlane(scene, 28.7, 0.5, M('roadline', 7, 1), 23.15, 40, 0.03); // South Road east
+// crosswalks at intersection — bars run parallel to the traffic they serve:
+// E/W pairs cross Cafe St (bars along X), N/S pairs cross Station Rd (bars along Z)
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 0, 0.06);
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 0, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 6.5, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -6.5, 0.06);
+// West Road crossing with Cafe St
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -62.5, 0, 0.06);
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -49.5, 0, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, -6.5, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), -56, 6.5, 0.06);
+// North Lane T-junction with Station Rd
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, -30, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -36.5, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, -23.5, 0.06);
+// South Road crossing with Station Rd
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), 6.5, 40, 0.06);
+groundPlane(scene, 3, 8, M('crosswalkv', 1, 1), -6.5, 40, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 33.5, 0.06);
+groundPlane(scene, 8, 3, M('crosswalk', 1, 1), 0, 46.5, 0.06);
+}
+
+/** Concrete sidewalk slabs, raised kerbs, manhole covers and the
+road footprints for the minimap. */
+function buildSidewalksAndKerbs(scene) {
+// --- Sidewalks & kerbs (concrete slabs, raised kerb at the road edge) ---
+// Paving tile is 4 slabs per repeat; ~0.8m slabs => repeat = len / 3.2
+const mkPave = (lx, lz) => M('paving', Math.max(1, Math.round(lx / 3.2)), Math.max(1, Math.round(lz / 3.2)));
+const SW = 4.8; // sidewalk width (tripled)
+const paveSeg = (cx, cz, lx, lz) => groundPlane(scene, lx, lz, mkPave(lx, lz), cx, cz, 0.028);
+const kerbM = flatMat('#b4b0a4');
+const kerb = (cx, cz, lx, lz) => B(scene, lx, 0.14, lz, kerbM, cx, 0.07, cz);
+// Cafe St (E-W, x -27..73): sidewalks split around the Station Rd crossing
+// Cafe St strips stop at the Station Rd sidewalk edge (x = ±8.8) so the
+// two paving runs never overlap (coplanar quads z-fight)
+paveSeg(-17.9, -6.4, 18.2, SW); paveSeg(-47.5, -6.4, 9, SW);
+paveSeg(32.65, -6.4, 47.7, SW);
+paveSeg(-17.9, 6.4, 18.2, SW); paveSeg(-47.5, 6.4, 9, SW);
+paveSeg(32.65, 6.4, 47.7, SW);
+kerb(-15.65, -4.06, 22.7, 0.22); kerb(32.65, -4.06, 47.7, 0.22);
+kerb(-15.65, 4.06, 22.7, 0.22); kerb(32.65, 4.06, 47.7, 0.22);
+// Station Rd (N-S, z -85..45): west strip continuous (the old row house
+// that forced a gap here was removed)
+// Station Rd strips stop at the Cafe St sidewalk edge (z = ±8.8), plus the
+// four corner blocks — tiling without overlaps
+// strips stop short of the North Lane / South Road mouths
+// three strips per side: north of North Lane, between the lane and the
+// corner blocks, and south of the corner blocks — never overlapping them
+paveSeg(-6.4, -48.75, SW, 29.5); paveSeg(-6.4, -17.4, SW, 17.2);
+paveSeg(-6.4, 22.4, SW, 27.2);
+paveSeg(6.4, -48.75, SW, 29.5); paveSeg(6.4, -17.4, SW, 17.2);
+paveSeg(6.4, 22.4, SW, 27.2);
+paveSeg(-6.4, -6.4, SW, SW); paveSeg(6.4, -6.4, SW, SW);
+paveSeg(-6.4, 6.4, SW, SW); paveSeg(6.4, 6.4, SW, SW);
+// West Road sidewalks (stop at the Cafe St crossing and the end rings)
+// west strip reaches the station footpath junction (z=-36.5) with no grass gap
+paveSeg(-62.4, -22.65, SW, 27.7); paveSeg(-62.4, 21.65, SW, 25.7);
+paveSeg(-49.6, -21.65, SW, 25.7); paveSeg(-49.6, 21.65, SW, 25.7);
+// South Road sidewalks (split at the Station Rd crossing)
+paveSeg(-17.4, 33.6, 17.2, SW); paveSeg(23.15, 33.6, 28.7, SW);
+paveSeg(-17.4, 46.4, 17.2, SW); paveSeg(23.15, 46.4, 28.7, SW);
+// North Lane sidewalk (north side only — the south side keeps the plan's
+// house plots right at the lane edge)
+paveSeg(-17.4, -36.4, 17.2, SW);
+// station access footpath: West Road ring -> platform (follows the station
+// house, which moved north to clear the West Road sidewalk)
+paveSeg(-66.65, -41.5, 3.7, 3);
+// Station Rd kerbs stop at the Cafe St crossing — no kerb runs through
+// the intersection asphalt where the sidewalks turn the corner
+kerb(-4.06, -48.75, 0.22, 29.5); kerb(-4.06, -17.4, 0.22, 17.2);
+kerb(-4.06, 22.4, 0.22, 27.2);
+kerb(4.06, -48.75, 0.22, 29.5); kerb(4.06, -17.4, 0.22, 17.2);
+kerb(4.06, 22.4, 0.22, 27.2);
+// manhole covers on the carriageway
+const mhMat = new THREE.MeshLambertMaterial({ map: TextureFactory.manhole() });
+[[20, 1.5], [-15, -2], [1, -25], [-1.5, 20], [46, -1.5]].forEach(([mx, mz]) => {
+  const mh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12), mhMat);
+  mh.rotation.x = -Math.PI / 2; mh.position.set(mx, 0.03, mz);
+  scene.add(mh);
+});
+
+mapRect(-1.5, 0, 133, 8, '#555', 'Cafe St');
+mapRect(0, -10, 8, 124, '#555', 'Station Rd');
+mapRect(-56, 0, 8, 86, '#555', 'West Road');
+mapRect(-11, -30, 30, 8, '#555', 'North Lane');
+mapRect(10, 40, 72, 8, '#555', 'South Road');
+}
+
+/** The Sayogawa: water plane, stone banks with height-banded colliders,
+scatter rocks with foam, and the arched road bridge. Water is
+impassable except across the bridge span. */
+function buildRiverAndBridge(scene) {
+// --- Sayogawa River (x = -35, N-S) with bridge at z=0 ---
+// NOTE: water must sit ABOVE the grass ground plane (y=0) or it is occluded.
+// The opaque water texture hides the grass beneath it.
+// The river runs the FULL map length (z -200..200, the grass plane's edge)
+// so its ends are never visible: up north it disappears into the hill
+// country, and everywhere else the fog + forest ring swallow it first.
+const waterMat = M('water', 2, 60);
+const water = groundPlane(scene, 10.6, 400, waterMat, -35, 0, 0.06);
+World.animated.push({ update(dt) { waterMat.map.offset.y += dt * 0.12; } });
+// stone banks (grey masonry, per ref bridge art)
+const stoneTex = TextureFactory.tile('#9a9a92').clone();
+stoneTex.needsUpdate = true; stoneTex.repeat.set(80, 2);
+const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
+// banks hug the waterline: inner faces overlap the water by 0.2m so the
+// grass plane never shows touching the water (water spans x -40.3..-29.7)
+B(scene, 0.8, 0.9, 400, stoneMat, -40.5, -0.05, 0);   // west bank: -40.9..-40.1
+B(scene, 0.8, 0.9, 400, stoneMat, -29.5, -0.05, 0);   // east bank: -29.9..-29.1
+// colliders on the banks (split at the bridge span so it stays crossable).
+// Height-banded (see WALL_LO/WALL_HI): tall enough to stop the player at
+// water level, but low enough that the follow camera flies over them.
+for (const bx of [-40.5, -29.5]) {
+  solid(scene, 0.8, 191, bx, -104.5, WALL_LO, WALL_HI);
+  solid(scene, 0.8, 191, bx, 104.5, WALL_LO, WALL_HI);
+}
+// rocks along the ENTIRE river with MIXED density per strip (0-3): some
+// strips bare, some a lone boulder, some bank + midstream + bank. Stones sit
+// on the west bank, MIDSTREAM or the east bank — water is impassable, so
+// they are safe scenery; every rock gets a foam collar downstream
+const rocks = [];
+for (let rz = -96; rz <= 96; rz += 12) {
+  const n = Math.floor(Math.random() * 4); // 0-3 rocks in this strip
+  for (let i = 0; i < n; i++) {
+    let z = rz + (Math.random() - 0.5) * 10;
+    const zone = Math.random();
+    let x;
+    if (zone < 0.35) x = -39.3 + Math.random() * 2.0; // west bank
+    else if (zone < 0.65) {                           // midstream
+      if (Math.abs(z) < 7) z += 8 * Math.sign(z || 1); // keep the bridge arch clear
+      x = -36.3 + Math.random() * 2.6;
+    } else x = -33.3 + Math.random() * 2.0;           // east bank
+    rocks.push([x, z]);
+  }
+}
+// guarantees so the river never reads bare and every zone shows up:
+// end caps first, so the full-length span is deterministic even when the
+// outer strips happen to roll empty
+rocks.push([-38.5 + Math.random() * 1.2, -93 + Math.random() * 4]);
+rocks.push([-32.6 + Math.random() * 1.2, 91 + Math.random() * 4]);
+const anywhere = (x) => {
+  let z = -95 + Math.random() * 190;
+  if (Math.abs(z) < 7) z += 8;
+  rocks.push([x, z]);
+};
+if (!rocks.some((p) => Math.abs(p[0] + 35) < 1.4)) anywhere(-35.6 + Math.random() * 1.2);
+while (rocks.length < 22) anywhere(-35.6 + Math.random() * 1.2); // top up midstream
+World.riverRocks = rocks;
+rocks.forEach(([rx, rz], i) => {
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0), flatMat('#8a8a84'));
+  rock.position.set(rx, 0.15, rz);
+  rock.rotation.set(Math.random(), Math.random(), Math.random());
+  scene.add(rock);
+});
+// splash foam: drifting white particles along both waterlines and around
+// every rock (same particle style as the bath-house steam)
+makeRiverFoam(scene, rocks);
+// Arched road bridge: cambered deck in 16 stepped segments, stone parapets
+// with caps following the camber, elliptical stone arch ribs under the deck,
+// and abutments where the arch meets the banks
+for (let i = 0; i < 16; i++) {
+  const bx = -42.5 + i; // segment centre
+  const top = bridgeY(bx);
+  B(scene, 1.04, 0.25, 8, M('asphalt', 1, 2), bx, top - 0.125, 0);       // carriageway
+  for (const sz of [6.4, -6.4])
+    B(scene, 1.04, 0.25, 4.8, M('paving', 1, 2), bx, top - 0.125, sz);   // sidewalk strips
+  for (const pz of [8.85, -8.85]) {
+    B(scene, 1.04, 0.5, 0.3, stoneMat, bx, top + 0.25, pz);              // parapet
+    B(scene, 1.04, 0.09, 0.44, flatMat('#7a7e84'), bx, top + 0.54, pz);  // coping
+  }
+}
+for (const az of [4.0, -4.0]) { // stepped elliptical arch ribs, both sides
+  for (let k = 0; k <= 12; k++) {
+    const th = Math.PI * (0.08 + 0.84 * (k / 12));
+    B(scene, 0.95, 0.5, 0.5, stoneMat,
+      -35 + 5.3 * Math.cos(th), 0.05 + 0.95 * Math.sin(th), az);
+  }
+}
+B(scene, 1.4, 0.9, 17.6, stoneMat, -40.8, -0.05, 0); // west abutment (on the bank)
+B(scene, 1.4, 0.9, 17.6, stoneMat, -29.2, -0.05, 0); // east abutment
+// rail colliders keep the player on the bridge deck — only up to just above
+// the parapet, so the camera isn't shoved by an invisible full-height wall
+solid(scene, 16.4, 0.3, -35, 8.95, WALL_LO, WALL_HI);
+solid(scene, 16.4, 0.3, -35, -8.95, WALL_LO, WALL_HI);
+
+// River collision: water is impassable EXCEPT across the bridge (z ∈ [-4.5, 4.5]).
+// Same height band as the banks: blocks a walking/swimming player (feet at
+// y 0, or y ≤ 1.25 on the bridge camber) but lets the camera pass above.
+solid(scene, 11.2, 191, -35, -104.5, WALL_LO, WALL_HI); // north stretch: z -200 .. -9
+solid(scene, 11.2, 191, -35, 104.5, WALL_LO, WALL_HI);  // south stretch: z 9 .. 200
+mapRect(-35, 0, 10, 200, '#3a7aa0', 'Sayogawa');
+}
+
+/** Kissa Sun: the 2F corner cafe/home — storefront, signage, balcony,
+laundry, vending machine and its town doors. */
+function buildKissaSun(scene) {
+// --- KISSA SUN: 2F corner building at (-12, -12), door faces +Z ---
+{
+  const x = -12, z = -12.8, w = 10, d = 8, H = 6.6; // front flush with the wide north sidewalk
+  B(scene, w, H, d, M('plaster', 3, 2), x, H / 2, z, { solid: true });
+  prismRoof(scene, w + 0.8, d + 0.8, 2.2, M('rooftile', 3, 2), x, H, z);
+  // 1F storefront: wooden sliding door + windows
+  B(scene, 2.2, 2.3, 0.15, M('shoji', 1, 1), x - 1.6, 1.15, z + d / 2 + 0.08);
+  B(scene, 2.6, 1.7, 0.1, flatMat('#a8c8d8'), x + 1.8, 1.5, z + d / 2 + 0.08); // window
+  B(scene, 3.0, 0.2, 0.12, M('wood', 2, 1), x + 1.8, 0.62, z + d / 2 + 0.1);
+  // brick base bands on the street-facing faces (ref: kissaten masonry base)
+  B(scene, w, 1.0, 0.1, M('brick', 4, 1), x, 0.5, z + d / 2 + 0.04);
+  B(scene, 0.1, 1.0, d, M('brick', 3, 1), x + w / 2 + 0.04, 0.5, z);
+  B(scene, 0.1, 1.0, d, M('brick', 3, 1), x - w / 2 - 0.04, 0.5, z);
+  // green awning with COFFEE (front)
+  const awn = B(scene, 6.5, 0.12, 1.6, M('awning', 3, 1), x, 2.9, z + d / 2 + 0.8);
+  awn.rotation.x = 0.28;
+  const signM = new THREE.MeshBasicMaterial({ map: TextureFactory.sign('COFFEE', '#2a5a3a', '#ffe9b0', 128, 36, 22) });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.12), signM);
+  // hung on the balcony railing so the balcony doesn't block it
+  sign.position.set(x, 3.92, z + d / 2 + 1.62); scene.add(sign);
+  // KISSA SUN vertical blade sign: sticks out of the WEST END of the
+  // facade like a barber-shop sign, clear of the balcony, reading top
+  // to bottom (K I S S A S U N stacked)
+  const vsCanvas = document.createElement('canvas');
+  vsCanvas.width = 96; vsCanvas.height = 400;
+  const vg = vsCanvas.getContext('2d');
+  vg.fillStyle = '#7a2a1a'; vg.fillRect(0, 0, 96, 400);
+  vg.strokeStyle = '#ffe9b0'; vg.lineWidth = 6; vg.strokeRect(4, 4, 88, 392);
+  vg.fillStyle = '#ffe9b0'; vg.font = 'bold 50px monospace';
+  vg.textAlign = 'center'; vg.textBaseline = 'middle';
+  // stacked, with a word gap between KISSA and SUN
+  'KISSASUN'.split('').forEach((ch, i) => {
+    vg.fillText(ch, 48, i < 5 ? 40 + i * 40 : 276 + (i - 5) * 40);
+  });
+  const vsTex = new THREE.CanvasTexture(vsCanvas);
+  vsTex.magFilter = THREE.NearestFilter; vsTex.minFilter = THREE.NearestFilter;
+  vsTex.colorSpace = THREE.SRGBColorSpace;
+  const vsSide = flatMat('#5a1a10');
+  const sign2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.0, 0.14),
+    [vsSide, vsSide, vsSide, vsSide,
+      new THREE.MeshBasicMaterial({ map: vsTex }), vsSide]);
+  sign2.position.set(x - 3.9, 4.7, z + d / 2 + 0.35);
+  scene.add(sign2);
+  // two steel brackets anchoring the blade to the wall
+  for (const by of [3.7, 5.7]) B(scene, 0.08, 0.08, 0.42, flatMat('#8a8a92'), x - 3.9, by, z + d / 2 + 0.16);
+  // menu chalkboard outside
+  const chb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.chalkboard() }));
+  // board leans on its own bottom edge on the paving (no legs), plus a collider
+  chb.position.set(x + 0.8, 0.62, z + d / 2 + 1.3); chb.rotation.x = -0.15; scene.add(chb);
+  solid(scene, 0.9, 0.5, x + 0.8, z + d / 2 + 1.3);
+  // potted shrubs flanking the door + A-frame OPEN board
+  for (const px of [x - 2.8, x - 0.4]) {
+    B(scene, 0.4, 0.35, 0.4, flatMat('#8a5a30'), px, 0.17, z + d / 2 + 0.5);
+    const bush2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), flatMat('#4a7a3a'));
+    bush2.position.set(px, 0.58, z + d / 2 + 0.5); scene.add(bush2);
+    solid(scene, 0.45, 0.45, px, z + d / 2 + 0.5);
+  }
+  // A-frame OPEN board: the face leans on two rear legs joined by a
+  // crossbar — a clean sandwich board, with a collider so nobody walks
+  // through it
+  const afG = new THREE.Group();
+  afG.position.set(x + 2.6, 0, z + d / 2 + 1.1); afG.rotation.y = -0.35; scene.add(afG);
+  const aframe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 0.05),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('OPEN', '#2a5a3a', '#ffe9b0', 48, 48, 12) }));
+  aframe.position.set(0, 0.44, 0); aframe.rotation.x = -0.25; afG.add(aframe);
+  solid(scene, 0.8, 0.6, x + 2.6, z + d / 2 + 1.1);
+  // bicycle leaning by the east wall
+  {
+    const bike = new THREE.Group();
+    const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), flatMat('#222'));
+    const w2 = w1.clone();
+    w1.position.set(-0.4, 0.32, 0); w2.position.set(0.4, 0.32, 0);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat('#7040a0'));
+    frame.position.y = 0.55;
+    const bars = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.3), flatMat('#222'));
+    bars.position.set(0.42, 0.62, 0);
+    bike.add(w1, w2, frame, bars);
+    bike.position.set(x + w / 2 + 0.5, 0, z + 1.5);
+    bike.rotation.y = Math.PI / 2 - 0.15;
+    scene.add(bike);
+  }
+  // 2F: balcony, railing, laundry, AC, sliding glass
+  B(scene, 6, 0.18, 1.6, M('wood', 2, 1), x, 3.35, z + d / 2 + 0.8);
+  for (let i = -3; i <= 3; i++) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + i * 0.9, 3.85, z + d / 2 + 1.5);
+  B(scene, 6, 0.1, 0.1, M('wood', 3, 1), x, 4.25, z + d / 2 + 1.5);
+  B(scene, 2.1, 1.9, 0.06, M('wood', 1, 1), x, 4.6, z + d / 2 + 0.04); // door frame
+  B(scene, 1.8, 1.6, 0.1, M('shoji', 1, 1), x, 4.6, z + d / 2 + 0.08); // glass doors
+  // 2F apartment windows flanking the balcony door — makes the flat read as a home
+  [[-3.2], [3.2]].forEach(([wx]) => {
+    B(scene, 1.6, 1.4, 0.06, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.04);
+    B(scene, 1.35, 1.15, 0.1, flatMat('#a8c8d8'), x + wx, 4.6, z + d / 2 + 0.07);
+    B(scene, 1.35, 0.08, 0.12, M('wood', 1, 1), x + wx, 4.6, z + d / 2 + 0.09);
+  });
+  // one apartment window on the east wall
+  B(scene, 0.06, 1.4, 1.6, M('wood', 1, 1), x + w / 2 + 0.04, 4.6, z);
+  B(scene, 0.1, 1.15, 1.35, flatMat('#a8c8d8'), x + w / 2 + 0.07, 4.6, z);
+  const ac = B(scene, 0.7, 0.5, 0.3, flatMat('#d8d8d0'), x + 2.5, 4.1, z + d / 2 + 0.2);
+  // hanging laundry shirts (sway)
+  const shirts = [];
+  ['#e05050', '#5080d0', '#e8e0c0'].forEach((c, i) => {
+    const s = B(scene, 0.55, 0.65, 0.05, flatMat(c), x - 2 + i * 0.8, 4.6, z + d / 2 + 1.45);
+    shirts.push(s);
+  });
+  World.animated.push({ update(dt, t) { shirts.forEach((s, i) => { s.rotation.x = Math.sin(t * 1.4 + i * 1.7) * 0.12; }); } });
+  // red vending machine outside
+  const ven = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 0.8),
+    [flatMat('#b02828'), flatMat('#b02828'), flatMat('#b02828'), flatMat('#b02828'),
+     new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#802020')]);
+  ven.position.set(x - 3.6, 0.95, z + d / 2 + 0.6); scene.add(ven);
+  solid(scene, 1.0, 0.8, x - 3.6, z + d / 2 + 0.6);
+  scene.userData.vendingMachine = { x: x - 3.6, z: z + d / 2 + 1.4 };
+  // side railings so the balcony reads as enclosed (east side left open
+  // at the ladder); invisible y-aware colliders keep the player on it
+  for (const lz of [-0.7, 0.0]) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x - 2.95, 3.85, z + d / 2 + 0.8 + lz);
+  B(scene, 0.1, 0.1, 1.6, M('wood', 3, 1), x - 2.95, 4.25, z + d / 2 + 0.8);
+  for (const lz of [-0.7, 0.0]) B(scene, 0.08, 0.8, 0.08, M('wood', 1, 1), x + 2.95, 3.85, z + d / 2 + 0.8 + lz);
+  B(scene, 0.1, 0.1, 1.6, M('wood', 3, 1), x + 2.95, 4.25, z + d / 2 + 0.8);
+  solid(scene, 6.3, 0.15, x, z + d / 2 + 1.55, 3.3, 5.0);        // south rail
+  solid(scene, 0.15, 1.8, x - 3.02, z + d / 2 + 0.8, 3.3, 5.0);  // west rail
+  solid(scene, 0.15, 1.8, x + 3.02, z + d / 2 + 0.8, 3.3, 5.0);  // east rail
+  // the balcony itself: walkable footprint, height-gated; the only door
+  // on/off it is the room's sliding glass doors
+  scene.userData.balcony = { x1: x - 3.1, x2: x + 3.15, z1: z + d / 2 - 0.2, z2: z + d / 2 + 1.7, y: 3.44 };
+  // (x, z, label, dest, sx, sz, sr, triggerHeight, radius, spawnHeight)
+  addTownDoor(scene, x, z + d / 2 + 0.3, 'ENTER MY ROOM', 'apartment2f', 0, -3.3, 0, 3.44, 1.3);
+  mapRect(x, z, w, d, '#c8a060', 'Kissa Sun');
+  addTownDoor(scene, x - 1.6, z + d / 2 + 1.2, 'ENTER KISSA SUN', 'cafe1f', 0, 4.2, Math.PI);
+}
+}
+
+/** Yamabuki Post Office exterior. */
+function buildTownPostOffice(scene) {
+// --- Yamabuki Post Office (14, -14), faces +Z ---
+{
+  const x = 24, z = -12.3, w = 8, d = 7; // front flush with the wide north sidewalk (clear of the shrine path)
+  B(scene, w, 3.4, d, M('plaster', 2, 1), x, 1.7, z, { solid: true });
+  prismRoof(scene, w + 0.6, d + 0.6, 1.8, M('rooftile', 2, 2), x, 3.4, z);
+  B(scene, 1.8, 2.2, 0.12, M('wood', 1, 1), x, 1.1, z + d / 2 + 0.07);
+  const postal = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.15),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POST OFFICE', '#b02828', '#ffffff', 140, 48, 20) }));
+  postal.position.set(x - 2.4, 2.4, z + d / 2 + 0.1); scene.add(postal);
+  // red post box on the corner
+  const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 10), flatMat('#c83030'));
+  postBox.position.set(x + 2.9, 0.55, z + d / 2 + 1.5); scene.add(postBox);
+  B(scene, 0.3, 0.06, 0.12, flatMat('#201818'), x + 2.9, 0.95, z + d / 2 + 1.72);
+  solid(scene, 0.5, 0.5, x + 2.9, z + d / 2 + 1.5);
+  mapRect(x, z, w, d, '#d8b080', 'Post Office');
+  addTownDoor(scene, x, z + d / 2 + 1.2, 'ENTER POST OFFICE', 'postoffice', 0, 4.2, Math.PI);
+}
+}
+
+/** The sento (public bathhouse) exterior with chimney steam. */
+function buildTownSento(scene) {
+// --- Sento (-22, 14), faces -Z (toward road) ---
+{
+  const x = -22, z = 12.8, w = 10, d = 8; // front flush with the wide south sidewalk
+  B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
+  prismRoof(scene, w + 0.8, d + 0.8, 2.4, M('rooftile', 3, 2), x, 3.6, z);
+  // brick smokestack
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 6, 8), M('brick', 2, 3));
+  stack.position.set(x - 3.6, 3, z - 2); scene.add(stack);
+  solid(scene, 1.2, 1.2, x - 3.6, z - 2);
+  // blue noren entrance (-Z side) with raised entry gable (ref art)
+  B(scene, 2.4, 2.4, 0.12, M('shoji', 1, 1), x, 1.2, z - d / 2 - 0.07);
+  B(scene, 3.6, 0.5, 1.0, M('wood', 2, 1), x, 2.7, z - d / 2 - 0.3);
+  prismRoof(scene, 4.0, 1.4, 0.9, M('rooftile', 2, 1), x, 2.95, z - d / 2 - 0.35);
+  const norenM = new THREE.MeshBasicMaterial({ map: TextureFactory.noren('湯'), side: THREE.DoubleSide });
+  const noren = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.3), norenM);
+  noren.position.set(x, 2.0, z - d / 2 - 0.25); scene.add(noren);
+  World.animated.push({ update(dt, t) { noren.rotation.x = Math.sin(t * 1.1) * 0.06; } });
+  // steam from roof
+  const steam = makeSteam(scene, x - 3.6, 6.2, z - 2, 14, 0.5);
+  // wooden benches with elders' vibe
+  B(scene, 2.2, 0.35, 0.5, M('wood', 2, 1), x + 3, 0.35, z - d / 2 - 0.8);
+  // water jar + wash buckets by the entrance
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.7, 8), flatMat('#6a4a3a'));
+  jar.position.set(x + 1.9, 0.35, z - d / 2 - 0.6); scene.add(jar);
+  solid(scene, 0.8, 0.8, x + 1.9, z - d / 2 - 0.6);
+  for (const bxx of [x - 1.9, x - 1.5]) {
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 7), flatMat('#c8b080'));
+    bucket.position.set(bxx, 0.11, z - d / 2 - 0.5); scene.add(bucket);
+  }
+
+  mapRect(x, z, w, d, '#8090b0', 'Sento');
+  addTownDoor(scene, x, z - d / 2 - 1.2, 'ENTER SENTO', 'sento', 0, 4.2, 0);
+}
+}
+
+/** The koban (police box) and the Yamabuki Clinic. */
+function buildKobanAndClinic(scene) {
+// --- Koban (-10, 14) & Clinic (6, 14), faces -Z ---
+{
+  const x = -10, z = 10.8; // front flush with the wide south sidewalk
+  B(scene, 4, 2.8, 4, M('plaster', 1, 1), x, 1.4, z, { solid: true });
+  prismRoof(scene, 4.6, 4.6, 1.4, M('rooftile', 2, 2), x, 2.8, z);
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POLICE BOX', '#20408a', '#ffffff', 120, 30, 16) }));
+  kb.geometry = new THREE.BoxGeometry(1.5, 0.38, 0.1);
+  kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
+  // door on the street-facing facade (the box had none)
+  B(scene, 1.1, 2.2, 0.08, flatMat('#3a3020'), x, 1.1, z - 2.04);       // frame
+  B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), x, 1.0, z - 2.08);           // leaf
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.3, 1.0, z - 2.15); // knob
+  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), x, 0.045, z - 2.3);     // step
+  mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
+
+  const cx = 8.9, cz = 11.8; // front flush with the wide south sidewalk
+  B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, cz, { solid: true });
+  prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, cz);
+  const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
+  B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI CLINIC', '#2a6a4a', '#ffffff', 160, 30, 15) }));
+  cl.position.set(cx, 2.4, cz - 3.05); scene.add(cl);
+  // entrance on the street-facing facade, east of the red cross
+  B(scene, 1.1, 2.2, 0.1, flatMat('#2a4a3a'), cx + 1.6, 1.1, cz - 3.0);
+  B(scene, 0.9, 2.0, 0.12, flatMat('#e8f0ea'), cx + 1.6, 1.0, cz - 2.98);
+  B(scene, 0.07, 0.07, 0.18, flatMat('#d8b26a'), cx + 1.9, 1.05, cz - 3.05);
+  mapRect(cx, cz, 6, 6, '#90c0a0', 'Clinic');
+}
+}
+
+/** Yamabuki Mart exterior. */
+function buildTownMart(scene) {
+// --- Yamabuki Mart (22, 14), faces -Z ---
+{
+  const x = 22, z = 12.8, w = 10, d = 8; // front flush with the wide south sidewalk
+  B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
+  prismRoof(scene, w + 0.6, d + 0.6, 1.6, M('corrugated', 3, 2), x, 3.6, z);
+  B(scene, 2.6, 2.4, 0.12, flatMat('#a8d0e0'), x, 1.2, z - d / 2 - 0.07); // glass front
+  B(scene, 1.8, 2.3, 0.14, M('wood', 1, 1), x + 2.6, 1.15, z - d / 2 - 0.07); // door
+  const martSign = new THREE.Mesh(new THREE.BoxGeometry(5, 0.9, 0.2),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI MART', '#e07020', '#ffffff', 160, 32, 18) }));
+  martSign.position.set(x, 3.1, z - d / 2 - 0.15); scene.add(martSign);
+  // stacked crates by the glass front
+  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.25, z - d / 2 - 0.7, { solid: true });
+  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.75, z - d / 2 - 0.7);
+  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 1.4, 0.25, z - d / 2 - 0.95, { solid: true });
+  mapRect(x, z, w, d, '#e0a060', 'Mart');
+  addTownDoor(scene, x + 2.6, z - d / 2 - 1.2, 'ENTER MART', 'mart', 0, 4.2, 0);
+}
+}
+
+/** Town Hall exterior. */
+function buildTownHall(scene) {
+// --- Town Hall (42, 14) ---
+{
+  const x = 42, z = 12.8; // front flush with the wide south sidewalk
+  B(scene, 12, 5, 8, M('plaster', 3, 2), x, 2.5, z, { solid: true });
+  prismRoof(scene, 12.8, 8.8, 2.4, M('rooftile', 3, 2), x, 5, z);
+  const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TOWN HALL', '#5a3a1a', '#ffe9b0', 120, 32, 16) }));
+  th.position.set(x, 4.2, z - 4.1); scene.add(th);
+  // entrance on the street-facing facade: framed double doors + step stone
+  B(scene, 1.5, 2.4, 0.1, flatMat('#4a3a28'), x, 1.2, z - 4.06);        // frame
+  B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x - 0.34, 1.05, z - 4.1);  // left leaf
+  B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x + 0.34, 1.05, z - 4.1);  // right leaf
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x - 0.12, 1.05, z - 4.18); // knobs
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.12, 1.05, z - 4.18);
+  B(scene, 1.8, 0.09, 0.5, flatMat('#9a9a92'), x, 0.045, z - 4.35);     // step
+  mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
+}
+}
+
+/** Yamabuki Station: full-length track bed, tunnel portals, platform,
+station house, and the one-car diesel train. */
+function buildStationAndTracks(scene) {
+// --- Yamabuki Station: tracks run N-S (along Z) west of the river ---
+{
+  const x = -78, z = -35; // track centerline (well clear of the river at x=-35)
+  // track bed along Z — runs the full length of the map, through the forest
+  groundPlane(scene, 4, 200, flatMat('#7a6a5a'), x, 0, 0.02);
+  for (let i = -99; i <= 99; i += 2) B(scene, 2.6, 0.1, 0.4, M('wood', 1, 1), x, 0.07, i);
+  B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x - 0.8, 0.18, 0);
+  B(scene, 0.15, 0.12, 200, flatMat('#8a8a92'), x + 0.8, 0.18, 0);
+  // platform east of the tracks + yellow safety line at the track edge (ref art)
+  B(scene, 6, 0.5, 24, M('tile', 2, 8), x + 6.5, 0.25, z, { solid: false });
+  B(scene, 0.45, 0.06, 24, flatMat('#e8c830'), x + 3.8, 0.53, z);
+  // half-height steps at both platform ends so the raise can be climbed
+  B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z - 12.35);
+  B(scene, 6, 0.25, 0.7, M('tile', 2, 1), x + 6.5, 0.125, z + 12.35);
+  // tunnel portals where the rails run into the hillsides at each map end
+  for (const tz of [-80, 80]) {
+    const sgn = Math.sign(tz);
+    // a mountain closes the line at each end; a stone headwall at its
+    // foot carries the plainly visible tunnel mouth the rails enter
+    hill(scene, x, tz + sgn * 8, 14, 14, tz < 0 ? 1 : 2);
+    const pz = tz - sgn * 5; // headwall stands at the mountain's foot, town side
+    B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x - 3, 3, pz);
+    B(scene, 1.6, 6, 1.2, flatMat('#8a8a82'), x + 3, 3, pz);
+    B(scene, 7.6, 1.6, 1.2, flatMat('#8a8a82'), x, 5.6, pz);
+    B(scene, 4.4, 5.2, 0.3, flatMat('#0a0a0c'), x, 2.6, pz + sgn * 0.4); // dark mouth
+    solid(scene, 4.6, 0.6, x, pz + sgn * 0.9); // no walking into the tunnel
+  }
+  // catenary poles west of the tracks
+  [z - 10, z, z + 10].forEach((cz) => {
+    const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 5), flatMat('#5a6a5a'));
+    cp.position.set(x - 2.5, 3.1, cz); scene.add(cp);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.08), flatMat('#5a6a5a'));
+    arm.position.set(x - 1.3, 5.9, cz); scene.add(arm);
+    solid(scene, 0.35, 0.35, x - 2.5, cz);
+  });
+  // station house east of the platform, door on its west face. hz shifts
+  // the house 6.5 m north: at z it sat ON the West Road west sidewalk
+  // (paving x -64.8..-60, z -36.5..-8.8); at hz it clears that strip and
+  // the (-56,-43) roundabout ring (SE corner lands at r 8.51).
+  const hz = z - 6.5;
+  B(scene, 5, 3, 8, M('plaster', 1, 2), x + 13, 1.5, hz, { solid: true });
+  prismRoof(scene, 5.6, 8.6, 1.6, M('rooftile', 2, 2), x + 13, 3, hz);
+  const stSign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.12),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI STATION', '#20408a', '#ffffff', 160, 28, 13) }));
+  stSign.position.set(x + 10.44, 2.6, hz); stSign.rotation.y = Math.PI / 2; scene.add(stSign);
+  // visible entrance on the platform-side (west) wall: frame, leaf, knob,
+  // step stone — the trigger alone was invisible from outside
+  B(scene, 0.14, 2.3, 1.3, M('wood', 1, 1), x + 10.46, 1.15, hz);
+  B(scene, 0.1, 2.1, 1.0, M('wood', 2, 1), x + 10.4, 1.05, hz);
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 10.34, 1.05, hz + 0.35);
+  B(scene, 0.5, 0.09, 1.2, flatMat('#9a9a92'), x + 10.2, 0.045, hz);
+  // station clock on the same wall so it reads from the platform
+  const clkFace = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 12), flatMat('#f0f0e8'));
+  clkFace.rotation.z = Math.PI / 2; clkFace.position.set(x + 10.44, 2.3, z + 2.2); scene.add(clkFace);
+  const clkHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03), flatMat('#222'));
+  clkHand.position.set(x + 10.38, 2.38, z + 2.2); scene.add(clkHand);
+  const clkHand2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.24), flatMat('#222'));
+  clkHand2.position.set(x + 10.38, 2.3, z + 2.3); scene.add(clkHand2);
+  // covered platform roof + posts + benches
+  B(scene, 4, 0.15, 14, M('corrugated', 1, 3), x + 6.5, 2.6, z);
+  [z - 6, z, z + 6].forEach((cz) => {
+    B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 4.9, 1.3, cz);
+    B(scene, 0.18, 2.6, 0.18, flatMat('#6a6a72'), x + 8.1, 1.3, cz);
+  });
+  B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z - 3.2);
+  B(scene, 0.5, 0.12, 2.4, M('wood', 1, 2), x + 5.7, 0.95, z + 3.2);
+  // bicycle rack + bikes
+  for (let i = 0; i < 3; i++) {
+    const bike = new THREE.Group();
+    const wheelM = flatMat('#222');
+    const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 5, 10), wheelM);
+    const w2 = w1.clone();
+    w1.position.set(-0.4, 0.32, 0); w2.position.set(0.4, 0.32, 0);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), flatMat(['#c03030', '#3060c0', '#30a050'][i]));
+    frame.position.y = 0.55;
+    bike.add(w1, w2, frame);
+    bike.position.set(x + 11 + i * 0.9, 0, z + 5.5);
+    bike.rotation.y = Math.PI / 2 + 0.2;
+    scene.add(bike);
+  }
+  // one-car diesel train on tracks
+  const trainG = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(12, 2.6, 2.4), flatMat('#e9e4d2'));
+  body.position.y = 1.7;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(12.05, 0.45, 2.45), flatMat('#3f7a4e'));
+  stripe.position.y = 1.35;
+  const roofT = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 2.2), flatMat('#5a5a60'));
+  roofT.position.y = 3.1;
+  // cream local with green stripe + dark front cab windows (ref art)
+  trainG.add(body, stripe, roofT);
+  // bogies, wheels, headlights, roof vent
+  for (const bx of [-3.8, 3.8]) {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.0), flatMat('#2a2a2e'));
+    bogie.position.set(bx, 0.35, 0); trainG.add(bogie);
+    for (const wx of [-0.7, 0.7]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 8), flatMat('#1a1a1e'));
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(bx + wx, 0.3, 1.05); trainG.add(wheel);
+      const w2 = wheel.clone(); w2.position.z = -1.05; trainG.add(w2);
+    }
+  }
+  for (const lx of [-5.9, 5.9]) {
+    for (const lz of [0.7, -0.7]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.3), flatMat('#ffe9a0'));
+      hl.position.set(lx, 1.15, lz); trainG.add(hl);
+    }
+  }
+  const vent = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.4), flatMat('#8a8a90'));
+  vent.position.set(-2, 3.32, 0); trainG.add(vent);
+  for (let i = -2; i <= 2; i++) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 2.5), flatMat('#1a2a3a'));
+    win.position.set(i * 2.2, 2.2, 0); trainG.add(win);
+  }
+  trainG.rotation.y = Math.PI / 2; // sit along the Z-running tracks
+  trainG.position.set(x, 0.3, z + 4);
+  scene.add(trainG);
+  solid(scene, 2.6, 12, x, z + 4); // one-car body: players can't walk through it
+  // station clock on the house's west face
+  const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), flatMat('#f0ece0'));
+  clockFace.rotation.z = Math.PI / 2;
+  clockFace.position.set(x + 10.46, 3.5, hz - 2.6); scene.add(clockFace);
+  B(scene, 0.04, 0.28, 0.05, flatMat('#20242c'), x + 10.4, 3.58, hz - 2.6);
+  B(scene, 0.04, 0.05, 0.2, flatMat('#20242c'), x + 10.4, 3.5, hz - 2.54);
+  // platform vending machine + litter bin
+  const ven2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.7),
+    [flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'), flatMat('#2848a0'),
+     new THREE.MeshBasicMaterial({ map: TextureFactory.vending() }), flatMat('#182860')]);
+  ven2.position.set(x + 9.2, 1.4, hz - 4); scene.add(ven2);
+  solid(scene, 0.9, 0.7, x + 9.2, hz - 4);
+  trashBin(scene, x + 10.1, hz + 4.5, '#4a6a8a');
+  mapRect(x + 6, hz, 18, 30, '#7080a0', 'Station');
+  addTownDoor(scene, x + 10.2, hz, 'ENTER STATION ROOM', 'station', 0, 4.2, 0);
+}
+}
+
+/** Yakushi Shrine up the north path: torii gate, precinct pines,
+lanterns, steps and the honden. */
+function buildYakushiShrine(scene) {
+// --- Yakushi Shrine (15, -65) up the north path ---
+{
+  const x = 15;
+  // path from crossroads north — warm grey stone (the default tile is
+  // near-white and reads as a glaring ribbon from above)
+  const mkTile = (rx, ry) => {
+    const t = TextureFactory.tile('#a29e92').clone();
+    t.needsUpdate = true; t.repeat.set(rx, ry);
+    return new THREE.MeshLambertMaterial({ map: t });
+  };
+  // runs from the shrine plaza all the way south to the north sidewalk edge
+  groundPlane(scene, 4, 56.2, mkTile(2, 14), x, -36.9, 0.025);
+  // stone plaza
+  groundPlane(scene, 16, 14, mkTile(6, 5), x, -66, 0.03);
+  // Grand red Torii gate with black kasagi cap (ref art)
+  const toriiM = flatMat('#c03020');
+  const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 5.2, 8), toriiM);
+  p1.position.set(x - 2.2, 2.6, -56); scene.add(p1);
+  const p2 = p1.clone(); p2.position.x = x + 2.2; scene.add(p2);
+  const beam1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.4, 0.5), toriiM);
+  beam1.position.set(x, 5.3, -56); scene.add(beam1);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.22, 0.6), flatMat('#1a1a1a'));
+  cap.position.set(x, 5.6, -56); scene.add(cap);
+  const beam2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.3, 0.35), toriiM);
+  beam2.position.set(x, 4.3, -56); scene.add(beam2);
+  [x - 2.2, x + 2.2].forEach((bx) => {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.35, 8), flatMat('#8a8a84'));
+    base.position.set(bx, 0.17, -56); scene.add(base);
+  });
+  solid(scene, 0.8, 0.8, x - 2.2, -56); solid(scene, 0.8, 0.8, x + 2.2, -56);
+  // stone retaining walls flanking the steps (ref: walled stairway)
+  const wallTex2 = TextureFactory.tile('#a2a29a').clone();
+  wallTex2.needsUpdate = true; wallTex2.repeat.set(6, 1);
+  const wallMat2 = new THREE.MeshLambertMaterial({ map: wallTex2 });
+  B(scene, 0.7, 1.4, 6, wallMat2, x - 2.8, 0.7, -63.5, { solid: true });
+  B(scene, 0.7, 1.4, 6, wallMat2, x + 2.8, 0.7, -63.5, { solid: true });
+  // evergreen pines around the shrine precinct
+  pine(scene, x - 5.5, -58, 1.3); pine(scene, x + 5.5, -58, 1.2);
+  pine(scene, x - 6, -69, 1.4); pine(scene, x + 6, -69, 1.3);
+  pine(scene, x - 4, -73, 1.1); pine(scene, x + 4.5, -73.5, 1.2);
+  pine(scene, x - 7, -50, 1.0); pine(scene, x + 7, -51, 1.1);
+  // stone lanterns
+  [x - 3.5, x + 3.5].forEach((lx) => {
+    B(scene, 0.5, 0.5, 0.5, flatMat('#9a9a92'), lx, 0.25, -60);
+    B(scene, 0.3, 0.9, 0.3, flatMat('#9a9a92'), lx, 0.95, -60);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.5, 4), flatMat('#8a8a82'));
+    cap.position.set(lx, 1.6, -60); scene.add(cap);
+    solid(scene, 0.6, 0.6, lx, -60);
+  });
+  // stone steps (decorative, walkable flat)
+  for (let i = 0; i < 5; i++) B(scene, 4, 0.22, 0.9, M('tile', 2, 1), x, 0.11 + i * 0.22, -62 - i * 0.9);
+  // honden (worship hall) with green copper roof (ref art)
+  B(scene, 6, 3.2, 5, M('wood', 2, 1), x, 1.6, -68, { solid: true });
+  prismRoof(scene, 7, 6, 2.2, flatMat('#4a7a5a'), x, 3.2, -68);
+  B(scene, 1.6, 2.0, 0.1, M('wood', 1, 1), x, 1.0, -65.45);
+  // offering box
+  B(scene, 1.4, 0.9, 0.8, M('wood', 1, 1), x, 0.45, -64, { solid: true });
+  const charmSign = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.4, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAKUSHI SHRINE', '#5a2a1a', '#ffe9b0', 150, 30, 15) }));
+  charmSign.position.set(x, 2.6, -65.4); scene.add(charmSign);
+  mapRect(x, -66, 16, 16, '#c08060', 'Shrine');
+  mapRect(x, -40, 4, 50, '#a09080', 'Shrine Path');
+}
+}
+
+/** Rice paddies and open fields (with minimap footprints). */
+function buildTownFields(scene) {
+// --- Rice paddies (kept east of the N-S tracks) & fields east ---
+groundPlane(scene, 28, 36, M('ricePaddy', 6, 6), -59, -72, 0.015);
+groundPlane(scene, 40, 30, M('ricePaddy', 6, 5), 45, -45, 0.015);
+mapRect(-59, -72, 28, 36, '#8ab060', 'Paddies');
+mapRect(45, -45, 40, 30, '#8ab060', 'Fields');
+}
+
+/** Filler houses for atmosphere plus their picket-yard fences. */
+function buildFillerHouses(scene) {
+// --- Filler houses for atmosphere ---
+const houseSpots = [
+  [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
+  [15, 28, '#dcccb0'], [34, 30, '#e0d4b8'], [-44, 20, '#d8c8a8'],
+  [55, 12, '#e0d0b0'], [50, 32, '#d8c8a8'],
+];
+houseSpots.forEach(([hx, hz, col], i) => {
+  const w = 5 + (i % 3), d = 4 + (i % 2);
+  B(scene, w, 2.6, d, M('plaster', 1.5, 1), hx, 1.3, hz, { solid: true });
+  prismRoof(scene, w + 0.6, d + 0.6, 1.6, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
+  mapRect(hx, hz, w, d, '#a89878');
+});
+
+// picket fences on two filler-house front yards
+{
+  const fence = (fx, fz, len) => {
+    const n = Math.round(len / 1.2);
+    for (let i = 0; i <= n; i++) {
+      B(scene, 0.09, 0.9, 0.09, flatMat('#9a8a68'), fx - len / 2 + (len / n) * i, 0.45, fz);
+    }
+    for (const yy of [0.35, 0.72]) B(scene, len, 0.07, 0.06, flatMat('#9a8a68'), fx, yy, fz);
+  };
+  fence(28, -12.6, 6); fence(38, -10.9, 6.5);
+}
+}
+
+/** Street-facing row houses and the corner shop, placed per the
+town plan (clusters angle towards the roundabout rings). */
+function buildStreetHousing(scene) {
+// --- Ref-map layout: buildings lining the streets ---
+// North side of Cafe Street (flanking Kissa Sun & Post Office)
+rowHouse(scene, -21.5, -12.3, 5.5, 7, 0);      // neighbor west of cafe, front on the sidewalk
+rowHouse(scene, -22, -23.5, 5, 5, 3, true, 0, true); // North Lane plot, west end
+rowHouse(scene, 10.8, -26, 4, 4.5, 4);         // up Station Road, east side (narrow: clears the shrine path)
+// South side of Cafe Street (filling gaps between services)
+rowHouse(scene, -14.5, 15, 3.5, 5, 1, true);   // between Sento and Koban
+rowHouse(scene, 14, 15, 4, 5, 3, true);        // between Clinic and Mart
+rowHouse(scene, 32, 15, 5, 5, 0, true);        // between Mart and Town Hall
+rowHouse(scene, -12, 25, 5, 4.5, 2, true);     // south village lane
+rowHouse(scene, 20, 25, 5, 4.5, 4, true);
+
+// --- residential clusters (per the town plan) ---
+// around the north roundabout, angled towards the ring
+// (positions kept clear of the roundabout's paving ring, r 8.5 — several
+// of these originally had a corner sitting on the ring)
+rowHouse(scene, -11, -79, 4.5, 4, 1, false, 1.0, true);
+rowHouse(scene, -5.5, -81, 4, 4, 2, false, 0.32, true);
+rowHouse(scene, 5, -79, 4.5, 4, 3, false, -0.62, true);
+rowHouse(scene, 11.5, -72, 4, 4.5, 4, false, -1.57, true);
+rowHouse(scene, -13, -72, 4.5, 4, 0, false, 1.57, true);
+// North Lane plot
+rowHouse(scene, -15, -23.5, 4.5, 4, 1, true, 0, true);
+// corner shop with striped awning north of North Lane — kept west of the
+// Station Rd west sidewalk (x >= -9.8): at x=-11 its east wall jutted
+// ~1.8 m into the pavement
+{
+  const sx = -14, sz = -42;
+  B(scene, 6, 2.8, 4, M('plaster', 2, 1), sx, 1.4, sz, { solid: true });
+  prismRoof(scene, 6.5, 4.5, 1.3, M('rooftile', 2, 1), sx, 2.8, sz);
+  for (let i = 0; i < 6; i++)
+    B(scene, 1.0, 0.1, 1.8, flatMat(i % 2 ? '#c03030' : '#f0ead8'), sx - 2.5 + i, 2.5, sz + 2.6);
+  B(scene, 6, 0.5, 0.1, M('wood', 2, 1), sx, 2.2, sz + 2.05);
+  // door under the awning on the street-facing (+Z) facade
+  B(scene, 1.1, 2.2, 0.08, flatMat('#4a3220'), sx + 1.6, 1.1, sz + 2.02);       // frame
+  B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), sx + 1.6, 1.0, sz + 2.06);           // leaf
+  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), sx + 1.9, 1.0, sz + 2.13);     // knob
+  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), sx + 1.6, 0.045, sz + 2.28);    // step
+}
+rowHouse(scene, -24, -43, 4, 4, 4, false, 0.4, true);
+// east roundabout
+rowHouse(scene, 76, 0, 4.5, 4, 2, false, -1.57, true);
+B(scene, 2, 1.8, 1.6, M('corrugated', 1, 1), 72, 0.9, -7, { solid: true });
+// southeast village
+rowHouse(scene, 9, 28.5, 4.5, 4.5, 3, true, 0, true);
+rowHouse(scene, 24, 28.5, 5, 4.5, 0, true, 0, true);
+rowHouse(scene, 33, 28, 4.5, 4, 1, true, 0, true);
+rowHouse(scene, 47, 25, 4.5, 4.5, 4, true, -0.5, true);
+rowHouse(scene, 18, 20, 4, 4.5, 2, true, 0, true);
+rowHouse(scene, 62, 12, 4.5, 4, 1, false, 0, true);
+rowHouse(scene, -24, 21, 4.5, 4.5, 0, true, 0, true);
+rowHouse(scene, -16, 21, 4, 4.5, 3, true, 0, true);
+rowHouse(scene, -18, 28, 4.5, 4.5, 1, true, 0, true);
+// south of South Road
+rowHouse(scene, 14, 52, 4.5, 4.5, 2, true, 0, true);
+rowHouse(scene, 25, 52, 5, 4.5, 4, true, 0, true);
+rowHouse(scene, 37, 55, 4.5, 4.5, 0, true, 0, true);
+rowHouse(scene, 16, 62, 4, 4.5, 3, true, 0, true);
+// around the south roundabout, angled towards the ring
+rowHouse(scene, -12, 56, 4.5, 4, 1, false, 1.89, true);
+rowHouse(scene, -2, 64.5, 4, 4.5, 0, false, 0.2, true);
+rowHouse(scene, 12.5, 58, 4.5, 4, 4, false, -2.11, true);
+// west-bank cottages, fronts towards the river
+rowHouse(scene, -44.5, 12, 4, 4, 2, false, 1.57, true);
+rowHouse(scene, -44.5, 25, 4.5, 4, 3, false, 1.57, true);
+rowHouse(scene, -44.5, 33, 4, 4.5, 1, false, 1.57, true);
+// east row along the post office
+rowHouse(scene, 34, -13, 4.5, 4.5, 0, false, 0, true);
+rowHouse(scene, 42, -13, 4, 4.5, 3, false, 0, true);
+}
+
+/** Kerbside parked cars — never on the sidewalk paving. */
+function buildParkedCars(scene) {
+// parked cars — kerbside on the carriageway edge, never on the sidewalk
+// paving (the old z=33 / z=46 spots sat on the South Road walks)
+parkedCar(scene, 12.5, 37.3, '#e8e8e0');
+parkedCar(scene, 28, 37.3, '#b03030');
+parkedCar(scene, 36.5, 37.3, '#e8e8e0');
+parkedCar(scene, 52.5, 25, '#4080a0');
+parkedCar(scene, 18, 42.7, '#e8e8e0');
+parkedCar(scene, 28, 42.7, '#b03030');
+parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
+}
+
+/** Bike repair shop on the grass beside Station Rd, facade yawed
+towards the sidewalk, with its own oriented collider. */
+function buildBikeRepairShop(scene) {
+// Bike repair shop: moved off the Station Rd sidewalk onto the grass
+// beside it and yawed so the facade (with door, sign and bikes) faces
+// the sidewalk; a service pole next door feeds its power drop
+{
+  const bx = -10.9, bz = 20.5, RY = -Math.PI / 2;
+  const g = new THREE.Group();
+  g.position.set(bx, 0, bz);
+  g.rotation.y = RY;
+  B(g, 4, 2.4, 3.5, M('plaster', 1, 1), 0, 1.2, 0);
+  prismRoof(g, 4.5, 4, 1.3, M('corrugated', 2, 1), 0, 2.4, 0);
+  // door on the facade (local -Z), east end
+  B(g, 1.0, 2.1, 0.1, flatMat('#3a2a1a'), 1.1, 1.05, -1.76);
+  B(g, 0.8, 1.9, 0.12, flatMat('#6a4a2a'), 1.1, 0.95, -1.72);
+  B(g, 0.07, 0.07, 0.18, flatMat('#d8b26a'), 1.38, 1.0, -1.7);
+  const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
+    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BIKE REPAIR', '#3a4a5a', '#ffe9b0', 128, 24, 13) }));
+  bikeSign.position.set(0, 2.0, -1.8); g.add(bikeSign);
+  for (let i = 0; i < 2; i++) {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 10), flatMat('#222'));
+    wheel.position.set(-1.4 + i * 1.2, 0.3, -2.2);
+    g.add(wheel);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), flatMat(i ? '#c06020' : '#3070b0'));
+    frame.position.set(-1.4 + i * 1.2, 0.5, -2.2);
+    g.add(frame);
+  }
+  scene.add(g);
+  // oriented collider for the rotated footprint
+  scene.userData.colliders.push({ obb: true, ox: bx, oz: bz, hw: 2, hd: 1.75,
+    cos: Math.cos(RY), sin: Math.sin(RY) });
+  mapRect(bx, bz, 3.5, 4, '#90a0b0', 'Bike Repair');
+  // front door on the facade (local +X side after the yaw): step inside
+  addTownDoor(scene, -8.6, 21.6, 'ENTER BIKE SHOP', 'bikeshop', 0, 4.2, 0);
+}
+}
+
+/** Low-poly mountain ring on the horizon plus closer foothills. */
+function buildHorizonHills(scene) {
+// --- Hills ringing the town (ref: low-poly mountains on the horizon) ---
+hill(scene, -10, -125, 38, 30, 0); hill(scene, 35, -118, 30, 24, 1);
+hill(scene, -55, -115, 26, 20, 2); hill(scene, 85, -85, 30, 22, 0);
+hill(scene, 120, -20, 34, 26, 1);  hill(scene, 115, 45, 28, 20, 2);
+hill(scene, 70, 95, 32, 22, 0);    hill(scene, 5, 120, 36, 26, 1);
+hill(scene, -65, 110, 28, 20, 2);  hill(scene, -115, 55, 30, 22, 0);
+hill(scene, -120, -30, 34, 26, 1); hill(scene, -112, -84, 26, 18, 2); // west of the rail corridor
+// a couple of closer foothills behind the shrine & paddies
+hill(scene, 40, -80, 18, 12, 1); hill(scene, -97, 35, 15, 10, 0); // west of the rail corridor
+}
+
+/** Hand-placed scattered trees (tree() skips pavement spots). */
+function scatterTownTrees(scene) {
+// --- Trees, poles, lamps ---
+// scattered trees — kept off roads, sidewalks, water and the paddies
+[[-30, -8], [-12, -20], [12, -11], [-44, 14], [18, 10], [30, 10], [-45, 11], [-58, -24],
+ [20, -30], [35, -25], [-15, 24], [24, 24], [44, 22], [-46, -50], [11, -50], [20, -58],
+ [-60, 10], [52, -11], [-30, 36], [40, 38]].forEach(([tx, tz], i) => tree(scene, tx, tz, 0.9 + (i % 3) * 0.25));
+}
+
+/** Seeded forest scatter against the mountains plus the invisible
+boundary wall at the forest edge. */
+function buildForestRing(scene) {
+// --- Forest ring against the mountains + invisible boundary wall ---
+{
+  const inBand = (x, z) => {
+    const m = Math.max(Math.abs(x), Math.abs(z));
+    return m > 50 && m < 80;
+  };
+  const blocked = (x, z) =>
+    Math.abs(x + 78) <= 3.5 ||                       // rail corridor: no trees on the tracks
+    Math.hypot(x + 70, z + 35) < 20 ||               // station grounds
+    (x > -75 && x < -43 && z > -92 && z < -52) ||    // west rice paddy
+    (x > 23 && x < 67 && z > -62 && z < -28) ||      // east rice paddy
+    Math.hypot(x - 15, z + 64) < 14 ||               // shrine precinct
+    (Math.abs(z) <= 9.5 && x <= -40 && x >= -80) ||  // Cafe St bridge approach + West Rd ring
+    (Math.abs(x + 56) <= 9.5 && z <= 52 && z >= -52) || // West Road
+    (Math.abs(z - 40) <= 8 && x <= 56 && x >= -30) ||  // South Road
+    (Math.abs(z + 30) <= 7 && x <= 8 && x >= -30) ||   // North Lane
+    (Math.abs(x) <= 9.5 && z <= -60) ||                // Station Rd north end + ring
+    (Math.abs(x) <= 9.5 && z >= 42) ||                 // Station Rd south end + ring
+    (Math.abs(x - 15) <= 4 && z <= -4) ||            // shrine path
+    (Math.abs(x) <= 9.5 && Math.abs(z) >= 40) ||     // Station Rd beyond town
+    (Math.abs(z) <= 9.5 && x >= 38) ||               // Cafe St east beyond town
+    Math.abs(x + 35) <= 8;                           // river corridor
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let gx = -80; gx <= 80; gx += 4.5) {
+    for (let gz = -80; gz <= 80; gz += 4.5) {
+      const x = gx + (rnd() - 0.5) * 4, z = gz + (rnd() - 0.5) * 4;
+      if (!inBand(x, z) || blocked(x, z)) continue;
+      if (rnd() < 0.25) continue; // thin out a little so it reads as woods, not a wall
+      if (rnd() < 0.55) pine(scene, x, z, 1.2 + rnd() * 1.0);
+      else tree(scene, x, z, 1.2 + rnd() * 0.9);
+    }
+  }
+  // invisible wall at the forest edge: the rails run through the forest to
+  // the map edge, but the player can never follow them out of the town
+  solid(scene, 176, 1, 0, -84); solid(scene, 176, 1, 0, 84);
+  solid(scene, 1, 176, -84, 0); solid(scene, 1, 176, 84, 0);
+}
+}
+
+/** Safety net: drop any scattered tree that landed on a carriageway,
+roundabout ring or building footprint. */
+function pruneTreesOnBuiltAreas(scene) {
+// Safety net: drop any tree that ended up on a carriageway, a roundabout
+// ring, or inside a building footprint (forest scatter vs. the house list)
+{
+  const roadRects = [
+    [-68, 65, -4, 4], [-4, 4, -72, 52], [-60, -52, -43, 43],
+    [-26, 4, -34, -26], [-26, 46, 36, 44], [-43, -27, -8.8, 8.8],
+  ];
+  const ringPos = [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]];
+  const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station', 'Bike Repair'];
+  const bldRects = World.mapRects.filter((r) => r.c === '#a89878' || bldNames.includes(r.label));
+  bldRects.push({ x: 15, z: -68, w: 6, d: 5 }); // shrine honden only — the precinct pines stay
+  for (const t of World.trees || []) {
+    // margins approximate the canopy radius so foliage can't overhang either
+    const bad = roadRects.some(([x1, x2, z1, z2]) => t.x > x1 - 1.2 && t.x < x2 + 1.2
+                          && t.z > z1 - 1.2 && t.z < z2 + 1.2)
+      || ringPos.some(([rx, rz]) => Math.hypot(t.x - rx, t.z - rz) < 9.5)
+      || bldRects.some((r) => t.x > r.x - r.w / 2 - 1.5 && t.x < r.x + r.w / 2 + 1.5
+                          && t.z > r.z - r.d / 2 - 1.5 && t.z < r.z + r.d / 2 + 1.5);
+    if (bad) {
+      for (const m of t.meshes) scene.remove(m);
+      scene.userData.colliders.splice(t.c0, t.c1 - t.c0);
+    }
+  }
+}
+}
+
+/** Power poles, one sagging service drop per building, and the
+street lamps (their bulbs are driven by the day/night cycle). */
+function buildPowerGridAndLamps(scene) {
+// power poles: along the Cafe St verge, and on the Station Rd shoulder —
+// never in the carriageway; wires chain within each run only
+// lead pole stands by the station forecourt (West Road east sidewalk) so
+// the station's own drop is a short span instead of a 65 m line
+// (pole spots kept clear of doorways: the old (24,5) pole stood exactly on
+// the Mart's doorstep and (-24,5) crowded the Sento door approach)
+const cafePoles = [[-50, -30], [-40, 5], [-20, 5], [-8, 5], [8, 5], [19, 5], [40, 5], [56, 5]];
+cafePoles.forEach(([px, pz], i) => powerPole(scene, px, pz, cafePoles[i + 1]));
+const stPoles = [[5.2, -46], [5.2, -30], [5.2, -14], [5.2, 16], [5.2, 32]];
+stPoles.forEach(([px, pz], i) => powerPole(scene, px, pz, stPoles[i + 1]));
+// service pole for the bike repair shop (kept out of the sidewalk)
+powerPole(scene, -13.6, 20.5);
+// service drops: exactly ONE wire per building — from the closest pole to
+// the roof ridge, sagging like a real catenary. A building never gets a
+// second drop, and no building is left unconnected.
+const wireM = new THREE.LineBasicMaterial({ color: '#222222' });
+const poles = [...cafePoles, ...stPoles];
+const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.2, 'Sento': 5.6, 'Post Office': 5.4,
+  'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4, 'Bike Repair': 3.7 };
+for (const r of World.mapRects) {
+  const h = r.c === '#a89878' ? 4.6 : bhOf[r.label];
+  if (!h) continue;
+  let px = poles[0][0], pz = poles[0][1], bd = Infinity;
+  for (const [qx, qz] of poles) {
+    const d = (qx - r.x) ** 2 + (qz - r.z) ** 2;
+    if (d < bd) { bd = d; px = qx; pz = qz; }
+  }
+  const span = Math.sqrt(bd);
+  const sag = 0.6 + span * 0.03;
+  const pts = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    pts.push(new THREE.Vector3(
+      px + (r.x - px) * t,
+      6.2 + (h - 6.2) * t - sag * 4 * t * (1 - t),
+      pz + (r.z - pz) * t));
+  }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
+}
+[[-18, 5.2], [14, 5.2], [-45, 5.2], [36, -5.2],   // Cafe St sidewalks
+ [4.9, -20], [4.9, 20], [4.9, -44], [-4.9, 30]    // Station Rd sidewalks
+].forEach(([lx, lz]) => streetLamp(scene, lx, lz));
+}
+
+/** Benches, bins, no-entry signs and the town name signpost. */
+function buildStreetFurniture(scene) {
+// street furniture on the sidewalks
+bench(scene, -18, 4.9); bench(scene, 12, 4.9);
+trashBin(scene, 7.0, 4.8); trashBin(scene, 7.6, 4.8, '#4a6a8a');
+// cafe-front bins: shifted west, clear of the walkway up to the cafe door
+trashBin(scene, -18.2, -4.8); trashBin(scene, -17.6, -4.8, '#4a6a8a'); // clear of the cafe vending machine
+// no-entry signs tucked into the sidewalk corners of the crossroads
+// faces point down the Cafe St approaches they guard (east sign faces
+// east, west sign faces west)
+roadSign(scene, 4.4, 4.4, Math.PI / 2); roadSign(scene, -4.4, -4.4, -Math.PI / 2);
+
+// town name signpost at crossroads
+const sp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.48, 0.1),
+  new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI-CHO', '#2a5a8a', '#ffffff', 130, 26, 14) }));
+sp.position.set(4.9, 1.84, -4.9); scene.add(sp); // NE sidewalk corner, board on top of the post
+B(scene, 0.12, 1.6, 0.12, M('wood', 1, 1), 4.9, 0.8, -4.9);
+// the signpost is solid: post and board share one full-height footprint,
+// so nobody walks through (or bike-clips under) the town name
+solid(scene, 2.4, 0.3, 4.9, -4.9);
+}
+
 
 // small steam particle system (sento, etc.)
 function makeSteam(scene, x, y, z, count = 12, size = 0.6) {
@@ -3630,6 +3742,10 @@ const NPC_DEFS = [
             apron: '#6a4a2e', shortSleeves: true, gloves: '#5a5a64', idle: 'polish' } },
 ];
 
+/** Assemble a full low-poly NPC figure from an NPC_DEFS entry. Outfit
+    layers are chosen by def.look.*; returns a Group whose
+    userData.limbs = { arms, legs, head } drives the idle animation and
+    userData.torso (standard outfits only) is kept for future use. */
 function makeNPCMesh(def) {
   const look = def.look || {};
   const g = new THREE.Group();
@@ -3638,131 +3754,154 @@ function makeNPCMesh(def) {
   const pantsM = flatMat(look.pants || def.shirt);
   const arms = [], legs = [];
 
-  if (look.kimono) {
-    // Grandma: floor-length kimono robe, wide sleeves, obi belt, geta
-    const robe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.02, 0.34), shirtM);
-    robe.position.y = 0.61;
-    const hem = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.38), flatMat(look.shoes));
-    hem.position.y = 0.1;
-    const obi = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.15, 0.37), flatMat(look.obi));
-    obi.position.y = 0.94;
-    const obiKnot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.06), flatMat(look.obi));
-    obiKnot.position.set(0, 0.94, -0.2);
-    g.add(robe, hem, obi, obiKnot);
-    // crossed collar: two thin angled strips meeting at the chest
-    [-1, 1].forEach((s) => {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.03), flatMat(look.collar));
-      col.position.set(s * 0.07, 1.18, 0.17);
-      col.rotation.z = s * 0.35;
-      g.add(col);
-    });
-    // wide hanging kimono sleeves on pivots (so they sway with the idle)
-    [-0.31, 0.31].forEach((ox) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(ox, 1.26, 0);
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.18), shirtM);
-      sleeve.position.y = -0.22;
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), skin);
-      hand.position.y = -0.5;
-      pivot.add(sleeve, hand);
-      g.add(pivot); arms.push(pivot);
-    });
-  } else {
-    // legs (pivot groups at the hip, like the player)
-    [-0.13, 0.13].forEach((ox) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(ox, 0.82, 0);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.68, 0.19), pantsM);
-      leg.position.y = -0.36;
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.26), flatMat(look.shoes || '#2a2a2a'));
-      shoe.position.set(0, -0.765, 0.03);
-      pivot.add(leg, shoe);
-      g.add(pivot); legs.push(pivot);
-    });
-    // torso (jacket / uniform shirt) + optional skirt or coat skirt
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.28), shirtM);
-    torso.position.y = 1.08;
-    g.add(torso);
-    g.userData.torso = torso;
-    if (look.skirt) {
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.32), flatMat(look.skirt));
-      skirt.position.y = 0.7;
-      g.add(skirt);
-    }
-    if (look.coat) { // stationmaster's longer uniform coat
-      const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.32), shirtM);
-      coat.position.y = 0.72;
-      g.add(coat);
-    }
-    if (look.apron) { // master's cafe apron: front panel + waist tie + neck strap
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.66, 0.04), flatMat(look.apron));
-      panel.position.set(0, 0.92, 0.16);
-      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.32), flatMat(look.apron));
-      tie.position.y = 1.0;
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.03), flatMat(look.apron));
-      strap.position.set(0, 1.38, 0.1);
-      g.add(panel, tie, strap);
-    }
-    if (look.shirtPanel) { // visible dress-shirt strip + tie under the jacket
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.03), flatMat(look.shirtPanel));
-      panel.position.set(0, 1.16, 0.15);
-      g.add(panel);
-    }
-    if (look.tie) {
-      const knot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.03), flatMat(look.tie));
-      knot.position.set(0, 1.3, 0.16);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.03), flatMat(look.tie));
-      blade.position.set(0, 1.13, 0.16);
-      g.add(knot, blade);
-    }
-    if (look.buttons) { // gold uniform buttons
-      [1.2, 1.06].forEach((y) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.03), flatMat(look.buttons));
-        b.position.set(0.09, y, 0.15);
-        g.add(b);
-      });
-    }
-    if (look.tag) { // clerk name badge
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), flatMat('#f0f0e8'));
-      tag.position.set(-0.12, 1.2, 0.15);
-      g.add(tag);
-    }
-    // arms (pivot at shoulder; short sleeves expose skin forearms)
-    [-0.3, 0.3].forEach((ox) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(ox, 1.28, 0);
-      if (look.shortSleeves) {
-        const sl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.14), shirtM);
-        sl.position.y = -0.08;
-        const fore = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.11), skin);
-        fore.position.y = -0.26;
-        pivot.add(sl, fore);
-      } else {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.13), shirtM);
-        arm.position.y = -0.17;
-        pivot.add(arm);
-      }
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1),
-        flatMat(look.gloves || '#e8b890'));
-      hand.position.y = -0.42;
-      pivot.add(hand);
-      if (look.armband && ox < 0) { // attendant's white armband
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.15), flatMat('#f0f0e8'));
-        band.position.y = -0.1;
-        pivot.add(band);
-      }
-      if (look.kaban && ox > 0) { // commuter's leather briefcase, swings with the arm
-        const kaban = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.09), flatMat(look.kaban));
-        kaban.position.set(0, -0.62, 0.02);
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.04), flatMat('#3a2a18'));
-        handle.position.set(0, -0.49, 0.02);
-        pivot.add(kaban, handle);
-      }
-      g.add(pivot); arms.push(pivot);
+  if (look.kimono) addKimonoOutfit(g, look, shirtM, skin, arms);
+  else addStandardOutfit(g, look, shirtM, pantsM, skin, arms, legs);
+
+  const head = buildNpcHead(look, skin);
+  g.add(head);
+  addNpcHeadwear(g, look, def);
+
+  g.userData.id = def.id;
+  g.userData.limbs = { arms, legs, head };
+  castShadowsTree(g);
+  return g;
+}
+
+/** Grandma: floor-length kimono robe, wide sleeves on swaying pivots,
+    obi belt, crossed collar and geta. Kimono figures have no separate
+    legs — the robe is the silhouette. */
+function addKimonoOutfit(g, look, shirtM, skin, arms) {
+  const robe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.02, 0.34), shirtM);
+  robe.position.y = 0.61;
+  const hem = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.38), flatMat(look.shoes));
+  hem.position.y = 0.1;
+  const obi = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.15, 0.37), flatMat(look.obi));
+  obi.position.y = 0.94;
+  const obiKnot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.06), flatMat(look.obi));
+  obiKnot.position.set(0, 0.94, -0.2);
+  g.add(robe, hem, obi, obiKnot);
+  // crossed collar: two thin angled strips meeting at the chest
+  [-1, 1].forEach((s) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.03), flatMat(look.collar));
+    col.position.set(s * 0.07, 1.18, 0.17);
+    col.rotation.z = s * 0.35;
+    g.add(col);
+  });
+  // wide hanging kimono sleeves on pivots (so they sway with the idle)
+  [-0.31, 0.31].forEach((ox) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 1.26, 0);
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.18), shirtM);
+    sleeve.position.y = -0.22;
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), skin);
+    hand.position.y = -0.5;
+    pivot.add(sleeve, hand);
+    g.add(pivot); arms.push(pivot);
+  });
+}
+
+/** Every non-kimono outfit: legs, torso, and the layered look.* extras
+    (skirt, coat, apron, shirt panel, tie, buttons, name tag) plus arms
+    with optional short sleeves, gloves, armband and briefcase. */
+function addStandardOutfit(g, look, shirtM, pantsM, skin, arms, legs) {
+  // legs (pivot groups at the hip, like the player)
+  [-0.13, 0.13].forEach((ox) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 0.82, 0);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.68, 0.19), pantsM);
+    leg.position.y = -0.36;
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.26), flatMat(look.shoes || '#2a2a2a'));
+    shoe.position.set(0, -0.765, 0.03);
+    pivot.add(leg, shoe);
+    g.add(pivot); legs.push(pivot);
+  });
+  // torso (jacket / uniform shirt) + optional skirt or coat skirt
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.28), shirtM);
+  torso.position.y = 1.08;
+  g.add(torso);
+  g.userData.torso = torso;
+  if (look.skirt) {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.32), flatMat(look.skirt));
+    skirt.position.y = 0.7;
+    g.add(skirt);
+  }
+  if (look.coat) { // stationmaster's longer uniform coat
+    const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.32), shirtM);
+    coat.position.y = 0.72;
+    g.add(coat);
+  }
+  if (look.apron) { // master's cafe apron: front panel + waist tie + neck strap
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.66, 0.04), flatMat(look.apron));
+    panel.position.set(0, 0.92, 0.16);
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.32), flatMat(look.apron));
+    tie.position.y = 1.0;
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.03), flatMat(look.apron));
+    strap.position.set(0, 1.38, 0.1);
+    g.add(panel, tie, strap);
+  }
+  if (look.shirtPanel) { // visible dress-shirt strip + tie under the jacket
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.03), flatMat(look.shirtPanel));
+    panel.position.set(0, 1.16, 0.15);
+    g.add(panel);
+  }
+  if (look.tie) {
+    const knot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.03), flatMat(look.tie));
+    knot.position.set(0, 1.3, 0.16);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.03), flatMat(look.tie));
+    blade.position.set(0, 1.13, 0.16);
+    g.add(knot, blade);
+  }
+  if (look.buttons) { // gold uniform buttons
+    [1.2, 1.06].forEach((y) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.03), flatMat(look.buttons));
+      b.position.set(0.09, y, 0.15);
+      g.add(b);
     });
   }
+  if (look.tag) { // clerk name badge
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), flatMat('#f0f0e8'));
+    tag.position.set(-0.12, 1.2, 0.15);
+    g.add(tag);
+  }
+  // arms (pivot at shoulder; short sleeves expose skin forearms)
+  [-0.3, 0.3].forEach((ox) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 1.28, 0);
+    if (look.shortSleeves) {
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.14), shirtM);
+      sl.position.y = -0.08;
+      const fore = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.11), skin);
+      fore.position.y = -0.26;
+      pivot.add(sl, fore);
+    } else {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.13), shirtM);
+      arm.position.y = -0.17;
+      pivot.add(arm);
+    }
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1),
+      flatMat(look.gloves || '#e8b890'));
+    hand.position.y = -0.42;
+    pivot.add(hand);
+    if (look.armband && ox < 0) { // attendant's white armband
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.15), flatMat('#f0f0e8'));
+      band.position.y = -0.1;
+      pivot.add(band);
+    }
+    if (look.kaban && ox > 0) { // commuter's leather briefcase, swings with the arm
+      const kaban = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.09), flatMat(look.kaban));
+      kaban.position.set(0, -0.62, 0.02);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.04), flatMat('#3a2a18'));
+      handle.position.set(0, -0.49, 0.02);
+      pivot.add(kaban, handle);
+    }
+    g.add(pivot); arms.push(pivot);
+  });
+}
 
-  // head (box, like the player) with hair parented so it turns with the head
+/** Head (box, like the player) with hair parented so it turns with the
+    head. look.hairStyle picks short / bun / manbun; anything else (e.g.
+    'slick') is the top cap only. Returns the head Group. */
+function buildNpcHead(look, skin) {
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.28), skin);
   head.position.y = 1.52;
   const hairM = flatMat(look.hair || '#3a3a3a');
@@ -3792,9 +3931,12 @@ function makeNPCMesh(def) {
     mo.position.set(0, -0.07, 0.15);
     head.add(mo);
   }
-  g.add(head);
+  return head;
+}
 
-  // headwear, styled per job (all keep the old def.hat palette)
+/** Headwear styled per job; all variants keep the old def.hat palette.
+    Unknown hats fall back to the simple cylinder hat. */
+function addNpcHeadwear(g, look, def) {
   if (look.cap === 'skull') { // master's white skullcap
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.1, 8), flatMat(def.hat));
     cap.position.y = 1.74;
@@ -3830,11 +3972,6 @@ function makeNPCMesh(def) {
     hat.position.y = 1.72;
     g.add(hat);
   }
-
-  g.userData.id = def.id;
-  g.userData.limbs = { arms, legs, head };
-  castShadowsTree(g);
-  return g;
 }
 
 const NPCs = {};
@@ -4070,210 +4207,258 @@ function switchScene(name, sx, sz, sr, sy) {
   AudioSynth.doorOpen();
 }
 
-/* ---------- Player update: movement, animation, footsteps ---------- */
-function updatePlayer(dt) {
-  if (UI.Debug.open) return; // the debug menu is modal — freeze the player
-  const scene = currentScene;
-  const outdoor = World.scenes[currentSceneName].outdoor;
+/* ---------- Player update: movement, animation, footsteps ----------
+   One frame of player simulation, in a fixed order that matters:
+   input -> bike toggle / stance -> movement -> collisions (may trigger a
+   wipeout) -> body animation -> ground height -> ambience mix. The crash
+   state overrides both the movement and the animation phases. */
 
-  // input vector relative to camera yaw
+/* Bike handling tuning. Speed hierarchy (see BIKE_GEAR_* above):
+   walk 4.0 < sprint 5.0 < cruise 10.0 < high gear 15.0. */
+const BIKE_TANK_STEER_RATE = 2.5;       // rad/s of heading swing at full steer input
+const BIKE_BASE_TOP_SPEED = 10.0;       // base-gear top speed
+const BIKE_BASE_COAST_FRICTION = 20.0;  // coasting decel: 10/20 -> base gear scrubs to a halt in 0.5 s
+const BIKE_HIGH_GEAR_COAST_FRICTION = BIKE_GEAR_HIGH; // 15/15 -> high gear takes a full second
+const BIKE_STRAIGHT_ENGAGE_SECONDS = 1; // clean straight-line time before high gear engages
+const BIKE_STEER_LOAD_BLEED_RATE = 0.6; // high-gear steering load bled off per second while straight
+const BIKE_THROTTLE_ACCEL = 7.0;
+const BIKE_BRAKE_DECEL = 11.0;
+const BIKE_REVERSE_ACCEL = 4.2;
+const BIKE_REVERSE_MAX_SPEED = 5.5;     // reverse caps at 5.5 m/s backwards
+const BIKE_MIN_ROLL_SPEED = 0.5;        // below this the bike counts as standing still (brake/reverse switch, straight-line engage)
+const BIKE_SKID_SMOKE_MIN_SPEED = 2.5;  // skid smoke only shows above this speed
+const CRASH_MOMENTUM_DECAY_RATE = 3.4;  // exponential decay of the wipeout slide, per second
+const HIGH_GEAR_FORWARD_LEAN = 0.38;    // rider crouch (upper-body pitch) while in high gear
+const WALK_STEP_LENGTH = 1.2;           // metres of travel between footstep sounds
+const IDLE_LIMB_DAMPING = 0.85;         // per-frame decay of limb swing while standing still
+
+/** Keyboard state -> grid input: ix and iz in {-1, 0, 1} (iz -1 = forward).
+    Rebindable action keys and raw arrow keys are both accepted. */
+function readMovementInput() {
   let ix = 0, iz = 0;
   if (down('forward') || Keys['ArrowUp']) iz -= 1;
   if (down('back') || Keys['ArrowDown']) iz += 1;
   if (down('left') || Keys['ArrowLeft']) ix -= 1;
   if (down('right') || Keys['ArrowRight']) ix += 1;
-  const hasInput = (ix !== 0 || iz !== 0);
+  return { ix, iz, hasInput: ix !== 0 || iz !== 0 };
+}
 
-  // bike: SPACE TOGGLES it on/off (rising edge only — holding the key
-  // down never spam-mounts). No stamina bar — the bike has no limits.
-  // Indoors there is no bike: mounting is refused and entering dismounts.
+/** SPACE toggles the bike on a rising edge only — holding the key down
+    never spam-mounts. Indoors there is no bike: mounting is refused and
+    entering dismounts (handled by switchScene). Hopping off at speed is
+    forbidden; the rider must first roll at or below the sprint speed. */
+function handleBikeToggle(outdoor) {
   const wantBike = !!Keys['Space'];
   if (wantBike && !Player.bikeHeld) {
     if (Player.onBike) {
-      // hopping off at speed is forbidden — roll below the sprint first
       if (Math.abs(Bike.vel) <= SPRINT_SPEED) dismountBike();
       else UI.toast('Too fast to hop off — slow down!', '');
     } else if (outdoor) mountBike();
   }
   Player.bikeHeld = wantBike;
+}
 
-  // SHIFT sprints at 25% over the walk (4.0 → 5.0) — and no stamina gates it.
-  // The bike (10.0 base, 15.0 in high gear) tops both.
-  const sprinting = !Player.onBike && !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
-  const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
-
-  // high gear winds the rider into a forward crouch; every other state eases
-  // the upper body back upright
-  const leanTarget = (Player.onBike && Bike.gear === 'high') ? 0.38 : 0;
+/** High gear winds the rider into a forward crouch; every other state
+    eases the upper body back upright. */
+function updateUpperBodyLean(dt) {
+  const leanTarget = (Player.onBike && Bike.gear === 'high') ? HIGH_GEAR_FORWARD_LEAN : 0;
   const upperM = Player.mesh.userData.upper;
   upperM.rotation.x += (leanTarget - upperM.rotation.x) * Math.min(1, dt * 6);
+}
 
-  if (Bike.crash) {
-    // WIPEOUT ragdoll: rider and bike slide on their own decaying momentum
-    // while the animation section below tumbles them
-    const c = Bike.crash;
-    c.t += dt;
-    const dec = Math.max(0, 1 - 3.4 * dt);
-    c.px *= dec; c.pz *= dec;
-    Player.mesh.position.x += c.px * dt;
-    Player.mesh.position.z += c.pz * dt;
-    c.bx *= dec; c.bz *= dec;
-    c.bikePos.x += c.bx * dt;
-    c.bikePos.z += c.bz * dt;
-    Player.speed = Math.hypot(c.px, c.pz);
-    if (c.t >= c.dur) endCrash();
-  } else if (Player.onBike) {
-    // TANK CONTROLS + momentum: A/D swing the heading; W winds the speed
-    // up gradually, S brakes (then reverses); let off and the bike SLIDES
-    // to a stop, puffing tire smoke while it skids. On foot the normal
-    // camera-relative scheme below applies instead.
-    if (hasInput) Player.facing += -ix * 2.5 * dt; // A steers left, D steers right
-    // high gear: one clean second of straight-line riding wind the bike into
-    // a taller ratio; once engaged it REMAINS until the rider turns too fast
-    if (Bike.gear !== 'high') {
-      if (ix === 0 && Bike.vel > 0.5) {
-        Bike.straightFor += dt;
-        if (Bike.straightFor >= 1) Bike.gear = 'high';
-      } else {
-        Bike.straightFor = 0;
-      }
+/** Wipeout physics: rider and bike slide on their own decaying momentum
+    while the animation section tumbles them; the crash ends (rider stands,
+    bike despawns) once its duration elapses. */
+function slideCrashMomentum(dt) {
+  const c = Bike.crash;
+  c.t += dt;
+  const decay = Math.max(0, 1 - CRASH_MOMENTUM_DECAY_RATE * dt);
+  c.px *= decay; c.pz *= decay;
+  Player.mesh.position.x += c.px * dt;
+  Player.mesh.position.z += c.pz * dt;
+  c.bx *= decay; c.bz *= decay;
+  c.bikePos.x += c.bx * dt;
+  c.bikePos.z += c.bz * dt;
+  Player.speed = Math.hypot(c.px, c.pz);
+  if (c.t >= c.dur) endCrash();
+}
+
+/** Gear state machine: one clean second of straight-line riding winds the
+    bike into 'high'; once engaged it remains until sustained steering load
+    drops it back. Small corrections bleed the load off — only genuine big
+    turns downshift. */
+function updateBikeGearState(dt, ix) {
+  if (Bike.gear !== 'high') {
+    if (ix === 0 && Bike.vel > BIKE_MIN_ROLL_SPEED) {
+      Bike.straightFor += dt;
+      if (Bike.straightFor >= BIKE_STRAIGHT_ENGAGE_SECONDS) Bike.gear = 'high';
     } else {
-      // steering load accumulates while in high gear and BLEEDS OFF when the
-      // bars are straight: little corrections here and there never drop it —
-      // only genuine big turns do
-      Bike.steerLoad = ix === 0 ? Math.max(0, Bike.steerLoad - 0.6 * dt)
-                                : Bike.steerLoad + Math.abs(ix) * dt;
-      if (Bike.steerLoad > BIKE_GEAR_STEER_LOAD) {
-        Bike.gear = 'base';
-        Bike.steerLoad = 0;
-        Bike.straightFor = 0;
-      }
+      Bike.straightFor = 0;
     }
-    const bikeTop = Bike.gear === 'high' ? BIKE_GEAR_HIGH : 10.0;
-    // coasting friction scales with the gear: base scrubs to a halt in half a
-    // second (10 / 20), high gear takes a full second (15 / 15)
-    const coastFriction = Bike.gear === 'high' ? BIKE_GEAR_HIGH : 20.0;
-    if (iz < 0) Bike.vel = Math.min(bikeTop, Bike.vel + 7.0 * dt); // throttle
-    else if (iz > 0) {
-      if (Bike.vel > 0.5) Bike.vel = Math.max(0, Bike.vel - 11.0 * dt); // brake
-      else Bike.vel = Math.max(-5.5, Bike.vel - 4.2 * dt);              // reverse
-    } else {
-      const drop = coastFriction * dt;
-      Bike.vel = Math.abs(Bike.vel) <= drop ? 0 : Bike.vel - Math.sign(Bike.vel) * drop;
-    }
-    Player.mesh.position.x += Math.sin(Player.facing) * Bike.vel * dt;
-    Player.mesh.position.z += Math.cos(Player.facing) * Bike.vel * dt;
-    Player.speed = Math.abs(Bike.vel);
-    Player.mesh.rotation.y = Player.facing;
-    // skid smoke off the rear wheel when coasting or braking at speed
-    const skidding = Math.abs(Bike.vel) > 2.5 && (iz === 0 || (iz > 0 && Bike.vel > 0.5));
-    if (skidding) {
-      const bx = -Math.sin(Player.facing), bz = -Math.cos(Player.facing);
-      BikeSmoke.emit(Player.mesh.position.x + bx * 0.5, Player.baseY + 0.12,
-        Player.mesh.position.z + bz * 0.5, bx, bz, dt);
-    }
-    BikeSmoke.update(dt);
-  } else if (hasInput) {
-    // rotate input by camera yaw (camera looks from behind)
-    // camera forward on XZ: (-sin(yaw), -cos(yaw)) since cam sits behind at +yaw
-    const fwdX = -Math.sin(Cam.yaw), fwdZ = -Math.cos(Cam.yaw);
-    const rightX = -fwdZ, rightZ = fwdX;
-    let mx = fwdX * -iz + rightX * ix;
-    let mz = fwdZ * -iz + rightZ * ix;
-    const len = Math.hypot(mx, mz);
-    mx /= len; mz /= len;
-    Player.mesh.position.x += mx * maxSpeed * dt;
-    Player.mesh.position.z += mz * maxSpeed * dt;
-    Player.speed = maxSpeed;
-    Player.facing = lerpAngle(Player.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0001, dt));
-    Player.mesh.rotation.y = Player.facing;
   } else {
-    Player.speed = 0;
+    Bike.steerLoad = ix === 0
+      ? Math.max(0, Bike.steerLoad - BIKE_STEER_LOAD_BLEED_RATE * dt)
+      : Bike.steerLoad + Math.abs(ix) * dt;
+    if (Bike.steerLoad > BIKE_GEAR_STEER_LOAD) {
+      Bike.gear = 'base';
+      Bike.steerLoad = 0;
+      Bike.straightFor = 0;
+    }
   }
+}
 
-  // collisions
-  const hit = resolveCollisions(scene, Player.mesh.position, Player.radius);
-  // clipping anything at over sprint speed ends in a ragdoll wipeout
-  if (hit && Player.onBike && !Bike.crash && Math.abs(Bike.vel) > SPRINT_SPEED) startCrash();
+/** Throttle / brake / reverse / coast on the bike's longitudinal speed. */
+function applyBikeThrottle(dt, iz) {
+  const inHighGear = Bike.gear === 'high';
+  const topSpeed = inHighGear ? BIKE_GEAR_HIGH : BIKE_BASE_TOP_SPEED;
+  const coastFriction = inHighGear ? BIKE_HIGH_GEAR_COAST_FRICTION : BIKE_BASE_COAST_FRICTION;
+  if (iz < 0) Bike.vel = Math.min(topSpeed, Bike.vel + BIKE_THROTTLE_ACCEL * dt); // throttle
+  else if (iz > 0) {
+    if (Bike.vel > BIKE_MIN_ROLL_SPEED) Bike.vel = Math.max(0, Bike.vel - BIKE_BRAKE_DECEL * dt); // brake
+    else Bike.vel = Math.max(-BIKE_REVERSE_MAX_SPEED, Bike.vel - BIKE_REVERSE_ACCEL * dt);        // reverse
+  } else {
+    const drop = coastFriction * dt;
+    Bike.vel = Math.abs(Bike.vel) <= drop ? 0 : Bike.vel - Math.sign(Bike.vel) * drop;
+  }
+}
 
-  // limb-swing animation tied to velocity
+/** TANK CONTROLS + momentum: A/D swing the heading; W winds the speed up
+    gradually, S brakes (then reverses); let off and the bike SLIDES to a
+    stop, puffing tire smoke while it skids. */
+function updateBikeMovement(dt, input) {
+  if (input.ix !== 0) Player.facing += -input.ix * BIKE_TANK_STEER_RATE * dt; // A steers left, D steers right
+  updateBikeGearState(dt, input.ix);
+  applyBikeThrottle(dt, input.iz);
+  Player.mesh.position.x += Math.sin(Player.facing) * Bike.vel * dt;
+  Player.mesh.position.z += Math.cos(Player.facing) * Bike.vel * dt;
+  Player.speed = Math.abs(Bike.vel);
+  Player.mesh.rotation.y = Player.facing;
+  // skid smoke off the rear wheel when coasting or braking at speed
+  const skidding = Math.abs(Bike.vel) > BIKE_SKID_SMOKE_MIN_SPEED &&
+    (input.iz === 0 || (input.iz > 0 && Bike.vel > BIKE_MIN_ROLL_SPEED));
+  if (skidding) {
+    const bx = -Math.sin(Player.facing), bz = -Math.cos(Player.facing);
+    BikeSmoke.emit(Player.mesh.position.x + bx * 0.5, Player.baseY + 0.12,
+      Player.mesh.position.z + bz * 0.5, bx, bz, dt);
+  }
+  BikeSmoke.update(dt);
+}
+
+/** On-foot movement: rotate the input by camera yaw (the camera looks from
+    behind, so its forward on XZ is (-sin(yaw), -cos(yaw))) and always move
+    at full speed along the normalised direction. */
+function updateWalkMovement(dt, input, maxSpeed) {
+  const fwdX = -Math.sin(Cam.yaw), fwdZ = -Math.cos(Cam.yaw);
+  const rightX = -fwdZ, rightZ = fwdX;
+  let mx = fwdX * -input.iz + rightX * input.ix;
+  let mz = fwdZ * -input.iz + rightZ * input.ix;
+  const len = Math.hypot(mx, mz);
+  mx /= len; mz /= len;
+  Player.mesh.position.x += mx * maxSpeed * dt;
+  Player.mesh.position.z += mz * maxSpeed * dt;
+  Player.speed = maxSpeed;
+  Player.facing = lerpAngle(Player.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0001, dt));
+  Player.mesh.rotation.y = Player.facing;
+}
+
+/** Wipeout animation: the rider face-plants over the bars with a hop and a
+    twist, limbs flailing, then eases back to standing over the last stretch;
+    the bike cartwheels off on its own and lands on its side. */
+function animateCrash(dt) {
+  const c = Bike.crash;
   const m = Player.mesh;
-  if (Bike.crash) {
-    const c = Bike.crash;
-    const t = c.t / c.dur;
-    // rider tumbles: face-plant over the bars with a hop and a twist, limbs
-    // flailing, then eases back to standing over the last stretch
-    const up = t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
-    m.rotation.x = 1.35 * Math.min(1, c.t * 3.0) * up;
-    m.rotation.z = Math.sin(c.t * 10) * 0.3 * (1 - t);
-    m.rotation.y = Player.facing + c.twist * c.t * (1 - up);
-    m.position.y = Player.baseY + Math.sin(Math.PI * Math.min(1, t)) * 0.45 * up;
-    const { arms, legs } = m.userData.limbs;
-    arms[0].rotation.x = -1.5 + Math.sin(c.t * 15) * 0.5;
-    arms[1].rotation.x = -1.5 + Math.cos(c.t * 14) * 0.5;
-    legs[0].rotation.x = 0.5 + Math.sin(c.t * 13) * 0.7;
-    legs[1].rotation.x = 0.5 + Math.cos(c.t * 12) * 0.7;
-    // the bike cartwheels off on its own and lands on its side
-    Bike.mesh.position.set(c.bikePos.x, Player.baseY + 0.12 + 0.3 * (1 - t), c.bikePos.z);
-    Bike.mesh.rotation.set(c.bikeSpin * c.t, c.bikeYaw, 1.5 * Math.min(1, c.t * 2.5));
-    BikeSmoke.update(dt);
-  } else if (Player.onBike) {
-    // riding: legs pump the pedals around a forward base angle while the
-    // arms stay locked out on the bars; wheels + cranks spin with speed
-    if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh); // re-home across scene switches
-    if (BikeSmoke.pts && BikeSmoke.pts.parent !== currentScene) currentScene.add(BikeSmoke.pts);
-    Player.walkPhase += dt * (1.6 + Player.speed * 1.5);
-    const s = Math.sin(Player.walkPhase) * 0.38;
-    const { arms, legs } = m.userData.limbs;
-    legs[0].rotation.x = -0.6 + s;
-    legs[1].rotation.x = -0.6 - s;
-    arms[0].rotation.x = arms[1].rotation.x = -1.05;
-    m.position.y = Player.baseY + 0.12; // raised onto the saddle
-    Bike.mesh.position.set(m.position.x, Player.baseY, m.position.z);
-    Bike.mesh.rotation.y = Player.facing;
-    Bike.spin += (Player.speed / 0.28) * dt;
-    for (const w of Bike.wheels) w.rotation.x = Bike.spin; // wheels spin this way round
-    Bike.crank.rotation.x = Bike.spin; // pedals spin the other way round now
-  } else if (Player.speed > 0) {
-    Player.walkPhase += dt * Player.speed * 2.4;
-    const s = Math.sin(Player.walkPhase) * 0.55;
-    const { arms, legs } = m.userData.limbs;
-    arms[0].rotation.x = s; arms[1].rotation.x = -s;
-    legs[0].rotation.x = -s; legs[1].rotation.x = s;
-    m.position.y = Player.baseY + Math.abs(Math.sin(Player.walkPhase)) * 0.06;
-    // footsteps
-    Player.stepDist += Player.speed * dt;
-    const stepLen = 1.2;
-    if (Player.stepDist > stepLen) {
-      Player.stepDist = 0;
-      AudioSynth.footstep(!outdoor);
-    }
-  } else {
-    const { arms, legs } = m.userData.limbs;
-    arms[0].rotation.x *= 0.85; arms[1].rotation.x *= 0.85;
-    legs[0].rotation.x *= 0.85; legs[1].rotation.x *= 0.85;
-    m.position.y = Player.baseY;
-  }
+  const t = c.t / c.dur;
+  const standUp = t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
+  m.rotation.x = 1.35 * Math.min(1, c.t * 3.0) * standUp;
+  m.rotation.z = Math.sin(c.t * 10) * 0.3 * (1 - t);
+  m.rotation.y = Player.facing + c.twist * c.t * (1 - standUp);
+  m.position.y = Player.baseY + Math.sin(Math.PI * Math.min(1, t)) * 0.45 * standUp;
+  const { arms, legs } = m.userData.limbs;
+  arms[0].rotation.x = -1.5 + Math.sin(c.t * 15) * 0.5;
+  arms[1].rotation.x = -1.5 + Math.cos(c.t * 14) * 0.5;
+  legs[0].rotation.x = 0.5 + Math.sin(c.t * 13) * 0.7;
+  legs[1].rotation.x = 0.5 + Math.cos(c.t * 12) * 0.7;
+  Bike.mesh.position.set(c.bikePos.x, Player.baseY + 0.12 + 0.3 * (1 - t), c.bikePos.z);
+  Bike.mesh.rotation.set(c.bikeSpin * c.t, c.bikeYaw, 1.5 * Math.min(1, c.t * 2.5));
+  BikeSmoke.update(dt);
+}
 
-  // ground height: the cafe balcony footprint, the bridge camber, else floor
-  {
+/** Riding animation: legs pump the pedals around a forward base angle while
+    the arms stay locked out on the bars; wheels and cranks spin with speed.
+    Re-homes the bike (and its smoke pool) across scene switches. */
+function animateRidingBike(dt) {
+  const m = Player.mesh;
+  if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
+  if (BikeSmoke.pts && BikeSmoke.pts.parent !== currentScene) currentScene.add(BikeSmoke.pts);
+  Player.walkPhase += dt * (1.6 + Player.speed * 1.5);
+  const s = Math.sin(Player.walkPhase) * 0.38;
+  const { arms, legs } = m.userData.limbs;
+  legs[0].rotation.x = -0.6 + s;
+  legs[1].rotation.x = -0.6 - s;
+  arms[0].rotation.x = arms[1].rotation.x = -1.05;
+  m.position.y = Player.baseY + 0.12; // raised onto the saddle
+  Bike.mesh.position.set(m.position.x, Player.baseY, m.position.z);
+  Bike.mesh.rotation.y = Player.facing;
+  Bike.spin += (Player.speed / 0.28) * dt;
+  for (const w of Bike.wheels) w.rotation.x = Bike.spin; // wheels spin this way round
+  Bike.crank.rotation.x = Bike.spin; // pedals spin the other way round now
+}
+
+/** Walk-cycle animation plus footsteps; the audio knows indoor vs outdoor. */
+function animateWalkCycle(dt, outdoor) {
+  const m = Player.mesh;
+  Player.walkPhase += dt * Player.speed * 2.4;
+  const s = Math.sin(Player.walkPhase) * 0.55;
+  const { arms, legs } = m.userData.limbs;
+  arms[0].rotation.x = s; arms[1].rotation.x = -s;
+  legs[0].rotation.x = -s; legs[1].rotation.x = s;
+  m.position.y = Player.baseY + Math.abs(Math.sin(Player.walkPhase)) * 0.06;
+  Player.stepDist += Player.speed * dt;
+  if (Player.stepDist > WALK_STEP_LENGTH) {
+    Player.stepDist = 0;
+    AudioSynth.footstep(!outdoor);
+  }
+}
+
+/** Standing still: limb swing eases back to neutral. */
+function relaxLimbsToNeutral() {
+  const m = Player.mesh;
+  const { arms, legs } = m.userData.limbs;
+  arms[0].rotation.x *= IDLE_LIMB_DAMPING; arms[1].rotation.x *= IDLE_LIMB_DAMPING;
+  legs[0].rotation.x *= IDLE_LIMB_DAMPING; legs[1].rotation.x *= IDLE_LIMB_DAMPING;
+  m.position.y = Player.baseY;
+}
+
+/** Pick the body-animation branch matching the current movement state. */
+function updatePlayerAnimation(dt, outdoor) {
+  if (Bike.crash) animateCrash(dt);
+  else if (Player.onBike) animateRidingBike(dt);
+  else if (Player.speed > 0) animateWalkCycle(dt, outdoor);
+  else relaxLimbsToNeutral();
+}
+
+/** Snap the player's base height to the town's raised footprints: the cafe
+    balcony, the bridge camber, the station platform (a 0.5 m slab with
+    half-height end steps). Elsewhere the floor is y = 0. */
+function updateGroundHeight() {
+  let y = 0;
+  if (currentSceneName === 'town') {
     const p = Player.mesh.position;
-    let y = 0;
-    if (currentSceneName === 'town') {
-      const b = currentScene.userData.balcony;
-      // the balcony lift only applies when already up there (spawned onto it
-      // from the flat) — pedestrians on the sidewalk below stay on the ground
-      if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
-      else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 8.8) y = bridgeY(p.x);
-      // station platform (raised 0.5m slab) with half-height end steps
-      else if (p.x > -74.5 && p.x < -68.5 && p.z > -47.7 && p.z < -47) y = 0.25;
-      else if (p.x > -74.5 && p.x < -68.5 && p.z > -23 && p.z < -22.3) y = 0.25;
-      else if (p.x > -74.5 && p.x < -68.5 && p.z > -47 && p.z < -23) y = 0.5;
-    }
-    Player.baseY = y;
+    const b = currentScene.userData.balcony;
+    // the balcony lift only applies when already up there (spawned onto it
+    // from the flat) — pedestrians on the sidewalk below stay on the ground
+    if (Player.baseY > 2 && b && p.x > b.x1 && p.x < b.x2 && p.z > b.z1 && p.z < b.z2) y = b.y;
+    else if (p.x > BRIDGE.x1 && p.x < BRIDGE.x2 && Math.abs(p.z) < 8.8) y = bridgeY(p.x);
+    else if (p.x > -74.5 && p.x < -68.5 && p.z > -47.7 && p.z < -47) y = 0.25;
+    else if (p.x > -74.5 && p.x < -68.5 && p.z > -23 && p.z < -22.3) y = 0.25;
+    else if (p.x > -74.5 && p.x < -68.5 && p.z > -47 && p.z < -23) y = 0.5;
   }
+  Player.baseY = y;
+}
 
-  // ambience intensity
+/** Ambience mix: the river roar swells near the river; cicadas hum outside
+    and fade indoors. */
+function updateAmbienceAudio(outdoor) {
   if (outdoor) {
     const riverDist = Math.abs(Player.mesh.position.x + 35);
     AudioSynth.setRiverIntensity(Math.max(0, 1 - riverDist / 30));
@@ -4282,6 +4467,42 @@ function updatePlayer(dt) {
     AudioSynth.setRiverIntensity(0);
     AudioSynth.setCicadaIntensity(0.05);
   }
+}
+
+function updatePlayer(dt) {
+  if (UI.Debug.open) return; // the debug menu is modal — freeze the player
+  const scene = currentScene;
+  const outdoor = World.scenes[currentSceneName].outdoor;
+  const input = readMovementInput();
+
+  // bike toggle before movement (mounting/dismounting resets speed state)
+  handleBikeToggle(outdoor);
+
+  // SHIFT sprints at 25% over the walk (4.0 → 5.0) — and no stamina gates
+  // it. The bike (10.0 base, 15.0 in high gear) tops both.
+  const sprinting = !Player.onBike && !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
+  const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+  updateUpperBodyLean(dt);
+
+  // movement phase — the crash state overrides every other scheme
+  if (Bike.crash) {
+    slideCrashMomentum(dt);
+  } else if (Player.onBike) {
+    updateBikeMovement(dt, input);
+  } else if (input.hasInput) {
+    updateWalkMovement(dt, input, maxSpeed);
+  } else {
+    Player.speed = 0;
+  }
+
+  // collisions run after movement so a fast rider can't skip past walls;
+  // clipping anything at over sprint speed ends in a ragdoll wipeout
+  const hit = resolveCollisions(scene, Player.mesh.position, Player.radius);
+  if (hit && Player.onBike && !Bike.crash && Math.abs(Bike.vel) > SPRINT_SPEED) startCrash();
+
+  updatePlayerAnimation(dt, outdoor);
+  updateGroundHeight();
+  updateAmbienceAudio(outdoor);
 }
 
 /* ---------- Focus / interaction detection ---------- */
@@ -4376,52 +4597,62 @@ const PATCH_WARM = new THREE.Color('#ffe8b8');   // window sun-pool, midday
 const PATCH_DUSK = new THREE.Color('#ff9a50');   // ...and at the horizon
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-function updateEnvironment() {
-  const town = World.scenes.town;
-  if (!town) return;
-  const s = town.scene, lights = s.userData.lights, sun = lights.sun;
-  const h = (GameState.timeMin / 60) % 24;
-
-  // solar elevation: 0 at horizon, ~1 at solar noon, negative at night
+/** Derives the day/night cycle factors for a clock hour and records them
+    in SkyState (read by the BGM scheduler). Solar elevation: 0 at the
+    horizon, ~1 at solar noon, negative at night. Returns the factors so
+    callers can place the sun and tint the rig. */
+function updateSkyCycle(h) {
   let elev = -1;
   if (h > SUNRISE_H && h < SUNSET_H) elev = Math.sin(Math.PI * (h - SUNRISE_H) / (SUNSET_H - SUNRISE_H));
-  const daylight = clamp01(elev * 2.4);          // snaps to full day quickly after sunrise
+  const daylight = clamp01(elev * 2.4);            // snaps to full day quickly after sunrise
   const horizon = elev > 0 ? clamp01(1 - elev * 3) : 0; // 1 right at sunrise/sunset
-  const night = clamp01((0.35 - daylight) / 0.3);        // lamp ramp
-  SkyState.daylight = daylight; SkyState.nightF = night;
+  const night = clamp01((0.35 - daylight) / 0.3);  // lamp ramp
+  SkyState.daylight = daylight;
+  SkyState.nightF = night;
+  return { elev, daylight, horizon, night };
+}
 
-  // sun direction: arcs from the east (-x) over to the west (+x), tilted south;
-  // below the horizon it becomes a fixed high "moon" light
+/** Sun direction: arcs from the east (-x) over to the west (+x), tilted
+    south; below the horizon it becomes a fixed high "moon" light. */
+function placeSun(sun, h, elev) {
   if (elev > -0.12) {
     const th = Math.PI * clamp01((h - SUNRISE_H) / (SUNSET_H - SUNRISE_H));
     sun.position.set(-Math.cos(th), Math.max(0.22, Math.sin(th)), 0.45).normalize();
   } else {
     sun.position.set(-0.45, 0.75, 0.4).normalize();
   }
+}
 
-  // colors: night → dawn/dusk → day for sky, sun and ambient
+/** Night → dawn/dusk → day colour blend for sky, fog, sun and ambient,
+    plus their intensities. Reuses the module-level scratch colours. */
+function tintSkyAndLights(scene, lights, daylight, horizon, night) {
   _sky.copy(SKY_NIGHT).lerp(SKY_DAY, daylight).lerp(SKY_DAWN, horizon * 0.6 * (1 - night * 0.5));
   _sunC.copy(SUN_DUSK).lerp(SUN_NOON, daylight).lerp(SUN_MOON, night);
   _ambC.copy(AMB_NIGHT).lerp(AMB_DAY, daylight);
-  s.background.copy(_sky);
-  s.fog.color.copy(_sky);
-  s.fog.density = s.userData.baseFog * (1 + 0.35 * night); // haze thickens at night
-  sun.color.copy(_sunC);
-  sun.intensity = 0.12 + 1.38 * daylight;
+  scene.background.copy(_sky);
+  scene.fog.color.copy(_sky);
+  scene.fog.density = scene.userData.baseFog * (1 + 0.35 * night); // haze thickens at night
+  lights.sun.color.copy(_sunC);
+  lights.sun.intensity = 0.12 + 1.38 * daylight;
   lights.amb.color.copy(_ambC);
   lights.amb.intensity = 0.42 + 0.2 * daylight;
   lights.hemi.intensity = 0.22 + 0.28 * daylight;
+}
 
-  // street lamps: point light + emissive glow fade in with the darkness
-  // (physical units: ~28 cd throws a warm pool of light a few meters wide)
-  for (const nl of (s.userData.nightLights || [])) {
+/** Street lamps: point light + emissive glow fade in with the darkness
+    (physical units: ~28 cd throws a warm pool of light a few meters wide). */
+function updateStreetLamps(scene, night) {
+  for (const nl of (scene.userData.nightLights || [])) {
     nl.light.intensity = 28 * night;
     nl.head.material.emissive.setRGB(night * 0.95, night * 0.78, night * 0.42);
   }
+}
 
-  // interiors: NO direct sunlight — rooms are lit by bounce light and the
-  // ceiling lamps; the only "sun" inside is the fake window light (sky-coloured
-  // panes + soft floor pools) driven here from the same cycle
+/** Interiors get NO direct sunlight — rooms are lit by bounce light and
+    the ceiling lamps; the only "sun" inside is the fake window light
+    (sky-coloured panes + soft floor pools) driven from the same cycle.
+    Ceiling lamps swell as dusk falls, taking over from the daylight. */
+function updateInteriorLighting(daylight, horizon, night) {
   _paneC.copy(_sky).lerp(PANE_WHITE, 0.35 + 0.3 * daylight);
   _patchC.copy(PATCH_WARM).lerp(PATCH_DUSK, horizon);
   for (const name in World.scenes) {
@@ -4432,7 +4663,6 @@ function updateEnvironment() {
     li.sun.intensity = 0; // no sunlight inside buildings, ever
     li.amb.intensity = 0.22 + 0.5 * daylight;
     li.hemi.intensity = 0.15 + 0.4 * daylight;
-    // ceiling lamps swell as dusk falls, taking over from the daylight
     for (const lamp of (sc.userData.indoorLamps || []))
       lamp.light.intensity = lamp.base * (0.8 + 0.5 * night);
     // window light: panes mirror the sky, floor pools fade with the sun
@@ -4442,14 +4672,29 @@ function updateEnvironment() {
       fx.patch.opacity = 0.04 + 0.32 * daylight;
     }
   }
+}
 
-  // keep the shadow frustum centered on the action (player, or camera focus
-  // while the map modal is open) so a 2048 map covers ~120 m of town crisply
+/** Keep the shadow frustum centered on the action (player, or camera focus
+    while the map modal is open) so a 2048 map covers ~120 m of town crisply. */
+function updateShadowFrustum(sun) {
   const focus = (currentSceneName === 'town' && Player.mesh)
     ? Player.mesh.position : Cam.look;
   sun.target.position.set(focus.x, 0, focus.z);
   sun.position.multiplyScalar(80).add(sun.target.position);
   sun.position.y = Math.max(sun.position.y, 12);
+}
+
+function updateEnvironment() {
+  const town = World.scenes.town;
+  if (!town) return;
+  const s = town.scene, lights = s.userData.lights, sun = lights.sun;
+  const h = (GameState.timeMin / 60) % 24;
+  const { elev, daylight, horizon, night } = updateSkyCycle(h);
+  placeSun(sun, h, elev);
+  tintSkyAndLights(s, lights, daylight, horizon, night);
+  updateStreetLamps(s, night);
+  updateInteriorLighting(daylight, horizon, night);
+  updateShadowFrustum(sun);
 }
 
 /* =====================================================================
@@ -4464,17 +4709,7 @@ function animate() {
   if (gameStarted && !UI.Dialogue.active && !UI.Map.open && !UI.Menu.open) {
     updatePlayer(dt);
   }
-  const modalUp = UI.Dialogue.active || UI.Map.open || UI.Debug.open || UI.Menu.open;
-  if (modalUp && document.pointerLockElement === canvas && document.exitPointerLock) {
-    lockForModal = true; // we are the ones freeing the cursor for UI clicks
-    document.exitPointerLock();
-  } else if (!modalUp && lockForModal && gameStarted) {
-    lockForModal = false;
-    // the dialogue/map/debug just finished: recapture the mouse for gameplay
-    if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
-      try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
-    }
-  }
+  updatePointerLockForModals();
   if (gameStarted) GameLoop.tick(dt, !UI.Dialogue.active && !UI.Map.open && !UI.Menu.open);
   if (!UI.Menu.open) { updateFocus(); UI.updatePrompt(focus); }
   if (UI.Map.open) UI.Map.render(dt);
@@ -4486,6 +4721,23 @@ function animate() {
   renderer.render(UI.Map.open ? World.scenes.town.scene : currentScene, camera);
 }
 requestAnimationFrame(animate);
+
+/** While a modal (dialogue/map/debug/menu) is up the pointer lock is freed
+    so the UI can be clicked; when it closes and we are the one who freed
+    it (lockForModal), the lock is recaptured for gameplay. */
+function updatePointerLockForModals() {
+  const modalUp = UI.Dialogue.active || UI.Map.open || UI.Debug.open || UI.Menu.open;
+  if (modalUp && document.pointerLockElement === canvas && document.exitPointerLock) {
+    lockForModal = true; // we are the ones freeing the cursor for UI clicks
+    document.exitPointerLock();
+  } else if (!modalUp && lockForModal && gameStarted) {
+    lockForModal = false;
+    // the dialogue/map/debug just finished: recapture the mouse for gameplay
+    if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+      try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
+    }
+  }
+}
 
 // Cinematic title camera: a slow hovering orbit high over the town,
 // breathing in radius and height so the city drifts beneath the logo
@@ -4863,12 +5115,7 @@ const UI = {
     }
   },
 
-  /* ---- town map (implemented in Phase 5) ---- */
-  Map: {
-    open: false,
-    toggleMap() {},
-    setAngle() {},
-  },
+  /* UI.Map is attached in section 9 (HUD/minimap) below. */
 };
 
 /* =====================================================================
@@ -5265,83 +5512,90 @@ UI.Map = {
     // circular clip
     g.save();
     g.beginPath(); g.arc(C, C, C - 1, 0, Math.PI * 2); g.clip();
-
-    const outdoor = World.scenes[currentSceneName].outdoor;
-    const p = Player.mesh.position;
-
-    if (outdoor) {
-      const scale = 1.15; // px per meter
-      g.fillStyle = '#2a3d22';
-      g.fillRect(0, 0, S, S);
-      g.save();
-      g.translate(C, C);
-      // draw map rects relative to player
-      for (const r of World.mapRects) {
-        g.fillStyle = r.c;
-        g.fillRect((r.x - p.x) * scale - (r.w * scale) / 2, (r.z - p.z) * scale - (r.d * scale) / 2,
-          r.w * scale, r.d * scale);
-      }
-      // doors
-      for (const d of (World.doors.town || [])) {
-        g.fillStyle = '#ffd54a';
-        g.fillRect((d.x - p.x) * scale - 1.5, (d.z - p.z) * scale - 1.5, 3, 3);
-      }
-      g.restore();
-      // player heading arrow (center)
-      g.save();
-      g.translate(C, C);
-      g.rotate(-Player.facing + Math.PI);
-      g.fillStyle = '#ffffff';
-      g.strokeStyle = '#000';
-      g.beginPath();
-      g.moveTo(0, -6); g.lineTo(4.5, 5); g.lineTo(0, 2.5); g.lineTo(-4.5, 5);
-      g.closePath(); g.fill(); g.stroke();
-      g.restore();
-      // north indicator
-      g.fillStyle = '#ffd54a';
-      g.font = 'bold 10px monospace'; g.textAlign = 'center';
-      g.fillText('N', C, 12);
-    } else {
-      // interior: the real room outline with its real exits
-      g.fillStyle = '#241c12';
-      g.fillRect(0, 0, S, S);
-      const dims = currentScene.userData.roomDims || { w: 15, d: 11 };
-      const scale = Math.min(7, 120 / Math.max(dims.w, dims.d));
-      g.save();
-      g.translate(C, C);
-      const rw = dims.w * scale, rd = dims.d * scale;
-      g.fillStyle = '#4a3a26';
-      g.fillRect(-rw / 2, -rd / 2, rw, rd);
-      g.strokeStyle = '#8a6f4a'; g.lineWidth = 2;
-      g.strokeRect(-rw / 2, -rd / 2, rw, rd);
-      // exits: yellow gaps where doors sit on a wall, amber squares for
-      // floor hatches / interior shortcuts
-      for (const dr of (World.doors[currentSceneName] || [])) {
-        const dx = dr.x * scale, dz = dr.z * scale;
-        const hd = dims.d / 2 * scale;
-        if (Math.abs(Math.abs(dr.z) - dims.d / 2) < 1.2) {
-          g.strokeStyle = '#ffd54a'; g.lineWidth = 3;
-          g.beginPath();
-          g.moveTo(dx - 9, Math.sign(dr.z) * hd); g.lineTo(dx + 9, Math.sign(dr.z) * hd);
-          g.stroke();
-        } else {
-          g.fillStyle = '#ffb040';
-          g.fillRect(dx - 4, dz - 4, 8, 8);
-          g.strokeStyle = '#201408'; g.lineWidth = 1;
-          g.strokeRect(dx - 4, dz - 4, 8, 8);
-        }
-      }
-      // player
-      g.fillStyle = '#fff';
-      g.beginPath(); g.arc(p.x * scale, p.z * scale, 3.5, 0, Math.PI * 2); g.fill();
-      g.restore();
-      g.fillStyle = '#cfe0ff';
-      g.font = 'bold 9px monospace'; g.textAlign = 'center';
-      g.fillText(currentSceneName.toUpperCase().replace(/\d+F?/, ''), C, 12);
-    }
+    if (World.scenes[currentSceneName].outdoor) drawTownMinimap(g, S, C);
+    else drawInteriorMinimap(g, S, C);
     g.restore();
   },
 };
+
+/** Outdoor minimap: map rects and door markers relative to the player,
+    a heading arrow in the centre and a north indicator. */
+function drawTownMinimap(g, S, C) {
+  const scale = 1.15; // px per meter
+  const p = Player.mesh.position;
+  g.fillStyle = '#2a3d22';
+  g.fillRect(0, 0, S, S);
+  g.save();
+  g.translate(C, C);
+  // draw map rects relative to player
+  for (const r of World.mapRects) {
+    g.fillStyle = r.c;
+    g.fillRect((r.x - p.x) * scale - (r.w * scale) / 2, (r.z - p.z) * scale - (r.d * scale) / 2,
+      r.w * scale, r.d * scale);
+  }
+  // doors
+  for (const d of (World.doors.town || [])) {
+    g.fillStyle = '#ffd54a';
+    g.fillRect((d.x - p.x) * scale - 1.5, (d.z - p.z) * scale - 1.5, 3, 3);
+  }
+  g.restore();
+  // player heading arrow (center)
+  g.save();
+  g.translate(C, C);
+  g.rotate(-Player.facing + Math.PI);
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#000';
+  g.beginPath();
+  g.moveTo(0, -6); g.lineTo(4.5, 5); g.lineTo(0, 2.5); g.lineTo(-4.5, 5);
+  g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  // north indicator
+  g.fillStyle = '#ffd54a';
+  g.font = 'bold 10px monospace'; g.textAlign = 'center';
+  g.fillText('N', C, 12);
+}
+
+/** Interior minimap: the real room outline with its real exits — yellow
+    gaps where doors sit on a wall, amber squares for floor hatches and
+    interior shortcuts. */
+function drawInteriorMinimap(g, S, C) {
+  const p = Player.mesh.position;
+  g.fillStyle = '#241c12';
+  g.fillRect(0, 0, S, S);
+  const dims = currentScene.userData.roomDims || { w: 15, d: 11 };
+  const scale = Math.min(7, 120 / Math.max(dims.w, dims.d));
+  g.save();
+  g.translate(C, C);
+  const rw = dims.w * scale, rd = dims.d * scale;
+  g.fillStyle = '#4a3a26';
+  g.fillRect(-rw / 2, -rd / 2, rw, rd);
+  g.strokeStyle = '#8a6f4a'; g.lineWidth = 2;
+  g.strokeRect(-rw / 2, -rd / 2, rw, rd);
+  // exits: yellow gaps where doors sit on a wall, amber squares for
+  // floor hatches / interior shortcuts
+  for (const dr of (World.doors[currentSceneName] || [])) {
+    const dx = dr.x * scale, dz = dr.z * scale;
+    const hd = dims.d / 2 * scale;
+    if (Math.abs(Math.abs(dr.z) - dims.d / 2) < 1.2) {
+      g.strokeStyle = '#ffd54a'; g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(dx - 9, Math.sign(dr.z) * hd); g.lineTo(dx + 9, Math.sign(dr.z) * hd);
+      g.stroke();
+    } else {
+      g.fillStyle = '#ffb040';
+      g.fillRect(dx - 4, dz - 4, 8, 8);
+      g.strokeStyle = '#201408'; g.lineWidth = 1;
+      g.strokeRect(dx - 4, dz - 4, 8, 8);
+    }
+  }
+  // player
+  g.fillStyle = '#fff';
+  g.beginPath(); g.arc(p.x * scale, p.z * scale, 3.5, 0, Math.PI * 2); g.fill();
+  g.restore();
+  g.fillStyle = '#cfe0ff';
+  g.font = 'bold 9px monospace'; g.textAlign = 'center';
+  g.fillText(currentSceneName.toUpperCase().replace(/\d+F?/, ''), C, 12);
+}
 
 /* ---- system menu (Tab): centered pop-up; main view carries the Options
    button, options view holds mouse sensitivity + key rebinding ---- */

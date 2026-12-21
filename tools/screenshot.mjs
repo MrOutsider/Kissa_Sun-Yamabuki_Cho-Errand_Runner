@@ -59,7 +59,7 @@ const wrapperPath = path.join(GAME, 'tests', 'three-real-wrapper.mjs');
 const buildPath = path.join(HERE, '.screenshot_build.mjs');
 fs.writeFileSync(buildPath,
   `import { THREE } from ${JSON.stringify(pathToFileURL(wrapperPath).href)};\n` + body +
-  `\nexport { World, Player, NPCs, MAP_PRESETS };\n`);
+  `\nexport { World, Player, NPCs };\n`);
 const game = await import(pathToFileURL(buildPath).href + '?t=' + Date.now());
 
 const { World } = game;
@@ -90,7 +90,7 @@ const shots = [
   { name: 'town_topdown', scene: 'town', fov: 58, w: 512, h: 512, fogScale: 0.08,
     pos: [0, 165, -16], look: [0, 0, -16] },
 
-  // The 4 town-map camera presets from the in-game map
+  // Overhead QA angles (the in-game map is a single top-down view now)
   { name: 'angle1_north_high', scene: 'town', fov: 60, w: 480, h: 270, fogScale: 0.45,
     pos: [0, 75, -55], look: [0, 0, -10] },
   { name: 'angle2_southwest', scene: 'town', fov: 60, w: 480, h: 270, fogScale: 0.45,
