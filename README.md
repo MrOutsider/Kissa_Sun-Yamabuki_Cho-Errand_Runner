@@ -16,7 +16,7 @@ Or open `index.html` in any modern browser (or serve the folder — e.g.
 `python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
 - **WASD / arrows** — move, **SHIFT** — toggle the bike on/off (tank controls with momentum: W accelerates, S brakes/reverses, A/D steer, let off to coast — the tires smoke when you slide)
-- **E / SPACE** — interact, talk, pick up
+- **E** — interact, talk, pick up (SPACE deliberately does nothing)
 - **~** — debug menu (centered box, scrollable): set the time of day; the town clock pauses while it's open
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
 - **M / TAB** — town map, quest log, camera angles, unstuck button, ⚙ Options (mouse sensitivity slider, also `[` / `]`)

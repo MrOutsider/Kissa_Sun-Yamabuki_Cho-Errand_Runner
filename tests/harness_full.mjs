@@ -43,8 +43,11 @@ T('player moved toward cafe door', () => {
   console.log('     pos:', p.x.toFixed(1), p.z.toFixed(1), 'focus:', focus && focus.label);
   assert.ok(focus && focus.type === 'door', 'expected door focus, got ' + (focus && focus.label));
 });
+press('Space'); step(2);
+T('SPACE does nothing — the door stays un-entered', () =>
+  assert.strictEqual(currentSceneName, 'town'));
 press('KeyE');
-T('entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
+T('E enters, entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
 T('player mesh re-parented into interior scene', () => assert.strictEqual(Player.mesh.parent, World.scenes.cafe1f.scene));
 
 console.log('== talk to master, get coffee order ==');

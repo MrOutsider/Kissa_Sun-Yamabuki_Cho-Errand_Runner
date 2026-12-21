@@ -286,7 +286,7 @@
     <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
     <div class="press-start">— CLICK TO START —</div>
     <div class="controls">
-      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Bike (toggle) &nbsp;•&nbsp; E / SPACE: Interact<br/>
+      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Bike (toggle) &nbsp;•&nbsp; E: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
       M / TAB: Town Map (Options inside) &nbsp;•&nbsp; [ / ]: Look sensitivity<br/>
       ~: Debug menu<br/>
@@ -3087,7 +3087,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') UI.Debug.toggle();
     return;
   }
-  if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
+  if (e.code === 'KeyE' || e.code === 'Enter') { // SPACE deliberately does nothing
     if (UI.Dialogue.active) UI.Dialogue.advance();
     else if (!UI.Map.open) UI.interact();
   }
@@ -4340,7 +4340,7 @@ const UI = {
 
     /* Reusable multiple-choice dialogue: types out `lines`, then offers
        `choices` = [{ label, onPick() }] as a selectable list. Navigate with
-       W/S (or arrows), confirm with E/Enter/Space or a click. Used by the
+       W/S (or arrows), confirm with E/Enter or a click. Used by the
        bed (sleep until night / tomorrow) and any NPC conversation. */
     ask(name, lines, choices, onChoose = null) {
       this.start(name, lines);
