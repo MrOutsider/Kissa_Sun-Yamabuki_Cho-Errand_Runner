@@ -157,7 +157,8 @@
 
   /* ============ 3a2. SYSTEM MENU (Tab) ============ */
   /* centered pop-up: main view (Options button for now) + options view
-     (mouse sensitivity + key rebinding); #menu-scroll scrolls as it grows */
+     (audio volume, mouse sensitivity + key rebinding); #menu-scroll
+     scrolls as it grows */
   #menu-modal { position:absolute; inset:0; z-index:85; display:flex;
     align-items:center; justify-content:center; background:rgba(6,8,14,0.5); }
   #menu-box { width:560px; max-width:92%; color:#e8e0cc; padding:18px 22px;
@@ -183,7 +184,7 @@
     border-color:#ffd54a; color:#fff; transform:translateX(3px); }
   #menu-box .sens-row { display:flex; justify-content:space-between; align-items:center;
     letter-spacing:1px; font-size:12px; color:#cfe0ff; }
-  #menu-box #sens-val { font-weight:bold; color:#ffe9c4; }
+  #menu-box #sens-val, #menu-box #vol-val { font-weight:bold; color:#ffe9c4; }
   #menu-box input[type=range] { width:100%; margin:10px 0 4px; accent-color:#6aa8e8;
     cursor:pointer; }
   #menu-box .sens-note { color:#8a9cc0; font-size:11px; margin-top:6px; }
@@ -282,7 +283,11 @@
         <button class="menu-btn" id="btn-menu-options">⚙ OPTIONS</button>
       </div>
       <div id="menu-view-options" class="menu-view hidden">
-        <h3>MOUSE SENSITIVITY</h3>
+        <h3>AUDIO VOLUME</h3>
+        <div class="sens-row"><span>VOLUME</span><span id="vol-val">55%</span></div>
+        <input type="range" id="vol-slider" min="0" max="100" step="5" value="55">
+        <div class="sens-note">Master volume — effects, music and ambience</div>
+        <h3 style="margin-top:16px">MOUSE SENSITIVITY</h3>
         <div class="sens-row"><span>SENSITIVITY</span><span id="sens-val">1.00×</span></div>
         <input type="range" id="sens-slider" min="25" max="200" step="5" value="100">
         <div class="sens-note">Also adjustable in-game with [ and ]</div>
@@ -352,7 +357,8 @@ const AudioSynth = {
     if (this.started) return;
     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.55;
+    // master volume — driven by the Options slider (persisted as ks_volume)
+    this.master.gain.value = VOLUME;
     this.master.connect(this.ctx.destination);
     // dedicated music bus: the day/night cycle ducks the BGM through it
     // without touching SFX or ambience levels
@@ -3401,6 +3407,28 @@ let mouseDrag = null;
 /* set when a modal (dialogue/map/debug) forced the pointer lock free; while it
    is set, closing the modal re-captures the mouse for gameplay */
 let lockForModal = false;
+/* Master audio volume — tunable in Map menu → Options; persisted across
+   sessions. Scales AudioSynth's master gain, so SFX, music and ambience all
+   follow. VOLUME is read by AudioSynth.init() (which only ever runs after
+   this module has been fully evaluated). */
+let VOLUME = 0.55;
+try {
+  const v = parseFloat(localStorage.getItem('ks_volume'));
+  if (v >= 0 && v <= 1) VOLUME = v;
+} catch (e) {}
+function setVolume(v) {
+  VOLUME = Math.max(0, Math.min(1, v));
+  try { localStorage.setItem('ks_volume', String(VOLUME)); } catch (e) {}
+  const sl = document.getElementById('vol-slider');
+  const vl = document.getElementById('vol-val');
+  if (sl) sl.value = String(Math.round(VOLUME * 100));
+  if (vl) vl.textContent = Math.round(VOLUME * 100) + '%';
+  // live-apply once the audio engine is up; short ramp avoids clicks
+  if (AudioSynth.started && AudioSynth.master) {
+    AudioSynth.master.gain.linearRampToValueAtTime(VOLUME, AudioSynth.ctx.currentTime + 0.05);
+  }
+}
+
 /* Mouse-look sensitivity — tunable in Map menu → Options, or with [ / ] keys;
    persisted across sessions. */
 let LOOK_SENS = 1;
@@ -6115,7 +6143,8 @@ function drawInteriorMinimap(g, S, C) {
 }
 
 /* ---- system menu (Tab): centered pop-up; main view carries the Options
-   button, options view holds mouse sensitivity + key rebinding ---- */
+   button, options view holds audio volume + mouse sensitivity + key
+   rebinding ---- */
 UI.Menu = {
   open: false,
   view: 'main',
@@ -6147,6 +6176,10 @@ UI.Menu = {
     const vl = document.getElementById('sens-val');
     if (sl) sl.value = String(Math.round(LOOK_SENS * 100));
     if (vl) vl.textContent = LOOK_SENS.toFixed(2) + '×';
+    const vs = document.getElementById('vol-slider');
+    const vv = document.getElementById('vol-val');
+    if (vs) vs.value = String(Math.round(VOLUME * 100));
+    if (vv) vv.textContent = Math.round(VOLUME * 100) + '%';
     this.renderRebinds();
   },
   hint(t) { const el = document.getElementById('rebind-hint'); if (el) el.textContent = t; },
@@ -6196,6 +6229,9 @@ UI.Menu = {
   const sensSlider = document.getElementById('sens-slider');
   sensSlider.addEventListener('input', () => setLookSens(parseFloat(sensSlider.value) / 100));
   setLookSens(LOOK_SENS); // sync slider + readout to the persisted value
+  const volSlider = document.getElementById('vol-slider');
+  volSlider.addEventListener('input', () => setVolume(parseFloat(volSlider.value) / 100));
+  setVolume(VOLUME); // sync slider + readout to the persisted value
   UI.Menu.renderRebinds();
 }
 </script>

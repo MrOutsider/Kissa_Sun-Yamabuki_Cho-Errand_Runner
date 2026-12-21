@@ -550,6 +550,27 @@ T('reset all restores the default binds', () => assert.strictEqual(Binds.forward
 UI.Menu.close();
 T('the bottom CLOSE button action shuts the menu', () =>
   assert.strictEqual(UI.Menu.open, false));
+
+console.log('== options: audio volume slider ==');
+T('volume defaults to 55%', () => assert.strictEqual(VOLUME, 0.55));
+setVolume(0.8);
+T('setVolume updates readout + slider and persists', () => {
+  assert.strictEqual(VOLUME, 0.8);
+  assert.strictEqual(localStorage.getItem('ks_volume'), '0.8');
+  assert.strictEqual(document.getElementById('vol-val').textContent, '80%');
+  assert.strictEqual(document.getElementById('vol-slider').value, '80');
+});
+setVolume(1.4);
+T('setVolume clamps above 100%', () => assert.strictEqual(VOLUME, 1));
+setVolume(-0.2);
+T('setVolume clamps below 0% (mute)', () => assert.strictEqual(VOLUME, 0));
+UI.Menu.showView('options');
+T('syncOptions mirrors the persisted volume into the view', () => {
+  assert.strictEqual(document.getElementById('vol-slider').value, '0');
+  assert.strictEqual(document.getElementById('vol-val').textContent, '0%');
+});
+setVolume(0.55); // leave the default for later tests
+UI.Menu.close();
 // UNSTUCK used to be a button in the map panel; it is a key now
 switchScene('town', 0, 20, 0); step(2);
 press('KeyU'); step(2);

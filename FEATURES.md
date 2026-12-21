@@ -15,6 +15,6 @@ The player moves freely around Yamabuki-cho:
 ## Extras
 
 - Day/night cycle with procedurally generated music and ambient sound.
-- Town map (M) and configurable menu with mouse sensitivity and key rebinding (TAB).
+- Town map (M) and configurable menu with master audio volume, mouse sensitivity and key rebinding (TAB).
 - Six explorable interiors, including your apartment and the café.
 - A follow camera with collider-aware wall clamping and a CRT-style visual filter.
