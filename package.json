@@ -2,6 +2,7 @@
   "name": "game",
   "version": "1.0.0",
   "description": "A cozy 3D exploration / fetch-quest game set in a small Japanese town, rendered in a PS1-style low-poly aesthetic. Everything — geometry, textures, audio — is generated procedurally at runtime. The whole game ships as **one self-contained HTML file** (`index.html`, ~4k lines) with zero external local assets; Three.js comes from a CDN via an import map.",
+  "type": "module",
   "main": "index.html",
   "directories": {
     "test": "tests"

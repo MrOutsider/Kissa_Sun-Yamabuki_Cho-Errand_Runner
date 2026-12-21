@@ -1,7 +1,11 @@
 tools/.screenshot_build.mjs
+tools/.title_build.mjs
 tests/.build_body.mjs
 tests/.build_test.mjs
 tests/.build_probe*.mjs
+
+# vendored dependency, auto-downloaded by tests/run_tests.sh and tools/screenshot.mjs
+tests/three.module.js
 
 # --- Neutralino packaging (generated / vendored, not source) ---
 node_modules/

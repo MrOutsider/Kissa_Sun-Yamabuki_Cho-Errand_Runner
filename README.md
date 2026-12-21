@@ -47,6 +47,7 @@ together.
 | `tools/` | headless software-rasterized screenshot pipeline (`node tools/screenshot.mjs [view]`) used as visual QA: `minicanvas`, `png`, `softrender`, `screenshot` |
 | `screenshot/` | QA renders used during development (top-down, street views, interiors, tunnel portals) |
 | `tools/README.md` | notes on the rasterizer and the view list |
+| `docs/dev-guide.md` | the original architectural & implementation guide for the single-file game |
 
 ## Development
 
@@ -57,7 +58,8 @@ together.
 - **Visual QA:** `node tools/screenshot.mjs` renders every view through a
   software rasterizer and writes PNGs to `screenshot/`. `THREE.Points` and
   `THREE.Line` do not rasterize, so particles/wires are verified with scene
-  probes instead (see `tests/.probe*.mjs`).
+  probes instead (see `tests/.probe_equiv.mjs` — a seeded scene-state
+  snapshot you can diff across refactors).
 - **Layout rule for flat overlays:** every coplanar-ish quad needs ≥1 cm of y
   separation (roads 0.02, centre lines 0.03, rings 0.03/0.032, apron links 0.04,
   crosswalks 0.06, sidewalks 0.028, water 0.06) because perspective depth
