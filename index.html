@@ -5164,18 +5164,17 @@ const ITEMS = {
    --------------------------------------------------------------------- */
 const QUEST_SUNDOWN = 18 * 60 + 30; // the list dies at 18:30
 
-// deliver: Master packs the item, you hand it to a townsfolk
-// fetch:   you collect the item in town and carry it back to Master
-const ERRAND_CATALOG = [
-  { kind: 'deliver', item: 'coffee', to: 'clerk',         label: 'Deliver hot drip coffee to the Mart clerk' },
-  { kind: 'deliver', item: 'coffee', to: 'stationmaster', label: 'Deliver hot drip coffee to the Station Master' },
-  { kind: 'deliver', item: 'coffee', to: 'postmaster',    label: 'Deliver hot drip coffee to the Postmaster' },
-  { kind: 'deliver', item: 'coffee', to: 'nurse',         label: 'Deliver hot drip coffee to the Nurse' },
-  { kind: 'fetch', item: 'milk',   from: 'milk',        label: 'Fetch milk & sugar from Yamabuki Mart' },
-  { kind: 'fetch', item: 'parcel', from: 'parcel',      label: 'Haul the bean parcel back from the Post Office' },
-  { kind: 'fetch', item: 'charm',  from: 'offerings',   label: 'Fetch a blessing charm from Yakushi Shrine' },
-  { kind: 'fetch', item: 'hanky',  from: 'handkerchief', label: 'Retrieve grandma\u2019s handkerchief by the bridge' },
-];
+// Quest catalog — currently EMPTY. The engine (Quests, rollForDay, the todo
+// panel, deliver/fetch handoffs, sundown sweep) stays armed: to author a new
+// quest, add an entry here. Schema:
+//   deliver: { kind: 'deliver', item: <ITEMS id>, to: <npc id>,         label: '...' }
+//     Master packs the item; hand it over by talking to that NPC.
+//   fetch:   { kind: 'fetch', item: <ITEMS id>, from: <object id>, label: '...' }
+//     Collect the item at that interactive object and bring it back to Master.
+// The item id must exist in ITEMS. rollForDay() picks 3-5 random entries
+// each morning; an empty catalog simply posts an empty list.
+//   e.g. { kind: 'deliver', item: 'coffee', to: 'clerk', label: 'Deliver hot drip coffee to the Mart clerk' }
+const ERRAND_CATALOG = [];
 
 const Quests = {
   list: [],             // today's errands: {id, kind, item, to|from, label, state, clearedAt}
@@ -5189,6 +5188,12 @@ const Quests = {
   },
 
   rollForDay() {
+    if (!ERRAND_CATALOG.length) { // nothing authored yet: post an empty list quietly
+      this.list = [];
+      this.failedDay = 0;
+      UI.QuestList.render(); // hides the todo panel
+      return;
+    }
     const n = 3 + Math.floor(Math.random() * 3); // 3-5 errands
     const pool = ERRAND_CATALOG.slice();
     for (let i = pool.length - 1; i > 0; i--) { // shuffle
@@ -5509,6 +5514,8 @@ function talkMaster() {
       'First up: ' + open[0].label.toLowerCase() + '.',
       'Everything on that list dies at sundown, mind.',
     ]);
+  } else if (!ERRAND_CATALOG.length) {
+    UI.Dialogue.start('マスター Master', ['Errands today? The list\u2019s empty — the town\u2019s quiet.', 'Sit a while and watch the river. Business will find us both.']);
   } else {
     UI.Dialogue.start('マスター Master', ['All errands done? Then the family nap... I mean, I\'ll rest too.', 'Come back tomorrow, and mind the 19:55 local at the station.']);
   }
@@ -5564,8 +5571,7 @@ function talkAttendant() {
 function talkGrandma() {
   UI.Dialogue.start('おばあさん Grandma', [
     'Oh my... you can\'t see me from here? I\'m right by the sento bench.',
-    'Oh dear. My handkerchief... I think I dropped it near the Sayogawa Bridge.',
-    'It\'s the one my late husband gave me. Would you find it, dear?',
+    'The river used to be waist-deep when I was your age. Swimming, I mean — don\'t tell the postmaster.',
   ]);
 }
 

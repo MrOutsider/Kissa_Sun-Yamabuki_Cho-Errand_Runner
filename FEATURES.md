@@ -2,7 +2,7 @@
 
 ## Quest System
 
-Every morning, the owner of Kissa Sun posts a fresh list of 3–5 fetch and delivery errands — coffee runs for the townsfolk, milk from the mart, parcels, charms, and more. The list appears in the top-left of the screen with fill-in checkboxes as you complete each item. Finish all of them before sundown, when the list expires, to earn yen and reputation.
+The game ships with a full daily-quest engine: the cafe owner posts a fresh list of errands each morning, shown as a todo panel with fill-in checkboxes, and unfinished errands fail at sundown. Quests are authored in the `ERRAND_CATALOG` (fetch and deliver missions, wired to items and town locations); the catalog is currently empty, ready for new quests to be added.
 
 ## Movement
 

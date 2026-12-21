@@ -54,13 +54,19 @@ press('KeyE');
 T('E enters, entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
 T('player mesh re-parented into interior scene', () => assert.strictEqual(Player.mesh.parent, World.scenes.cafe1f.scene));
 
-console.log('== daily errands: the owner posts a list ==');
-T('day 1 opens with 3-5 errands posted by the cafe owner', () =>
-  assert.ok(Quests.list.length >= 3 && Quests.list.length <= 5, 'n=' + Quests.list.length));
-T('the todo panel shows empty checkboxes top-left', () => {
+console.log('== quest framework: empty catalog posts nothing ==');
+T('day 1 opens with an empty list while the catalog is empty', () =>
+  assert.strictEqual(Quests.list.length, 0));
+T('the todo panel renders nothing with no errands', () =>
+  assert.strictEqual(document.getElementById('quest-list').innerHTML, ''));
+T('the engine still renders an injected list (framework intact)', () => {
+  Quests.list = [{ id: 't0', kind: 'fetch', item: 'milk', from: 'milk', label: 'Fetch milk & sugar', state: 'open', clearedAt: 0 }];
+  UI.QuestList.render();
   const html = document.getElementById('quest-list').innerHTML;
-  assert.ok(html.includes('KISSA SUN ERRANDS') && html.includes('ql-box'), html.slice(0, 80));
-  assert.ok(!html.includes('ql-box">✔'), 'no filled boxes on day 1');
+  const ok = html.includes('KISSA SUN ERRANDS') && html.includes('ql-box');
+  Quests.list = [];
+  UI.QuestList.render();
+  assert.ok(ok, html.slice(0, 80));
 });
 
 console.log('== errands: fetch milk, hand it in at master ==');
@@ -453,15 +459,13 @@ T('failure popup fired', () =>
 step(180);
 T('the failed row clears from the list', () => assert.strictEqual(Quests.list.length, 0));
 
-console.log('== errands: a new day posts a fresh list ==');
+console.log('== errands: a new day rolls the list ==');
 Quests.list = [{ id: 't4', kind: 'deliver', item: 'coffee', to: 'nurse', label: 'Deliver coffee to the Nurse', state: 'open', clearedAt: 0 }];
 sleepAndAdvanceDay();
 T('sleeping past sundown fails the leftover errand', () =>
   assert.ok(Quests.lastPopup && /ERRAND FAILED/.test(Quests.lastPopup.text)));
-T('the new day brings a fresh 3-5 errand list', () =>
-  assert.ok(Quests.list.length >= 3 && Quests.list.length <= 5, 'n=' + Quests.list.length));
-T('every fresh row starts open', () =>
-  assert.ok(Quests.list.every((m) => m.state === 'open')));
+T('the new day rolls quietly while the catalog is empty', () =>
+  assert.strictEqual(Quests.list.length, 0));
 
 console.log('== system menu (Tab) + unstuck ==');
 switchScene('town', 0, 0, 0); step(2);
