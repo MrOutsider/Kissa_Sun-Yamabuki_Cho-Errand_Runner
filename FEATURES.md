@@ -1,0 +1,20 @@
+# Features
+
+## Quest System
+
+Every morning, the owner of Kissa Sun posts a fresh list of 3–5 fetch and delivery errands — coffee runs for the townsfolk, milk from the mart, parcels, charms, and more. The list appears in the top-left of the screen with fill-in checkboxes as you complete each item. Finish all of them before sundown, when the list expires, to earn yen and reputation.
+
+## Movement
+
+The player moves freely around Yamabuki-cho:
+
+- **Walk** — move with WASD or the arrow keys.
+- **Run** — hold SHIFT to sprint, which grants a 25% speed boost (no stamina system).
+- **Ride** — press SPACE to mount or dismount a bicycle, with momentum-based steering, coasting, and a high gear for a faster top speed.
+
+## Extras
+
+- Day/night cycle with procedurally generated music and ambient sound.
+- Town map (M) and configurable menu with mouse sensitivity and key rebinding (TAB).
+- Six explorable interiors, including your apartment and the café.
+- A follow camera with collider-aware wall clamping and a CRT-style visual filter.
