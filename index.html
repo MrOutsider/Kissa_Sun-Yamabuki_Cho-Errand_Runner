@@ -257,12 +257,12 @@
 </div>
 
 <div id="town-map-modal" class="hidden">
-  <div id="map-hint">TOWN MAP — top-down view, <span style="color:#ff5050">●</span> marks you — press <b>M</b> or <b>ESC</b> to return &nbsp;|&nbsp; <b>TAB</b> menu</div>
+  <div id="map-hint">TOWN MAP — top-down view, <span style="color:#ff5050">●</span> marks you — press <b>M</b> to return &nbsp;|&nbsp; <b>TAB</b> menu</div>
 </div>
 
 <div id="menu-modal" class="hidden">
   <div id="menu-box">
-    <div id="menu-title">MENU <span class="menu-sub">— TAB / ESC TO CLOSE</span></div>
+    <div id="menu-title">MENU <span class="menu-sub">— TAB OR ✕ TO CLOSE</span></div>
     <div id="menu-scroll">
       <div id="menu-view-main" class="menu-view">
         <button class="menu-btn" id="btn-menu-options">⚙ OPTIONS</button>
@@ -274,7 +274,7 @@
         <div class="sens-note">Also adjustable in-game with [ and ]</div>
         <h3 style="margin-top:16px">KEY REBINDING</h3>
         <div id="rebind-list"></div>
-        <div class="sens-note" id="rebind-hint">Click a key to rebind · ESC cancels</div>
+        <div class="sens-note" id="rebind-hint">Click a key to rebind · click it again to cancel</div>
         <div class="menu-row-btns">
           <button class="menu-btn" id="btn-menu-back">← BACK</button>
           <button class="menu-btn" id="btn-menu-reset">↺ RESET ALL KEYS</button>
@@ -3113,19 +3113,17 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'BracketLeft') setLookSens(LOOK_SENS / 1.25);
   if (e.code === 'BracketRight') setLookSens(LOOK_SENS * 1.25);
   if (!gameStarted) return; // the title screen only starts on a click
-  if (UI.Menu.rebinding) { // capturing a key for rebinding: ESC cancels, anything else binds
-    if (e.code === 'Escape') UI.Menu.cancelRebind();
-    else UI.Menu.assignKey(e.code);
+  if (UI.Menu.rebinding) { // capturing a key for rebinding; ESC is dead in this game
+    if (e.code !== 'Escape') UI.Menu.assignKey(e.code);
     e.preventDefault();
     return;
   }
   if (e.code === 'Backquote') { UI.Debug.toggle(); e.preventDefault(); return; }
-  if (UI.Debug.open) { // the debug menu is modal: swallow gameplay keys, ESC closes too
-    if (e.code === 'Escape') UI.Debug.toggle();
+  if (UI.Debug.open) { // the debug menu is modal: swallow gameplay keys (~ closes it)
     return;
   }
-  if (UI.Menu.open) { // the menu is modal: TAB/ESC close, everything else is swallowed
-    if (e.code === 'Escape' || e.code === Binds.menu) UI.Menu.toggle();
+  if (UI.Menu.open) { // the menu is modal: TAB (or the ✕ CLOSE button) closes, else swallowed
+    if (e.code === Binds.menu) UI.Menu.toggle();
     return;
   }
   if (e.code === Binds.interact || e.code === 'Enter') { // SPACE deliberately does nothing
@@ -3146,10 +3144,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === Binds.unstuck) {
     if (!UI.Dialogue.active) doUnstuck();
   }
-  if (e.code === 'Escape') {
-    if (UI.Map.open) UI.Map.toggleMap();
-  }
-});
+}); // Escape deliberately does nothing anywhere in the game
 window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
 
 /* ---------- Mouse look: pointer lock (click) or click-drag fallback ---------- */
@@ -5269,7 +5264,7 @@ UI.Menu = {
     this.renderRebinds();
   },
   hint(t) { const el = document.getElementById('rebind-hint'); if (el) el.textContent = t; },
-  rebind(action) { this.rebinding = action; this.hint('Press a key… ESC cancels'); this.renderRebinds(); },
+  rebind(action) { this.rebinding = action; this.hint('Press a key… click the key again to cancel'); this.renderRebinds(); },
   assignKey(code) {
     if (!this.rebinding) return;
     const taken = Object.keys(Binds).find((a) => a !== this.rebinding && Binds[a] === code);
@@ -5278,8 +5273,8 @@ UI.Menu = {
     saveBinds();
     this.cancelRebind();
   },
-  cancelRebind() { this.rebinding = null; this.hint('Click a key to rebind · ESC cancels'); this.renderRebinds(); },
-  close() { // the bottom ✕ CLOSE button (TAB/ESC do the same)
+  cancelRebind() { this.rebinding = null; this.hint('Click a key to rebind · click it again to cancel'); this.renderRebinds(); },
+  close() { // the bottom ✕ CLOSE button (TAB does the same)
     if (!this.open) return;
     this.rebinding = null;
     this.open = false;
@@ -5298,7 +5293,11 @@ UI.Menu = {
       const btn = document.createElement('button');
       btn.className = 'rebind-key-btn' + (this.rebinding === a ? ' listening' : '');
       btn.textContent = this.rebinding === a ? 'PRESS…' : keyLabel(Binds[a]);
-      btn.addEventListener('click', () => UI.Menu.rebind(a));
+      // clicking the listening key again cancels (ESC is dead in this game)
+      btn.addEventListener('click', () => {
+        if (UI.Menu.rebinding === a) UI.Menu.cancelRebind();
+        else UI.Menu.rebind(a);
+      });
       row.appendChild(lab); row.appendChild(btn); list.appendChild(row);
     }
   },

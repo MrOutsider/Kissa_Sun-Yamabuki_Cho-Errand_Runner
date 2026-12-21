@@ -441,8 +441,12 @@ UI.Menu.rebind('forward');
 key('KeyM'); rel('KeyM'); // already bound to TOWN MAP
 T('a key already bound elsewhere is refused', () => assert.strictEqual(Binds.forward, 'KeyJ'));
 key('Escape'); rel('Escape');
-T('ESC cancels rebinding without assigning', () =>
-  assert.strictEqual(UI.Menu.rebinding, null) && assert.strictEqual(Binds.forward, 'KeyJ'));
+T('ESC does nothing — the rebind keeps listening', () =>
+  assert.strictEqual(UI.Menu.rebinding, 'forward') &&
+  assert.strictEqual(Binds.forward, 'KeyJ'));
+T('...and ESC does not close the menu either', () =>
+  assert.strictEqual(UI.Menu.open, true));
+UI.Menu.cancelRebind(); // in-game that's a second click on the listening key
 UI.Menu.resetAll();
 T('reset all restores the default binds', () => assert.strictEqual(Binds.forward, 'KeyW'));
 UI.Menu.close();
