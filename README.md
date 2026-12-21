@@ -12,6 +12,18 @@ Summer break has begun, and you are a teenager who has just moved into the apart
 
 For a full list of features, see [FEATURES.md](FEATURES.md). Highlights include the daily errand quest system and free movement with walking, running, and sprinting.
 
+## Project layout
+
+```
+index.html   the entire game (self-contained)
+packaging/   npm + Neutralino desktop-build config (npm --prefix packaging test)
+tests/       headless test suite
+tools/       screenshot pipeline + binary builder
+editors/     level/NPC editor pages
+models/      entity definitions
+docs/        development guide
+```
+
 ## Playing
 
 ▶ **[Play in the browser](https://mroutsider.github.io/Kissa_Sun-Yamabuki_Cho-Errand_Runner/)** — or open `index.html` in any modern browser.

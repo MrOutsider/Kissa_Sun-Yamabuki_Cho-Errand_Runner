@@ -8,7 +8,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "bash tests/run_tests.sh"
+    "test": "bash ../tests/run_tests.sh"
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds the standalone Neutralino binary into export/.
+ * Builds the standalone Neutralino binary into packaging/export/.
  *
  * The repo's index.html is NEVER modified. This script copies it into
  * app/index.html and patches that copy so the Three.js import map points
@@ -15,8 +15,9 @@ import path from 'node:path';
 import os from 'node:os';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const APP = path.join(ROOT, 'app');
-const EXPORT = path.join(ROOT, 'export');
+const PKG = path.join(ROOT, 'packaging');   // neu project: config, node_modules, build outputs
+const APP = path.join(PKG, 'app');
+const EXPORT = path.join(PKG, 'export');
 const THREE_URL = 'https://unpkg.com/three@0.160.0/build/three.module.js';
 const NEU_CLIENT_URL = 'https://github.com/neutralinojs/neutralino.js/releases/download/v6.11.0/neutralino.js';
 const BINARY_NAME = 'KissaSun';
@@ -99,16 +100,17 @@ await writeFile(path.join(APP, 'index.html'), patched);
 console.log('[build] app/index.html written (import map -> local three.module.js)');
 
 // 3. Ensure Neutralino runtime binaries exist in bin/ (download once via neu)
-try { await access(path.join(ROOT, 'bin')); }
+try { await access(path.join(PKG, 'bin')); }
 catch {
   console.log('[build] bin/ missing — fetching Neutralino runtimes (neu update) ...');
-  execFileSync('npx', ['neu', 'update'], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync('npx', ['neu', 'update'], { cwd: PKG, stdio: 'inherit' });
 }
 
-// 4. neu build (single binary, resources embedded)
+// 4. neu build (single binary, resources embedded; runs in packaging/ where
+//    neutralino.config.json + package.json now live)
 console.log('[build] running neu build --release --embed-resources ...');
 execFileSync('npx', ['neu', 'build', '--release', '--embed-resources', '--clean'],
-  { cwd: ROOT, stdio: 'inherit' });
+  { cwd: PKG, stdio: 'inherit' });
 
 // 5. Copy the release binaries to export/ (neu builds all platforms every run)
 const TARGETS = [
@@ -118,7 +120,7 @@ const TARGETS = [
 ];
 await ensure(EXPORT);
 for (const t of TARGETS) {
-  const built = path.join(ROOT, 'dist', BINARY_NAME, BINARY_NAME + '-' + t.tag + (t.out.endsWith('.exe') ? '.exe' : ''));
+  const built = path.join(PKG, 'dist', BINARY_NAME, BINARY_NAME + '-' + t.tag + (t.out.endsWith('.exe') ? '.exe' : ''));
   await access(built);
   await copyFile(built, path.join(EXPORT, t.out));
   const s = (await stat(path.join(EXPORT, t.out))).size / 1048576;

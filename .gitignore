@@ -8,12 +8,12 @@ tests/.build_probe*.mjs
 tests/three.module.js
 
 # --- Neutralino packaging (generated / vendored, not source) ---
-node_modules/
-bin/
-app/
-build/
-dist/
-export/
+packaging/node_modules/
+packaging/bin/
+packaging/app/
+packaging/build/
+packaging/dist/
+packaging/export/
 neutralinojs.log
 # dev QA renders (generated)
 screenshot/

@@ -1,20 +1,20 @@
 # Packaging: standalone binary (Neutralino)
 
-Build a single self-contained executable of the game into `export/`:
+Build a single self-contained executable of the game into `packaging/export/`:
 
 ```sh
 node tools/build_binary.mjs
-# -> export/KissaSun-linux-x64
-# -> export/KissaSun-mac-universal  (runs on Intel + Apple Silicon)
-# -> export/KissaSun-win-x64.exe
+# -> packaging/export/KissaSun-linux-x64
+# -> packaging/export/KissaSun-mac-universal  (runs on Intel + Apple Silicon)
+# -> packaging/export/KissaSun-win-x64.exe
 ```
 
 What it does (the repo's `index.html` is never modified — the GitHub copy
 stays CDN-based and playable in a browser):
 
-1. Vendors `three.module.js` + the Neutralino client lib into `app/resources/js/`
-   (cached; re-fetch with `--fresh-three` or by deleting `app/`).
-2. Copies `index.html` to `app/index.html` and patches **that copy**:
+1. Vendors `three.module.js` + the Neutralino client lib into `packaging/app/resources/js/`
+   (cached; re-fetch with `--fresh-three` or by deleting `packaging/app/`).
+2. Copies `index.html` to `packaging/app/index.html` and patches **that copy**:
    - import map resolves `three` to the local file instead of the CDN — this
      is what makes the binary fully offline;
    - mouse-look compat for WebKitGTK's buggy pointer lock: if the "lock" is
@@ -23,10 +23,12 @@ stays CDN-based and playable in a browser):
      (persisted via localStorage) in case your display scaling still makes
      it feel off.
 3. Runs `neu build --release --embed-resources` (downloads Neutralino
-   runtimes via `neu update` if `bin/` is missing).
+   runtimes via `neu update` if `packaging/bin/` is missing).
 4. Copies the linux-x64, mac-universal and win-x64 binaries from
-   `dist/KissaSun/` into `export/` (all platforms are always built;
-   other variants — linux_arm64/armhf, mac_x64/arm64 — stay in `dist/`).
+   `packaging/dist/KissaSun/` into `packaging/export/` (all platforms are
+   always built; other variants — linux_arm64/armhf, mac_x64/arm64 — stay in
+   `packaging/dist/`). The `neu` CLI runs inside `packaging/`, where
+   `neutralino.config.json` and `package.json` live.
 
 Runtime notes:
 
@@ -35,8 +37,8 @@ Runtime notes:
 - Windows: needs Edge WebView2 (preinstalled on Win 10/11).
   macOS: uses the system WKWebView — nothing to install.
   Cross-building all targets works from any one OS; no per-OS build needed.
-- All generated dirs (`app/`, `bin/`, `dist/`, `export/`, `node_modules/`)
-  are gitignored.
+- All generated dirs (`packaging/app/`, `packaging/bin/`, `packaging/dist/`,
+  `packaging/export/`, `packaging/node_modules/`) are gitignored.
 
 # Headless Screenshot Pipeline
 
