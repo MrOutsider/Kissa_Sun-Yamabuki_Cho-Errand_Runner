@@ -48,6 +48,17 @@ Coordinate grid (`X, Z` in meters, centered at the main crossroads `[0, 0]`):
   * **Yamabuki Mart (`[22, 14]`):** Convenience store with glowing drink coolers, snack aisles, and cashier counter.
   * **Town Hall (`[42, 14]`):** Larger municipal building at the east end.
 
+> **Note (default-building swap):** only the three landmarks keep their bespoke
+> exteriors — Kissa Sun (cafe), the Sento (onsen) and Yamabuki Station. Every
+> other town building is now the **default building** imported from the building
+> editor (`models/buildings/default_building_1f.html` / `_2f.html`, baked COPY
+> blocks in `index.html`): the 2F flavour for the bigger services (Post Office,
+> Mart, Town Hall, shrine honden), the 1F flavour for housing and the small
+> buildings. Enterable shops keep their interiors and door triggers. Because the
+> baked models share one fixed 5 x 4.2 m footprint, a build-time pass
+> (`resolveBuildingOverlaps`) removes any building **without an interior** whose
+> footprint intersects another building's.
+
 ### B. Interior Zones (Teleport / Scene-Swap Rooms)
 When pressing the interact key at a door prompt:
 1. **Kissa Sun (1F):** Wooden counter with siphon coffee makers, Master (Grandfather) behind the counter, green vinyl booth seating, menu board, and stairs leading up.

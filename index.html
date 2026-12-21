@@ -1222,67 +1222,249 @@ function hill(scene, x, z, r, h, tone = 0) {
   solid(scene, r * 2, r * 2, x, z);
 }
 
-// Narrow street-facing row house (ref map: buildings line the streets)
-function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false, rot = 0, fence = false) {
-  const cols = ['#e8dcc0', '#d8c8a8', '#ccd2d6', '#e0d0b0', '#d6ccb4'];
-  const wallMat = M('plaster', 1.5, 1);
-  wallMat.color.set(cols[i % 5]); // tint the plaster texture per house
-  // built in local space so the whole house (and its plot fence) can be rotated
-  const g = new THREE.Group();
-  B(g, w, 3, d, wallMat, 0, 1.5, 0);
-  prismRoof(g, w + 0.5, d + 0.5, 1.5, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), 0, 3, 0);
-  // window band + door facing the street side, with trim
-  const fz = faceS ? -1 : 1; // front wall towards -z if faceS
-  const fzWall = fz * (d / 2 + 0.05);
-  // fascia board under the eaves
-  B(g, w + 0.5, 0.16, 0.1, M('wood', 2, 1), 0, 2.96, fz * (d / 2 + 0.3));
-  // window: frame, glass, mullion, sill
-  const wwx = -w * 0.12;
-  B(g, w * 0.6 + 0.2, 0.95, 0.08, M('wood', 2, 1), wwx, 2.0, fzWall - fz * 0.015);
-  B(g, w * 0.6, 0.75, 0.08, flatMat('#5a7a8a'), wwx, 2.0, fzWall);
-  B(g, 0.07, 0.8, 0.14, M('wood', 1, 1), wwx, 2.0, fzWall);
-  B(g, w * 0.6 + 0.26, 0.08, 0.16, flatMat('#b8b4a8'), wwx, 1.56, fzWall + fz * 0.03);
-  // door: frame, leaf, knob, step stone
-  const dx = w * 0.28;
-  B(g, 1.1, 2.1, 0.07, M('wood', 1, 1), dx, 1.05, fzWall - fz * 0.015);
-  B(g, 0.9, 1.9, 0.1, M('wood', 1, 2), dx, 0.95, fzWall + fz * 0.01);
-  B(g, 0.06, 0.06, 0.06, flatMat('#d8c060'), dx + 0.3, 0.95, fzWall + fz * 0.08);
-  B(g, 0.55, 0.09, 0.4, flatMat('#9a9a92'), dx, 0.045, fzWall + fz * 0.32);
-  // downpipe in the corner
-  B(g, 0.09, 3, 0.09, flatMat('#8a8a92'), -w / 2 + 0.07, 1.5, fz * (d / 2 - 0.06));
-  // garden plot fence: chest-high rails + posts (visual only), with the front
-  // left open at the door path so the fence never blocks the entrance
-  if (fence) {
-    const fw = w + 2.4, fd = d + 2.4;
-    const railM = flatMat('#a86838');
-    const fz2 = fz * fd / 2; // front edge (door side)
-    const gz0 = dx - 0.9, gz1 = dx + 0.9; // gate gap around the door path
-    for (const ry of [0.85, 0.55]) {
-      B(g, fw, 0.07, 0.07, railM, 0, ry, -fz2); // back
-      B(g, 0.07, 0.07, fd, railM, -fw / 2, ry, 0);
-      B(g, 0.07, 0.07, fd, railM, fw / 2, ry, 0);
-      // front: two segments either side of the gate gap
-      if (gz0 - -fw / 2 > 0.1) B(g, gz0 + fw / 2, 0.07, 0.07, railM, (-fw / 2 + gz0) / 2, ry, fz2);
-      if (fw / 2 - gz1 > 0.1) B(g, fw / 2 - gz1, 0.07, 0.07, railM, (gz1 + fw / 2) / 2, ry, fz2);
+/* COPY START: BUILDING MODEL 1F */
+/* The default building, imported verbatim from models/buildings/default_building_1f.html
+   (baked snapshot from the building editor): a 5 x 4.2 m house, single-storey.
+   createDefaultBuilding1f(THREE) replays the snapshot exactly as the editor's COPY block does;
+   the town uses it through buildingTemplate('1f'), which merges the meshes per
+   material so dozens of placements stay cheap. */
+const DEFAULT_BUILDING_1F_DATA = {"materials":[{"c":"#4f545e","r":0.92,"m":0.05,"e":"#000000","i":1},{"c":"#e5dfd3","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#4a3525","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#3e2b1d","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#5c402c","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#f2e8c9","r":0.5,"m":0,"e":"#f2e8c9","i":0.6},{"c":"#2d3540","r":0.72,"m":0.05,"e":"#000000","i":1},{"c":"#697586","r":0.42,"m":0.55,"e":"#000000","i":1},{"c":"#303846","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#f5d78e","r":0.82,"m":0.05,"e":"#f5c56b","i":0.65}],"geometries":[{"t":"box","a":[5.3,0.35,4.5]},{"t":"box","a":[5,2.1,4.2]},{"t":"box","a":[0.18,2.14,0.18]},{"t":"box","a":[5.03,0.03,4.23]},{"t":"box","a":[1.55,1.77,0.12]},{"t":"box","a":[0.655,1.65,0.08]},{"t":"box","a":[0.535,1.023,0.1]},{"t":"box","a":[0.9,0.92,0.1]},{"t":"box","a":[0.76,0.78,0.11]},{"t":"box","a":[0.8,0.04,0.14]},{"t":"box","a":[0.04,0.8200000000000001,0.14]},{"t":"box","a":[6.25,0.14,5.45]},{"t":"box","a":[6.32,0.07,5.5200000000000005]},{"t":"raw","a":[2.75,0,-2.525,-2.75,0,-2.525,0,1.6,-2.525,0,1.6,2.525,-2.75,0,2.525,2.75,0,2.525,2.75,0,-2.525,0,1.6,-2.525,2.75,0,2.525,0,1.6,-2.525,0,1.6,2.525,2.75,0,2.525,0,1.6,-2.525,-2.75,0,-2.525,0,1.6,2.525,-2.75,0,-2.525,-2.75,0,2.525,0,1.6,2.525,-2.75,0,-2.525,2.75,0,-2.525,-2.75,0,2.525,2.75,0,-2.525,2.75,0,2.525,-2.75,0,2.525]},{"t":"box","a":[0.22,0.22,5.300000000000001]},{"t":"box","a":[2.6500000000000004,0.35,1.05]},{"t":"box","a":[2.75,0.1,1.25]},{"t":"box","a":[0.11,1.87,0.11]},{"t":"box","a":[0.34,0.28,0.24]},{"t":"box","a":[0.07,0.55,0.07]},{"t":"box","a":[0.13,0.22,0.12]},{"t":"box","a":[0.17,0.045,0.17]}],"meshes":[{"g":0,"m":0,"p":[0,0.175,0]},{"g":1,"m":1,"p":[0,1.4,0]},{"g":2,"m":2,"p":[-2.5,1.4,-2.1]},{"g":2,"m":2,"p":[2.5,1.4,-2.1]},{"g":2,"m":2,"p":[-2.5,1.4,2.1]},{"g":2,"m":2,"p":[2.5,1.4,2.1]},{"g":3,"m":2,"p":[0,0.77,0]},{"g":3,"m":2,"p":[0,1.19,0]},{"g":3,"m":2,"p":[0,1.61,0]},{"g":3,"m":2,"p":[0,2.03,0]},{"g":4,"m":3,"p":[0,1.205,2.17]},{"g":5,"m":4,"p":[-0.3375,1.175,2.24]},{"g":5,"m":4,"p":[0.3375,1.175,2.22]},{"g":6,"m":5,"p":[-0.3375,1.275,2.24]},{"g":6,"m":5,"p":[0.3375,1.275,2.22]},{"g":7,"m":3,"p":[-1.525,1.484,2.185]},{"g":8,"m":5,"p":[-1.525,1.484,2.195]},{"g":9,"m":3,"p":[-1.525,1.644,2.205]},{"g":9,"m":3,"p":[-1.525,1.324,2.205]},{"g":10,"m":3,"p":[-1.685,1.484,2.205]},{"g":10,"m":3,"p":[-1.365,1.484,2.205]},{"g":7,"m":3,"p":[1.525,1.484,2.185]},{"g":8,"m":5,"p":[1.525,1.484,2.195]},{"g":9,"m":3,"p":[1.525,1.644,2.205]},{"g":9,"m":3,"p":[1.525,1.324,2.205]},{"g":10,"m":3,"p":[1.365,1.484,2.205]},{"g":10,"m":3,"p":[1.685,1.484,2.205]},{"g":7,"m":3,"p":[-1.7,1.484,-2.12],"q":[0,1,0,0]},{"g":8,"m":5,"p":[-1.7,1.484,-2.13],"q":[0,1,0,0]},{"g":9,"m":3,"p":[-1.7,1.644,-2.14],"q":[0,1,0,0]},{"g":9,"m":3,"p":[-1.7,1.324,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.54,1.484,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.86,1.484,-2.14],"q":[0,1,0,0]},{"g":7,"m":3,"p":[1.7,1.484,-2.12],"q":[0,1,0,0]},{"g":8,"m":5,"p":[1.7,1.484,-2.13],"q":[0,1,0,0]},{"g":9,"m":3,"p":[1.7,1.644,-2.14],"q":[0,1,0,0]},{"g":9,"m":3,"p":[1.7,1.324,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.86,1.484,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.54,1.484,-2.14],"q":[0,1,0,0]},{"g":7,"m":3,"p":[2.52,1.484,-1.3],"q":[0,0.7071,0,0.7071]},{"g":8,"m":5,"p":[2.53,1.484,-1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":3,"p":[2.54,1.644,-1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":3,"p":[2.54,1.324,-1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.484,-1.14],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.484,-1.46],"q":[0,0.7071,0,0.7071]},{"g":7,"m":3,"p":[-2.52,1.484,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":8,"m":5,"p":[-2.53,1.484,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":3,"p":[-2.54,1.644,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":3,"p":[-2.54,1.324,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.484,-1.46],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.484,-1.14],"q":[0,-0.7071,0,0.7071]},{"g":7,"m":3,"p":[2.52,1.484,1.3],"q":[0,0.7071,0,0.7071]},{"g":8,"m":5,"p":[2.53,1.484,1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":3,"p":[2.54,1.644,1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":3,"p":[2.54,1.324,1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.484,1.46],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.484,1.14],"q":[0,0.7071,0,0.7071]},{"g":7,"m":3,"p":[-2.52,1.484,1.3],"q":[0,-0.7071,0,0.7071]},{"g":8,"m":5,"p":[-2.53,1.484,1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":3,"p":[-2.54,1.644,1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":3,"p":[-2.54,1.324,1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.484,1.14],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.484,1.46],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":6,"p":[0,2.49,0]},{"g":12,"m":2,"p":[0,2.41,0]},{"g":13,"m":6,"p":[0,2.55,0]},{"g":14,"m":2,"p":[0,4.15,0]},{"g":15,"m":0,"p":[0,0.175,2.725]},{"g":16,"m":6,"p":[0,2.22,2.705],"q":[0.0899,0,0,0.996]},{"g":17,"m":2,"p":[-1.225,1.285,3.1]},{"g":17,"m":2,"p":[1.225,1.285,3.1]},{"g":18,"m":7,"p":[-2,0.78,2.65]},{"g":19,"m":4,"p":[-2,0.38,2.65]},{"g":20,"m":8,"p":[-1.155,1.83,2.27]},{"g":21,"m":9,"p":[-1.155,1.71,2.29]},{"g":20,"m":8,"p":[1.155,1.83,2.27]},{"g":21,"m":9,"p":[1.155,1.71,2.29]}]};
+
+function createDefaultBuilding1f(THREE) {
+  const buildingData = DEFAULT_BUILDING_1F_DATA;
+
+      const root = new THREE.Group();
+      root.name = 'Building_Root';
+      const geos = {
+        box: (a) => new THREE.BoxGeometry(a[0], a[1], a[2]),
+        cyl: (a) => new THREE.CylinderGeometry(a[0], a[1], a[2], a[3]),
+        cone: (a) => new THREE.ConeGeometry(a[0], a[1], a[2]),
+        ico: (a) => new THREE.IcosahedronGeometry(a[0], a[1]),
+        raw: (a) => {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+          g.computeVertexNormals();
+          return g;
+        },
+      };
+      const mats = buildingData.materials.map((m) => new THREE.MeshStandardMaterial({
+        color: m.c, roughness: m.r, metalness: m.m, flatShading: true,
+        emissive: m.e ? new THREE.Color(m.e) : new THREE.Color(0x000000),
+        emissiveIntensity: m.i || 0,
+      }));
+      for (const r of buildingData.meshes) {
+        const geo = buildingData.geometries[r.g];
+        const mesh = new THREE.Mesh(geos[geo.t](geo.a), mats[r.m]);
+        if (r.p) mesh.position.fromArray(r.p);
+        if (r.q) mesh.quaternion.fromArray(r.q);
+        if (r.s) mesh.scale.fromArray(r.s);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        root.add(mesh);
+      }
+      return root;
+  }
+/* COPY END: BUILDING MODEL 1F */
+
+/* COPY START: BUILDING MODEL 2F */
+/* The default building, imported verbatim from models/buildings/default_building_2f.html
+   (baked snapshot from the building editor): a 5 x 4.2 m house, two-storey.
+   createDefaultBuilding2f(THREE) replays the snapshot exactly as the editor's COPY block does;
+   the town uses it through buildingTemplate('2f'), which merges the meshes per
+   material so dozens of placements stay cheap. */
+const DEFAULT_BUILDING_2F_DATA = {"materials":[{"c":"#4f545e","r":0.92,"m":0.05,"e":"#000000","i":1},{"c":"#e5dfd3","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#4a3525","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#3e2b1d","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#5c402c","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#f2e8c9","r":0.5,"m":0,"e":"#f2e8c9","i":0.6},{"c":"#2d3540","r":0.72,"m":0.05,"e":"#000000","i":1},{"c":"#697586","r":0.42,"m":0.55,"e":"#000000","i":1},{"c":"#303846","r":0.82,"m":0.05,"e":"#000000","i":1},{"c":"#f5d78e","r":0.82,"m":0.05,"e":"#f5c56b","i":0.65}],"geometries":[{"t":"box","a":[5.3,0.35,4.5]},{"t":"box","a":[5,4.2,4.2]},{"t":"box","a":[0.18,4.24,0.18]},{"t":"box","a":[5.16,0.14,4.36]},{"t":"box","a":[5.03,0.03,4.23]},{"t":"box","a":[1.55,1.77,0.12]},{"t":"box","a":[0.655,1.65,0.08]},{"t":"box","a":[0.535,1.023,0.1]},{"t":"box","a":[0.9,0.92,0.1]},{"t":"box","a":[0.76,0.78,0.11]},{"t":"box","a":[0.8,0.04,0.14]},{"t":"box","a":[0.04,0.8200000000000001,0.14]},{"t":"box","a":[6.25,0.14,5.45]},{"t":"box","a":[6.32,0.07,5.5200000000000005]},{"t":"raw","a":[2.75,0,-2.525,-2.75,0,-2.525,0,1.6,-2.525,0,1.6,2.525,-2.75,0,2.525,2.75,0,2.525,2.75,0,-2.525,0,1.6,-2.525,2.75,0,2.525,0,1.6,-2.525,0,1.6,2.525,2.75,0,2.525,0,1.6,-2.525,-2.75,0,-2.525,0,1.6,2.525,-2.75,0,-2.525,-2.75,0,2.525,0,1.6,2.525,-2.75,0,-2.525,2.75,0,-2.525,-2.75,0,2.525,2.75,0,-2.525,2.75,0,2.525,-2.75,0,2.525]},{"t":"box","a":[0.22,0.22,5.300000000000001]},{"t":"box","a":[2.6500000000000004,0.35,1.05]},{"t":"box","a":[2.75,0.1,1.25]},{"t":"box","a":[0.11,1.87,0.11]},{"t":"box","a":[0.34,0.28,0.24]},{"t":"box","a":[0.07,0.55,0.07]},{"t":"box","a":[0.13,0.22,0.12]},{"t":"box","a":[0.17,0.045,0.17]}],"meshes":[{"g":0,"m":0,"p":[0,0.175,0]},{"g":1,"m":1,"p":[0,2.45,0]},{"g":2,"m":2,"p":[-2.5,2.45,-2.1]},{"g":2,"m":2,"p":[2.5,2.45,-2.1]},{"g":2,"m":2,"p":[-2.5,2.45,2.1]},{"g":2,"m":2,"p":[2.5,2.45,2.1]},{"g":3,"m":2,"p":[0,2.45,0]},{"g":4,"m":2,"p":[0,0.77,0]},{"g":4,"m":2,"p":[0,1.19,0]},{"g":4,"m":2,"p":[0,1.61,0]},{"g":4,"m":2,"p":[0,2.03,0]},{"g":4,"m":2,"p":[0,2.45,0]},{"g":4,"m":2,"p":[0,2.87,0]},{"g":4,"m":2,"p":[0,3.29,0]},{"g":4,"m":2,"p":[0,3.71,0]},{"g":4,"m":2,"p":[0,4.13,0]},{"g":5,"m":3,"p":[0,1.205,2.17]},{"g":6,"m":4,"p":[-0.3375,1.175,2.24]},{"g":6,"m":4,"p":[0.3375,1.175,2.22]},{"g":7,"m":5,"p":[-0.3375,1.275,2.24]},{"g":7,"m":5,"p":[0.3375,1.275,2.22]},{"g":8,"m":3,"p":[-1.525,1.484,2.185]},{"g":9,"m":5,"p":[-1.525,1.484,2.195]},{"g":10,"m":3,"p":[-1.525,1.644,2.205]},{"g":10,"m":3,"p":[-1.525,1.324,2.205]},{"g":11,"m":3,"p":[-1.685,1.484,2.205]},{"g":11,"m":3,"p":[-1.365,1.484,2.205]},{"g":8,"m":3,"p":[1.525,1.484,2.185]},{"g":9,"m":5,"p":[1.525,1.484,2.195]},{"g":10,"m":3,"p":[1.525,1.644,2.205]},{"g":10,"m":3,"p":[1.525,1.324,2.205]},{"g":11,"m":3,"p":[1.365,1.484,2.205]},{"g":11,"m":3,"p":[1.685,1.484,2.205]},{"g":8,"m":3,"p":[-1.7,1.484,-2.12],"q":[0,1,0,0]},{"g":9,"m":5,"p":[-1.7,1.484,-2.13],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.7,1.644,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.7,1.324,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[-1.54,1.484,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[-1.86,1.484,-2.14],"q":[0,1,0,0]},{"g":8,"m":3,"p":[1.7,1.484,-2.12],"q":[0,1,0,0]},{"g":9,"m":5,"p":[1.7,1.484,-2.13],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.7,1.644,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.7,1.324,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[1.86,1.484,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[1.54,1.484,-2.14],"q":[0,1,0,0]},{"g":8,"m":3,"p":[2.52,1.484,-1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":5,"p":[2.53,1.484,-1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.644,-1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.324,-1.3],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,1.484,-1.14],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,1.484,-1.46],"q":[0,0.7071,0,0.7071]},{"g":8,"m":3,"p":[-2.52,1.484,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":5,"p":[-2.53,1.484,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.644,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.324,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,1.484,-1.46],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,1.484,-1.14],"q":[0,-0.7071,0,0.7071]},{"g":8,"m":3,"p":[2.52,1.484,1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":5,"p":[2.53,1.484,1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.644,1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,1.324,1.3],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,1.484,1.46],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,1.484,1.14],"q":[0,0.7071,0,0.7071]},{"g":8,"m":3,"p":[-2.52,1.484,1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":5,"p":[-2.53,1.484,1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.644,1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,1.324,1.3],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,1.484,1.14],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,1.484,1.46],"q":[0,-0.7071,0,0.7071]},{"g":8,"m":3,"p":[-1.7,3.584,2.185]},{"g":9,"m":5,"p":[-1.7,3.584,2.195]},{"g":10,"m":3,"p":[-1.7,3.744,2.205]},{"g":10,"m":3,"p":[-1.7,3.424,2.205]},{"g":11,"m":3,"p":[-1.86,3.584,2.205]},{"g":11,"m":3,"p":[-1.54,3.584,2.205]},{"g":8,"m":3,"p":[1.7,3.584,2.185]},{"g":9,"m":5,"p":[1.7,3.584,2.195]},{"g":10,"m":3,"p":[1.7,3.744,2.205]},{"g":10,"m":3,"p":[1.7,3.424,2.205]},{"g":11,"m":3,"p":[1.54,3.584,2.205]},{"g":11,"m":3,"p":[1.86,3.584,2.205]},{"g":8,"m":3,"p":[-1.7,3.584,-2.12],"q":[0,1,0,0]},{"g":9,"m":5,"p":[-1.7,3.584,-2.13],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.7,3.744,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[-1.7,3.424,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[-1.54,3.584,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[-1.86,3.584,-2.14],"q":[0,1,0,0]},{"g":8,"m":3,"p":[1.7,3.584,-2.12],"q":[0,1,0,0]},{"g":9,"m":5,"p":[1.7,3.584,-2.13],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.7,3.744,-2.14],"q":[0,1,0,0]},{"g":10,"m":3,"p":[1.7,3.424,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[1.86,3.584,-2.14],"q":[0,1,0,0]},{"g":11,"m":3,"p":[1.54,3.584,-2.14],"q":[0,1,0,0]},{"g":8,"m":3,"p":[2.52,3.584,-1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":5,"p":[2.53,3.584,-1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,3.744,-1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,3.424,-1.3],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,3.584,-1.14],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,3.584,-1.46],"q":[0,0.7071,0,0.7071]},{"g":8,"m":3,"p":[-2.52,3.584,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":5,"p":[-2.53,3.584,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,3.744,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,3.424,-1.3],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,3.584,-1.46],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,3.584,-1.14],"q":[0,-0.7071,0,0.7071]},{"g":8,"m":3,"p":[2.52,3.584,1.3],"q":[0,0.7071,0,0.7071]},{"g":9,"m":5,"p":[2.53,3.584,1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,3.744,1.3],"q":[0,0.7071,0,0.7071]},{"g":10,"m":3,"p":[2.54,3.424,1.3],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,3.584,1.46],"q":[0,0.7071,0,0.7071]},{"g":11,"m":3,"p":[2.54,3.584,1.14],"q":[0,0.7071,0,0.7071]},{"g":8,"m":3,"p":[-2.52,3.584,1.3],"q":[0,-0.7071,0,0.7071]},{"g":9,"m":5,"p":[-2.53,3.584,1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,3.744,1.3],"q":[0,-0.7071,0,0.7071]},{"g":10,"m":3,"p":[-2.54,3.424,1.3],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,3.584,1.14],"q":[0,-0.7071,0,0.7071]},{"g":11,"m":3,"p":[-2.54,3.584,1.46],"q":[0,-0.7071,0,0.7071]},{"g":12,"m":6,"p":[0,4.59,0]},{"g":13,"m":2,"p":[0,4.51,0]},{"g":14,"m":6,"p":[0,4.65,0]},{"g":15,"m":2,"p":[0,6.25,0]},{"g":16,"m":0,"p":[0,0.175,2.725]},{"g":17,"m":6,"p":[0,2.22,2.705],"q":[0.0899,0,0,0.996]},{"g":18,"m":2,"p":[-1.225,1.285,3.1]},{"g":18,"m":2,"p":[1.225,1.285,3.1]},{"g":19,"m":7,"p":[-2,0.78,2.65]},{"g":20,"m":4,"p":[-2,0.38,2.65]},{"g":21,"m":8,"p":[-1.155,1.83,2.27]},{"g":22,"m":9,"p":[-1.155,1.71,2.29]},{"g":21,"m":8,"p":[1.155,1.83,2.27]},{"g":22,"m":9,"p":[1.155,1.71,2.29]}]};
+
+function createDefaultBuilding2f(THREE) {
+  const buildingData = DEFAULT_BUILDING_2F_DATA;
+
+      const root = new THREE.Group();
+      root.name = 'Building_Root';
+      const geos = {
+        box: (a) => new THREE.BoxGeometry(a[0], a[1], a[2]),
+        cyl: (a) => new THREE.CylinderGeometry(a[0], a[1], a[2], a[3]),
+        cone: (a) => new THREE.ConeGeometry(a[0], a[1], a[2]),
+        ico: (a) => new THREE.IcosahedronGeometry(a[0], a[1]),
+        raw: (a) => {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+          g.computeVertexNormals();
+          return g;
+        },
+      };
+      const mats = buildingData.materials.map((m) => new THREE.MeshStandardMaterial({
+        color: m.c, roughness: m.r, metalness: m.m, flatShading: true,
+        emissive: m.e ? new THREE.Color(m.e) : new THREE.Color(0x000000),
+        emissiveIntensity: m.i || 0,
+      }));
+      for (const r of buildingData.meshes) {
+        const geo = buildingData.geometries[r.g];
+        const mesh = new THREE.Mesh(geos[geo.t](geo.a), mats[r.m]);
+        if (r.p) mesh.position.fromArray(r.p);
+        if (r.q) mesh.quaternion.fromArray(r.q);
+        if (r.s) mesh.scale.fromArray(r.s);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        root.add(mesh);
+      }
+      return root;
+  }
+/* COPY END: BUILDING MODEL 2F */
+
+/* ---------- the default building, game side ----------
+   Every non-landmark building in the town is one of the two imported
+   default-building models above (5 x 4.2 m body, door on local +Z).
+   Templates are built once, merged to one mesh per material, then
+   cloned per placement (clones share geometry and materials). */
+
+const DEFAULT_BUILDING_BODY = { hw: 2.5, hd: 2.1 }; // collider half-extents
+
+// Collapse a baked building group into one mesh per material: every
+// primitive is static, so the per-mesh transforms can be baked into the
+// vertices. Non-indexed + uv-stripped keeps the merge trivial (the baked
+// materials are untextured).
+function mergeGroupByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const byMat = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.deleteAttribute('uv');
+    g.applyMatrix4(o.matrixWorld);
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(g);
+  });
+  const out = new THREE.Group();
+  out.name = 'Building_Root';
+  for (const [mat, geos] of byMat) {
+    let vc = 0;
+    for (const g of geos) vc += g.attributes.position.count;
+    const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3);
+    let at = 0;
+    for (const g of geos) {
+      pos.set(g.attributes.position.array, at);
+      nor.set(g.attributes.normal.array, at);
+      at += g.attributes.position.count * 3;
+      g.dispose();
     }
-    const postM = flatMat('#7a4a24');
-    for (const [px, pz] of [[-fw / 2, -fd / 2], [fw / 2, -fd / 2], [-fw / 2, fd / 2], [fw / 2, fd / 2]])
-      B(g, 0.1, 1.0, 0.1, postM, px, 0.5, pz);
-    B(g, 0.1, 1.0, 0.1, postM, gz0, 0.5, fz2);
-    B(g, 0.1, 1.0, 0.1, postM, gz1, 0.5, fz2);
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    out.add(mesh);
   }
+  return out;
+}
+
+const _buildingTpl = {};
+function buildingTemplate(floor) {
+  if (!_buildingTpl[floor]) {
+    const src = floor === '2f' ? createDefaultBuilding2f(THREE) : createDefaultBuilding1f(THREE);
+    _buildingTpl[floor] = mergeGroupByMaterial(src);
+  }
+  return _buildingTpl[floor];
+}
+
+/** Place one default building. Returns its registry entry (see
+    resolveBuildingOverlaps); `interior: true` marks buildings the overlap
+    pass must never remove (landmarks and enterable shops). */
+function defaultBuilding(scene, x, z, opts = {}) {
+  const { rot = 0, floor = '1f', label, color = '#a89878', interior = false } = opts;
+  const group = buildingTemplate(floor).clone();
+  group.position.set(x, 0, z);
+  group.rotation.y = rot;
+  scene.add(group);
+  const colliders = scene.userData.colliders;
+  const c0 = colliders.length;
+  colliders.push({ obb: true, ox: x, oz: z, ...DEFAULT_BUILDING_BODY,
+    cos: Math.cos(rot), sin: Math.sin(rot) });
+  const rect = mapRect(x, z, DEFAULT_BUILDING_BODY.hw * 2, DEFAULT_BUILDING_BODY.hd * 2, color, label);
+  const info = { obb: { x, z, ...DEFAULT_BUILDING_BODY, rot }, interior, group,
+    c0, c1: colliders.length, rect };
+  (scene.userData.buildings ||= []).push(info);
+  return info;
+}
+
+/* ---------- building overlap pass ----------
+   The town plan was laid out for the old procedural houses; the default
+   buildings have a fixed 5 x 4.2 m footprint, so a couple of plots now
+   collide. Rule: a building WITHOUT an interior that intersects another
+   building's footprint is removed outright; landmarks and enterable shops
+   (registered with interior: true) always win. Runs once after the last
+   building is placed, before trees and power lines are laid. */
+function obbIntersects(a, b) {
+  // separating-axis test for two oriented rectangles in the XZ plane
+  const EPS = 0.05; // touching walls are not "intersecting"
+  const ax = (box) => [[Math.cos(box.rot), -Math.sin(box.rot)],
+                       [Math.sin(box.rot), Math.cos(box.rot)]];
+  const axes = [...ax(a), ...ax(b)];
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const reach = (box, n) => {
+    const [u, v] = ax(box);
+    return box.hw * Math.abs(u[0] * n[0] + u[1] * n[1])
+         + box.hd * Math.abs(v[0] * n[0] + v[1] * n[1]);
+  };
+  for (const n of axes) {
+    if (Math.abs(dx * n[0] + dz * n[1]) >= reach(a, n) + reach(b, n) - EPS) return false;
+  }
+  return true;
+}
+
+function resolveBuildingOverlaps(scene) {
+  const list = scene.userData.buildings || [];
+  const alive = [];
+  const doomed = [];
+  for (const bd of list) {
+    const hit = alive.some((o) => obbIntersects(bd.obb, o.obb));
+    if (!bd.interior && hit) doomed.push(bd);
+    else alive.push(bd);
+  }
+  if (!doomed.length) return;
+  const cols = scene.userData.colliders;
+  // descending start index: each splice leaves the not-yet-processed
+  // (lower) ranges untouched
+  for (const bd of doomed.sort((p, q) => q.c0 - p.c0)) {
+    cols.splice(bd.c0, bd.c1 - bd.c0);
+    if (bd.group) scene.remove(bd.group);
+    if (bd.rect) {
+      const i = World.mapRects.indexOf(bd.rect);
+      if (i >= 0) World.mapRects.splice(i, 1);
+    }
+  }
+}
+
+// Narrow street-facing row house — one default building (the baked 1F
+// model) per street plot. w/d no longer size the house (fixed 5 x 4.2 m
+// footprint); they size the visual-only garden fence plot. faceS turns the
+// door towards -Z (the street side for the south rows).
+function rowHouse(scene, x, z, w = 5, d = 4.5, i = 0, faceS = false, rot = 0, fence = false) {
+  const r = rot + (faceS ? Math.PI : 0);
+  defaultBuilding(scene, x, z, { rot: r, floor: '1f' });
+  if (!fence) return;
+  // garden plot fence: chest-high rails + posts (visual only), front edge
+  // on the door side with the gate gap centred on the door path
+  const g = new THREE.Group();
+  const fw = w + 2.4, fd = d + 2.4;
+  const railM = flatMat('#a86838');
+  const fz2 = fd / 2; // front edge (door side, local +Z)
+  const gz0 = -0.9, gz1 = 0.9; // gate gap around the door path
+  for (const ry of [0.85, 0.55]) {
+    B(g, fw, 0.07, 0.07, railM, 0, ry, -fz2); // back
+    B(g, 0.07, 0.07, fd, railM, -fw / 2, ry, 0);
+    B(g, 0.07, 0.07, fd, railM, fw / 2, ry, 0);
+    // front: two segments either side of the gate gap
+    if (gz0 + fw / 2 > 0.1) B(g, gz0 + fw / 2, 0.07, 0.07, railM, (-fw / 2 + gz0) / 2, ry, fz2);
+    if (fw / 2 - gz1 > 0.1) B(g, fw / 2 - gz1, 0.07, 0.07, railM, (gz1 + fw / 2) / 2, ry, fz2);
+  }
+  const postM = flatMat('#7a4a24');
+  for (const [px, pz] of [[-fw / 2, -fd / 2], [fw / 2, -fd / 2], [-fw / 2, fd / 2], [fw / 2, fd / 2]])
+    B(g, 0.1, 1.0, 0.1, postM, px, 0.5, pz);
+  B(g, 0.1, 1.0, 0.1, postM, gz0, 0.5, fz2);
+  B(g, 0.1, 1.0, 0.1, postM, gz1, 0.5, fz2);
   g.position.set(x, 0, z);
-  g.rotation.y = rot;
+  g.rotation.y = r;
   scene.add(g);
-  // rotated houses get a true oriented-box collider hugging the walls; an
-  // axis-aligned box would block invisible space at every corner
-  if (rot) {
-    scene.userData.colliders.push({ obb: true, ox: x, oz: z, hw: w / 2, hd: d / 2,
-      cos: Math.cos(rot), sin: Math.sin(rot) });
-  } else {
-    solid(scene, w, d, x, z);
-  }
-  mapRect(x, z, w, d, '#a89878');
 }
 
 function parkedCar(scene, x, z, color, rot = 0) {
@@ -1380,7 +1562,11 @@ function addTownDoor(scene, x, z, label, dest, sx, sz, sr, ty = 0, r = 1.6, sy =
   World.doors.town.push({ x, z, r, label, dest, sx, sz, sr, ty, sy });
 }
 
-function mapRect(x, z, w, d, c, label) { World.mapRects.push({ x, z, w, d, c, label }); }
+function mapRect(x, z, w, d, c, label) {
+  const r = { x, z, w, d, c, label };
+  World.mapRects.push(r);
+  return r; // the overlap pass removes a building's rect by identity
+}
 
 /* ---------- generic room shell for interiors ----------
    Door gap is on the +Z (south) wall, 2.4m wide, centered.        */
@@ -1490,6 +1676,16 @@ function buildTown() {
   buildStreetHousing(scene);
   buildParkedCars(scene);
   buildBikeRepairShop(scene);
+  // The three landmarks stay as built — registered so the overlap pass
+  // treats their footprints as immovable. Every other building is now the
+  // default building; the ones without an interior that intersect another
+  // footprint are removed (see resolveBuildingOverlaps).
+  for (const obb of [
+    { x: -12, z: -12.8, hw: 5, hd: 4, rot: 0 },    // Kissa Sun (the cafe)
+    { x: -22, z: 12.8, hw: 5, hd: 4, rot: 0 },     // Sento (the onsen)
+    { x: -65, z: -41.5, hw: 2.5, hd: 4, rot: 0 },  // the station house
+  ]) (scene.userData.buildings ||= []).push({ interior: true, obb });
+  resolveBuildingOverlaps(scene);
   buildHorizonHills(scene);
   scatterTownTrees(scene);
   buildForestRing(scene);
@@ -1886,24 +2082,14 @@ function buildKissaSun(scene) {
 }
 }
 
-/** Yamabuki Post Office exterior. */
+/** Yamabuki Post Office — the default building (2F); the interior and its
+    town door stay, the old facade is gone. */
 function buildTownPostOffice(scene) {
-// --- Yamabuki Post Office (14, -14), faces +Z ---
+// --- Yamabuki Post Office (24, -12.3), faces +Z ---
 {
-  const x = 24, z = -12.3, w = 8, d = 7; // front flush with the wide north sidewalk (clear of the shrine path)
-  B(scene, w, 3.4, d, M('plaster', 2, 1), x, 1.7, z, { solid: true });
-  prismRoof(scene, w + 0.6, d + 0.6, 1.8, M('rooftile', 2, 2), x, 3.4, z);
-  B(scene, 1.8, 2.2, 0.12, M('wood', 1, 1), x, 1.1, z + d / 2 + 0.07);
-  const postal = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 0.15),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POST OFFICE', '#b02828', '#ffffff', 140, 48, 20) }));
-  postal.position.set(x - 2.4, 2.4, z + d / 2 + 0.1); scene.add(postal);
-  // red post box on the corner
-  const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 10), flatMat('#c83030'));
-  postBox.position.set(x + 2.9, 0.55, z + d / 2 + 1.5); scene.add(postBox);
-  B(scene, 0.3, 0.06, 0.12, flatMat('#201818'), x + 2.9, 0.95, z + d / 2 + 1.72);
-  solid(scene, 0.5, 0.5, x + 2.9, z + d / 2 + 1.5);
-  mapRect(x, z, w, d, '#d8b080', 'Post Office');
-  addTownDoor(scene, x, z + d / 2 + 1.2, 'ENTER POST OFFICE', 'postoffice', 0, 4.2, Math.PI);
+  const x = 24, z = -12.3; // front flush with the wide north sidewalk (clear of the shrine path)
+  defaultBuilding(scene, x, z, { floor: '2f', label: 'Post Office', color: '#d8b080', interior: true });
+  addTownDoor(scene, x, z + 3.7, 'ENTER POST OFFICE', 'postoffice', 0, 4.2, Math.PI);
 }
 }
 
@@ -1944,79 +2130,34 @@ function buildTownSento(scene) {
 }
 }
 
-/** The koban (police box) and the Yamabuki Clinic. */
+/** The koban (police box) and the Yamabuki Clinic — both now default
+    buildings (1F), fronts still towards Cafe St. Neither has an interior,
+    so the overlap pass may drop them if a plot collides. */
 function buildKobanAndClinic(scene) {
-// --- Koban (-10, 14) & Clinic (6, 14), faces -Z ---
+// --- Koban (-10, 10.8) & Clinic (8.9, 11.8), faces -Z ---
 {
-  const x = -10, z = 10.8; // front flush with the wide south sidewalk
-  B(scene, 4, 2.8, 4, M('plaster', 1, 1), x, 1.4, z, { solid: true });
-  prismRoof(scene, 4.6, 4.6, 1.4, M('rooftile', 2, 2), x, 2.8, z);
-  const kb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('POLICE BOX', '#20408a', '#ffffff', 120, 30, 16) }));
-  kb.geometry = new THREE.BoxGeometry(1.5, 0.38, 0.1);
-  kb.position.set(x, 2.3, z - 2.05); scene.add(kb);
-  // door on the street-facing facade (the box had none)
-  B(scene, 1.1, 2.2, 0.08, flatMat('#3a3020'), x, 1.1, z - 2.04);       // frame
-  B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), x, 1.0, z - 2.08);           // leaf
-  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.3, 1.0, z - 2.15); // knob
-  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), x, 0.045, z - 2.3);     // step
-  mapRect(x, z, 4, 4, '#90a0c0', 'Koban');
-
-  const cx = 8.9, cz = 11.8; // front flush with the wide south sidewalk
-  B(scene, 6, 3.2, 6, M('plaster', 2, 1), cx, 1.6, cz, { solid: true });
-  prismRoof(scene, 6.6, 6.6, 1.7, M('corrugated', 2, 2), cx, 3.2, cz);
-  const cross = B(scene, 0.25, 0.9, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
-  B(scene, 0.9, 0.25, 0.15, flatMat('#e04040'), cx - 1.8, 2.5, cz - 3.05);
-  const cl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI CLINIC', '#2a6a4a', '#ffffff', 160, 30, 15) }));
-  cl.position.set(cx, 2.4, cz - 3.05); scene.add(cl);
-  // entrance on the street-facing facade, east of the red cross
-  B(scene, 1.1, 2.2, 0.1, flatMat('#2a4a3a'), cx + 1.6, 1.1, cz - 3.0);
-  B(scene, 0.9, 2.0, 0.12, flatMat('#e8f0ea'), cx + 1.6, 1.0, cz - 2.98);
-  B(scene, 0.07, 0.07, 0.18, flatMat('#d8b26a'), cx + 1.9, 1.05, cz - 3.05);
-  mapRect(cx, cz, 6, 6, '#90c0a0', 'Clinic');
+  defaultBuilding(scene, -10, 10.8, { floor: '1f', rot: Math.PI, label: 'Koban', color: '#90a0c0' });
+  defaultBuilding(scene, 8.9, 11.8, { floor: '1f', rot: Math.PI, label: 'Clinic', color: '#90c0a0' });
 }
 }
 
-/** Yamabuki Mart exterior. */
+/** Yamabuki Mart — the default building (2F); the interior and its town
+    door stay, the old facade is gone. */
 function buildTownMart(scene) {
-// --- Yamabuki Mart (22, 14), faces -Z ---
+// --- Yamabuki Mart (22, 12.8), faces -Z ---
 {
-  const x = 22, z = 12.8, w = 10, d = 8; // front flush with the wide south sidewalk
-  B(scene, w, 3.6, d, M('plaster', 3, 1), x, 1.8, z, { solid: true });
-  prismRoof(scene, w + 0.6, d + 0.6, 1.6, M('corrugated', 3, 2), x, 3.6, z);
-  B(scene, 2.6, 2.4, 0.12, flatMat('#a8d0e0'), x, 1.2, z - d / 2 - 0.07); // glass front
-  B(scene, 1.8, 2.3, 0.14, M('wood', 1, 1), x + 2.6, 1.15, z - d / 2 - 0.07); // door
-  const martSign = new THREE.Mesh(new THREE.BoxGeometry(5, 0.9, 0.2),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAMABUKI MART', '#e07020', '#ffffff', 160, 32, 18) }));
-  martSign.position.set(x, 3.1, z - d / 2 - 0.15); scene.add(martSign);
-  // stacked crates by the glass front
-  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.25, z - d / 2 - 0.7, { solid: true });
-  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 2.2, 0.75, z - d / 2 - 0.7);
-  B(scene, 0.7, 0.5, 0.7, M('wood', 1, 1), x - 1.4, 0.25, z - d / 2 - 0.95, { solid: true });
-  mapRect(x, z, w, d, '#e0a060', 'Mart');
-  addTownDoor(scene, x + 2.6, z - d / 2 - 1.2, 'ENTER MART', 'mart', 0, 4.2, 0);
+  const x = 22, z = 12.8; // front flush with the wide south sidewalk
+  defaultBuilding(scene, x, z, { floor: '2f', rot: Math.PI, label: 'Mart', color: '#e0a060', interior: true });
+  addTownDoor(scene, x, z - 3.7, 'ENTER MART', 'mart', 0, 4.2, 0);
 }
 }
 
-/** Town Hall exterior. */
+/** Town Hall — now the default building (2F). No interior, so the overlap
+    pass may drop it if its plot collides with a neighbour. */
 function buildTownHall(scene) {
-// --- Town Hall (42, 14) ---
+// --- Town Hall (42, 12.8), faces -Z ---
 {
-  const x = 42, z = 12.8; // front flush with the wide south sidewalk
-  B(scene, 12, 5, 8, M('plaster', 3, 2), x, 2.5, z, { solid: true });
-  prismRoof(scene, 12.8, 8.8, 2.4, M('rooftile', 3, 2), x, 5, z);
-  const th = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.15),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('TOWN HALL', '#5a3a1a', '#ffe9b0', 120, 32, 16) }));
-  th.position.set(x, 4.2, z - 4.1); scene.add(th);
-  // entrance on the street-facing facade: framed double doors + step stone
-  B(scene, 1.5, 2.4, 0.1, flatMat('#4a3a28'), x, 1.2, z - 4.06);        // frame
-  B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x - 0.34, 1.05, z - 4.1);  // left leaf
-  B(scene, 0.62, 2.1, 0.12, M('wood', 1, 2), x + 0.34, 1.05, z - 4.1);  // right leaf
-  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x - 0.12, 1.05, z - 4.18); // knobs
-  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), x + 0.12, 1.05, z - 4.18);
-  B(scene, 1.8, 0.09, 0.5, flatMat('#9a9a92'), x, 0.045, z - 4.35);     // step
-  mapRect(x, z, 12, 8, '#b0a080', 'Town Hall');
+  defaultBuilding(scene, 42, 12.8, { floor: '2f', rot: Math.PI, label: 'Town Hall', color: '#b0a080' });
 }
 }
 
@@ -2212,15 +2353,11 @@ function buildYakushiShrine(scene) {
   });
   // stone steps (decorative, walkable flat)
   for (let i = 0; i < 5; i++) B(scene, 4, 0.22, 0.9, M('tile', 2, 1), x, 0.11 + i * 0.22, -62 - i * 0.9);
-  // honden (worship hall) with green copper roof (ref art)
-  B(scene, 6, 3.2, 5, M('wood', 2, 1), x, 1.6, -68, { solid: true });
-  prismRoof(scene, 7, 6, 2.2, flatMat('#4a7a5a'), x, 3.2, -68);
-  B(scene, 1.6, 2.0, 0.1, M('wood', 1, 1), x, 1.0, -65.45);
+  // honden (worship hall) — replaced by the default building (2F); the
+  // precinct (torii, lanterns, pines) and the offering box stay
+  defaultBuilding(scene, x, -68, { floor: '2f' });
   // offering box
   B(scene, 1.4, 0.9, 0.8, M('wood', 1, 1), x, 0.45, -64, { solid: true });
-  const charmSign = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.4, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('YAKUSHI SHRINE', '#5a2a1a', '#ffe9b0', 150, 30, 15) }));
-  charmSign.position.set(x, 2.6, -65.4); scene.add(charmSign);
   mapRect(x, -66, 16, 16, '#c08060', 'Shrine');
   mapRect(x, -40, 4, 50, '#a09080', 'Shrine Path');
 }
@@ -2235,32 +2372,18 @@ mapRect(-59, -72, 28, 36, '#8ab060', 'Paddies');
 mapRect(45, -45, 40, 30, '#8ab060', 'Fields');
 }
 
-/** Filler houses for atmosphere plus their picket-yard fences. */
+/** Filler houses for atmosphere — default buildings (1F) on the old spots;
+    plots that collide with a neighbour are dropped by the overlap pass. */
 function buildFillerHouses(scene) {
 // --- Filler houses for atmosphere ---
 const houseSpots = [
-  [28, -16, '#e8dcc0'], [38, -14, '#d8c8a8'], [-20, -22, '#e0d0b0'], [-26, 30, '#e8dcc0'],
-  [15, 28, '#dcccb0'], [34, 30, '#e0d4b8'], [-44, 20, '#d8c8a8'],
-  [55, 12, '#e0d0b0'], [50, 32, '#d8c8a8'],
+  [28, -16], [38, -14], [-20, -22], [-26, 30],
+  [15, 28], [34, 30], [-44, 20],
+  [55, 12], [50, 32],
 ];
-houseSpots.forEach(([hx, hz, col], i) => {
-  const w = 5 + (i % 3), d = 4 + (i % 2);
-  B(scene, w, 2.6, d, M('plaster', 1.5, 1), hx, 1.3, hz, { solid: true });
-  prismRoof(scene, w + 0.6, d + 0.6, 1.6, i % 2 ? M('corrugated', 2, 1) : M('rooftile', 2, 1), hx, 2.6, hz);
-  mapRect(hx, hz, w, d, '#a89878');
+houseSpots.forEach(([hx, hz]) => {
+  defaultBuilding(scene, hx, hz, { floor: '1f' });
 });
-
-// picket fences on two filler-house front yards
-{
-  const fence = (fx, fz, len) => {
-    const n = Math.round(len / 1.2);
-    for (let i = 0; i <= n; i++) {
-      B(scene, 0.09, 0.9, 0.09, flatMat('#9a8a68'), fx - len / 2 + (len / n) * i, 0.45, fz);
-    }
-    for (const yy of [0.35, 0.72]) B(scene, len, 0.07, 0.06, flatMat('#9a8a68'), fx, yy, fz);
-  };
-  fence(28, -12.6, 6); fence(38, -10.9, 6.5);
-}
 }
 
 /** Street-facing row houses and the corner shop, placed per the
@@ -2289,22 +2412,9 @@ rowHouse(scene, 11.5, -72, 4, 4.5, 4, false, -1.57, true);
 rowHouse(scene, -13, -72, 4.5, 4, 0, false, 1.57, true);
 // North Lane plot
 rowHouse(scene, -15, -23.5, 4.5, 4, 1, true, 0, true);
-// corner shop with striped awning north of North Lane — kept west of the
-// Station Rd west sidewalk (x >= -9.8): at x=-11 its east wall jutted
-// ~1.8 m into the pavement
-{
-  const sx = -14, sz = -42;
-  B(scene, 6, 2.8, 4, M('plaster', 2, 1), sx, 1.4, sz, { solid: true });
-  prismRoof(scene, 6.5, 4.5, 1.3, M('rooftile', 2, 1), sx, 2.8, sz);
-  for (let i = 0; i < 6; i++)
-    B(scene, 1.0, 0.1, 1.8, flatMat(i % 2 ? '#c03030' : '#f0ead8'), sx - 2.5 + i, 2.5, sz + 2.6);
-  B(scene, 6, 0.5, 0.1, M('wood', 2, 1), sx, 2.2, sz + 2.05);
-  // door under the awning on the street-facing (+Z) facade
-  B(scene, 1.1, 2.2, 0.08, flatMat('#4a3220'), sx + 1.6, 1.1, sz + 2.02);       // frame
-  B(scene, 0.9, 2.0, 0.1, M('wood', 1, 2), sx + 1.6, 1.0, sz + 2.06);           // leaf
-  B(scene, 0.06, 0.06, 0.06, flatMat('#d8c060'), sx + 1.9, 1.0, sz + 2.13);     // knob
-  B(scene, 0.55, 0.09, 0.4, flatMat('#9a9a92'), sx + 1.6, 0.045, sz + 2.28);    // step
-}
+// corner shop north of North Lane — now a default building (1F), door
+// towards +Z as before; kept west of the Station Rd west sidewalk (x >= -9.8)
+defaultBuilding(scene, -14, -42, { floor: '1f' });
 rowHouse(scene, -24, -43, 4, 4, 4, false, 0.4, true);
 // east roundabout
 rowHouse(scene, 76, 0, 4.5, 4, 2, false, -1.57, true);
@@ -2350,41 +2460,17 @@ parkedCar(scene, 28, 42.7, '#b03030');
 parkedCar(scene, 38, -10.5, '#e8e8e0', Math.PI / 2);
 }
 
-/** Bike repair shop on the grass beside Station Rd, facade yawed
-towards the sidewalk, with its own oriented collider. */
+/** Bike repair shop — the default building (1F) on the grass beside
+    Station Rd, door yawed towards the sidewalk; a service pole next door
+    feeds its power drop. */
 function buildBikeRepairShop(scene) {
-// Bike repair shop: moved off the Station Rd sidewalk onto the grass
-// beside it and yawed so the facade (with door, sign and bikes) faces
-// the sidewalk; a service pole next door feeds its power drop
 {
-  const bx = -10.9, bz = 20.5, RY = -Math.PI / 2;
-  const g = new THREE.Group();
-  g.position.set(bx, 0, bz);
-  g.rotation.y = RY;
-  B(g, 4, 2.4, 3.5, M('plaster', 1, 1), 0, 1.2, 0);
-  prismRoof(g, 4.5, 4, 1.3, M('corrugated', 2, 1), 0, 2.4, 0);
-  // door on the facade (local -Z), east end
-  B(g, 1.0, 2.1, 0.1, flatMat('#3a2a1a'), 1.1, 1.05, -1.76);
-  B(g, 0.8, 1.9, 0.12, flatMat('#6a4a2a'), 1.1, 0.95, -1.72);
-  B(g, 0.07, 0.07, 0.18, flatMat('#d8b26a'), 1.38, 1.0, -1.7);
-  const bikeSign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.1),
-    new THREE.MeshBasicMaterial({ map: TextureFactory.sign('BIKE REPAIR', '#3a4a5a', '#ffe9b0', 128, 24, 13) }));
-  bikeSign.position.set(0, 2.0, -1.8); g.add(bikeSign);
-  for (let i = 0; i < 2; i++) {
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 5, 10), flatMat('#222'));
-    wheel.position.set(-1.4 + i * 1.2, 0.3, -2.2);
-    g.add(wheel);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), flatMat(i ? '#c06020' : '#3070b0'));
-    frame.position.set(-1.4 + i * 1.2, 0.5, -2.2);
-    g.add(frame);
-  }
-  scene.add(g);
-  // oriented collider for the rotated footprint
-  scene.userData.colliders.push({ obb: true, ox: bx, oz: bz, hw: 2, hd: 1.75,
-    cos: Math.cos(RY), sin: Math.sin(RY) });
-  mapRect(bx, bz, 3.5, 4, '#90a0b0', 'Bike Repair');
-  // front door on the facade (local +X side after the yaw): step inside
-  addTownDoor(scene, -8.6, 21.6, 'ENTER BIKE SHOP', 'bikeshop', 0, 4.2, 0);
+  const bx = -10.9, bz = 20.5;
+  // rot +90deg puts the baked door (local +Z) on the +X side, facing the
+  // Station Rd west sidewalk the shop front used to face
+  defaultBuilding(scene, bx, bz, { floor: '1f', rot: Math.PI / 2, label: 'Bike Repair', color: '#90a0b0', interior: true });
+  // front door on the facade: step inside
+  addTownDoor(scene, bx + 3.3, bz, 'ENTER BIKE SHOP', 'bikeshop', 0, 4.2, 0);
 }
 }
 
@@ -2466,7 +2552,7 @@ function pruneTreesOnBuiltAreas(scene) {
   const ringPos = [[-68, 0], [65, 0], [-56, -43], [-56, 43], [0, -72], [0, 52], [46, 40]];
   const bldNames = ['Kissa Sun', 'Post Office', 'Sento', 'Koban', 'Clinic', 'Mart', 'Town Hall', 'Station', 'Bike Repair'];
   const bldRects = World.mapRects.filter((r) => r.c === '#a89878' || bldNames.includes(r.label));
-  bldRects.push({ x: 15, z: -68, w: 6, d: 5 }); // shrine honden only — the precinct pines stay
+  bldRects.push({ x: 15, z: -68, w: 5, d: 4.2 }); // shrine honden (default building) only — the precinct pines stay
   for (const t of World.trees || []) {
     // margins approximate the canopy radius so foliage can't overhang either
     const bad = roadRects.some(([x1, x2, z1, z2]) => t.x > x1 - 1.2 && t.x < x2 + 1.2
@@ -2502,8 +2588,10 @@ powerPole(scene, -13.6, 20.5);
 // second drop, and no building is left unconnected.
 const wireM = new THREE.LineBasicMaterial({ color: '#222222' });
 const poles = [...cafePoles, ...stPoles];
-const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.2, 'Sento': 5.6, 'Post Office': 5.4,
-  'Mart': 4.8, 'Koban': 4.6, 'Clinic': 4.6, 'Station': 4.4, 'Bike Repair': 3.7 };
+// roof-ridge heights for the service drops: landmarks as built, the
+// default buildings at their baked heights (1F 4.3 m, 2F 6.4 m)
+const bhOf = { 'Kissa Sun': 6.6, 'Town Hall': 6.4, 'Sento': 5.6, 'Post Office': 6.4,
+  'Mart': 6.4, 'Koban': 4.3, 'Clinic': 4.3, 'Station': 4.4, 'Bike Repair': 4.3 };
 for (const r of World.mapRects) {
   const h = r.c === '#a89878' ? 4.6 : bhOf[r.label];
   if (!h) continue;
