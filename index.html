@@ -1005,11 +1005,11 @@ const TextureFactory = {
 };
 
 /* =====================================================================
-   2b. RENDERER & CAMERA — low internal res, upscaled with pixelation
+   2b. RENDERER & CAMERA — 720p internal buffer, upscaled with pixelation
    ===================================================================== */
-// Internal render resolution: 480p (480-line) buffer in a 19:9 aspect —
-// 1013 x 480 (480 * 19/9 rounded), upscaled with object-fit:contain.
-const RES_W = 1013, RES_H = 480;
+// Internal render resolution: 720p in 16:9 — 1280 x 720, i.e. 1920x1080
+// scaled down to two thirds; upscaled with object-fit:contain.
+const RES_W = 1280, RES_H = 720;
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setSize(RES_W, RES_H, false);
@@ -1028,9 +1028,10 @@ function layoutHud() {
   const s = Math.min(ww / RES_W, wh / RES_H);
   const w = RES_W * s, h = RES_H * s;
   const left = (ww - w) / 2, top = (wh - h) / 2;
-  // The UI design surface is 1280x720 (16:9) but the game box is 19:9, so
-  // one uniform factor can no longer fit both axes: scale by whichever
-  // binds (the height) and centre the surface inside the game box.
+  // The 1280x720 UI design surface shares the buffer's 16:9 aspect, so one
+  // uniform factor fills the game box exactly and the corner-anchored HUD
+  // pieces (quest list, minimap, toasts, inventory) sit on its corners.
+  // min() only matters if the aspects ever diverge again.
   const k = Math.min(w / 1280, h / 720);
   const ul = left + (w - 1280 * k) / 2, ut = top + (h - 720 * k) / 2;
   for (const id of ['hud', 'town-map-modal', 'debug-modal', 'menu-modal']) {
