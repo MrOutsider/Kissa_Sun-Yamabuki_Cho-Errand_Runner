@@ -62,7 +62,7 @@ fs.writeFileSync(buildPath,
   `\nexport { World, Player, NPCs };\n`);
 const game = await import(pathToFileURL(buildPath).href + '?t=' + Date.now());
 
-const { World } = game;
+const { World, Player } = game;
 const softRender = makeRenderer(THREE);
 
 // Tessellate large planes so per-triangle fog/lighting interpolates smoothly
@@ -89,6 +89,12 @@ const shots = [
   // Top-down town view ("minimap" style), north up
   { name: 'town_topdown', scene: 'town', fov: 58, w: 512, h: 512, fogScale: 0.08,
     pos: [0, 165, -16], look: [0, 0, -16] },
+
+  // Player model close-up at the spawn point (editor-model QA)
+  { name: 'player_closeup', scene: 'town', fov: 45, w: 480, h: 360,
+    pos: [-10.6, 1.5, -1.9], look: [-12, 0.8, -4] },
+  { name: 'player_closeup_bike', scene: 'town', fov: 45, w: 480, h: 360,
+    pos: [-10.6, 1.5, -1.9], look: [-12, 0.8, -4], helmet: true },
 
   // Overhead QA angles (the in-game map is a single top-down view now)
   { name: 'angle1_north_high', scene: 'town', fov: 60, w: 480, h: 270, fogScale: 0.45,
@@ -191,8 +197,12 @@ for (const shot of shots) {
   camera.position.set(...shot.pos);
   camera.lookAt(new THREE.Vector3(...shot.look));
   camera.updateProjectionMatrix();
+  // optional rider pose for player QA shots: helmet on, mid walk cycle
+  const helmetWas = Player.mesh.userData.helmet.visible;
+  if (shot.helmet) Player.mesh.userData.helmet.visible = true;
   const t0 = Date.now();
   const rgba = softRender(target.scene, camera, shot.w, shot.h);
+  Player.mesh.userData.helmet.visible = helmetWas;
   const png = encodePNG(shot.w, shot.h, rgba);
   const outDir = shot.tmp ? path.join(OUT_DIR, 'tmp') : OUT_DIR;
   fs.mkdirSync(outDir, { recursive: true });

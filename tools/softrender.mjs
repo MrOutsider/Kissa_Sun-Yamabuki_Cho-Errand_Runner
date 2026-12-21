@@ -79,7 +79,9 @@ export function makeRenderer(THREE) {
 
     const opaque = [];
     const transparent = [];
-    scene.traverse((o) => {
+    // traverseVisible skips whole hidden subtrees (like the real renderer);
+    // plain traverse would draw meshes under an invisible parent group
+    scene.traverseVisible((o) => {
       if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.position) {
         (o.material.transparent ? transparent : opaque).push(o);
       }
