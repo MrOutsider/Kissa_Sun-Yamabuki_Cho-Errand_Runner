@@ -2,7 +2,7 @@
 
 ## Quest System
 
-The game ships with a full daily-quest engine: the cafe owner posts a fresh list of errands each morning, shown as a todo panel with fill-in checkboxes, and unfinished errands fail at sundown. Quests are authored in the `ERRAND_CATALOG` (fetch and deliver missions, wired to items and town locations); the catalog is currently empty, ready for new quests to be added.
+The game ships with a full quest engine: townsfolk hand out errands in conversation — talking to an NPC with a quest to offer makes them ask for help, and accepting it populates the top-left todo panel with fill-in checkboxes. Unfinished errands fail at sundown. Quests are authored in the `ERRAND_CATALOG` (fetch and deliver missions, each with a giver NPC, wired to items and town locations); the catalog is currently empty, ready for new quests to be added.
 
 ## Movement
 

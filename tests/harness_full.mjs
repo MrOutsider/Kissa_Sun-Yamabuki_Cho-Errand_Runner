@@ -69,6 +69,21 @@ T('the engine still renders an injected list (framework intact)', () => {
   assert.ok(ok, html.slice(0, 80));
 });
 
+console.log('== quests: NPCs hand out errands in conversation ==');
+ERRAND_CATALOG.push({ id: 'pq-test', giver: 'clerk', kind: 'fetch', item: 'milk', from: 'milk', label: 'Fetch milk & sugar from Yamabuki Mart' });
+T('the clerk offers a catalog errand', () => assert.strictEqual(Quests.offersFor('clerk').length, 1));
+T('other NPCs offer nothing', () => assert.strictEqual(Quests.offersFor('nurse').length, 0));
+T('talking to the giver presents the offer', () => assert.strictEqual(offerQuests('clerk'), true));
+closeDialogue(); // E confirms the first choice: "Leave it to me!"
+T('accepting the offer populates the todo list', () =>
+  assert.ok(Quests.list.length === 1 && Quests.list[0].state === 'open' && Quests.list[0].qid === 'pq-test'));
+T('no duplicate offer while one is out', () => assert.strictEqual(Quests.offersFor('clerk').length, 0));
+Quests.complete(Quests.list[0]);
+step(180);
+T('a finished errand can be offered again', () => assert.strictEqual(Quests.offersFor('clerk').length, 1));
+ERRAND_CATALOG.pop();
+T('empty catalog: nobody offers anything', () => assert.strictEqual(offerQuests('clerk'), false));
+
 console.log('== errands: fetch milk, hand it in at master ==');
 Quests.list = [{ id: 't1', kind: 'fetch', item: 'milk', from: 'milk', label: 'Fetch milk & sugar', state: 'open', clearedAt: 0 }];
 UI.QuestList.render();
@@ -464,7 +479,8 @@ Quests.list = [{ id: 't4', kind: 'deliver', item: 'coffee', to: 'nurse', label: 
 sleepAndAdvanceDay();
 T('sleeping past sundown fails the leftover errand', () =>
   assert.ok(Quests.lastPopup && /ERRAND FAILED/.test(Quests.lastPopup.text)));
-T('the new day rolls quietly while the catalog is empty', () =>
+step(180); // the failed leftover row fades out of the list
+T('the new day starts with no auto-posted errands', () =>
   assert.strictEqual(Quests.list.length, 0));
 
 console.log('== system menu (Tab) + unstuck ==');

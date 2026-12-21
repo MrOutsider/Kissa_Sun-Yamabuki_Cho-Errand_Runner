@@ -1697,7 +1697,7 @@ for (let rz = -96; rz <= 96; rz += 12) {
 // guarantees so the river never reads bare and every zone shows up:
 // end caps first, so the full-length span is deterministic even when the
 // outer strips happen to roll empty
-rocks.push([-38.5 + Math.random() * 1.2, -93 + Math.random() * 4]);
+rocks.push([-38.5 + Math.random() * 1.2, -95 + Math.random() * 3]); // z always <= -92
 rocks.push([-32.6 + Math.random() * 1.2, 91 + Math.random() * 4]);
 const anywhere = (x) => {
   let z = -95 + Math.random() * 190;
@@ -5114,8 +5114,6 @@ function startGame() {
   AudioSynth.init();
   AudioSynth.coinInsert();
   document.getElementById('hud').classList.remove('hidden');
-  // day 1: the owner posts this morning's errand list as soon as the doors open
-  Quests.rollForDay();
   // coin sound first; the title panel simply fades away to reveal the town
   document.getElementById('title-screen').classList.add('fade');
   setTimeout(() => document.getElementById('title-screen').classList.add('hidden'), 520);
@@ -5157,29 +5155,35 @@ const ITEMS = {
 };
 
 /* ---------------------------------------------------------------------
-   DAILY ERRANDS — the cafe owner posts a fresh list of 3-5 fetch/deliver
-   missions every morning. The list lives top-left as a todo panel; every
-   errand dies at sundown if it isn't done. Rows clear a moment after a
-   completion/failure popup, and a whole unfinished list fails at sundown.
+   ERRANDS — quests are handed out by townsfolk when you talk to them.
+   Speaking to an NPC with an unaccepted errand makes them ask for help;
+   accepting it populates the top-left todo list. Every errand dies at
+   sundown if it isn't done; rows clear a moment after the completion/
+   failure popup.
    --------------------------------------------------------------------- */
 const QUEST_SUNDOWN = 18 * 60 + 30; // the list dies at 18:30
 
-// Quest catalog — currently EMPTY. The engine (Quests, rollForDay, the todo
-// panel, deliver/fetch handoffs, sundown sweep) stays armed: to author a new
-// quest, add an entry here. Schema:
-//   deliver: { kind: 'deliver', item: <ITEMS id>, to: <npc id>,         label: '...' }
-//     Master packs the item; hand it over by talking to that NPC.
-//   fetch:   { kind: 'fetch', item: <ITEMS id>, from: <object id>, label: '...' }
+// Quest catalog — currently EMPTY. The engine (talk-time offers, the todo
+// panel, deliver/fetch handoffs, sundown sweep) stays armed: to author a
+// new quest, add an entry here. Schema:
+//   { id: <unique string>, giver: <npc id>, kind, item, to|from, label }
+//   deliver: { id, giver: <npc id>, kind: 'deliver', item: <ITEMS id>,
+//              to: <npc id>, label: '...' }
+//     The giver packs the item; hand it over by talking to `to`.
+//   fetch:   { id, giver: <npc id>, kind: 'fetch', item: <ITEMS id>,
+//              from: <object id>, label: '...' }
 //     Collect the item at that interactive object and bring it back to Master.
-// The item id must exist in ITEMS. rollForDay() picks 3-5 random entries
-// each morning; an empty catalog simply posts an empty list.
-//   e.g. { kind: 'deliver', item: 'coffee', to: 'clerk', label: 'Deliver hot drip coffee to the Mart clerk' }
+// The item id must exist in ITEMS; `giver` is the NPC who offers the quest
+// in conversation. Example:
+//   { id: 'coffee-run', giver: 'master', kind: 'deliver', item: 'coffee',
+//     to: 'clerk', label: 'Deliver hot drip coffee to the Mart clerk' },
 const ERRAND_CATALOG = [];
 
 const Quests = {
-  list: [],             // today's errands: {id, kind, item, to|from, label, state, clearedAt}
+  list: [],             // accepted errands: {id, qid, kind, item, to|from, label, state, clearedAt}
   failedDay: 0,         // sundown fail fires once per day
   lastPopup: null,      // {text, kind} — what the popup showed most recently
+  nextId: 1,            // instance id counter for accepted errands
 
   openFor(item, who, kind) {
     return this.list.find((m) => m.state === 'open' && m.item === item &&
@@ -5187,27 +5191,17 @@ const Quests = {
       (who ? (m.to === who || m.from === who) : true));
   },
 
-  rollForDay() {
-    if (!ERRAND_CATALOG.length) { // nothing authored yet: post an empty list quietly
-      this.list = [];
-      this.failedDay = 0;
-      UI.QuestList.render(); // hides the todo panel
-      return;
-    }
-    const n = 3 + Math.floor(Math.random() * 3); // 3-5 errands
-    const pool = ERRAND_CATALOG.slice();
-    for (let i = pool.length - 1; i > 0; i--) { // shuffle
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    this.list = pool.slice(0, n).map((def, i) => ({
-      ...def, id: 'err' + GameState.day + '-' + i, state: 'open', clearedAt: 0,
-    }));
-    this.failedDay = 0;
-    // the handkerchief errand only works if the cloth is out by the reeds
-    if (this.openFor('hanky', null, 'fetch') && !hankySpot) spawnHandkerchiefSpot();
+  // errands this NPC can hand out: in the catalog, not already on the list
+  offersFor(npcId) {
+    return ERRAND_CATALOG.filter((def) => def.giver === npcId &&
+      !this.list.some((m) => m.state === 'open' && m.qid === def.id));
+  },
+
+  // accepting an offer populates the todo list
+  accept(def) {
+    this.list.push({ ...def, qid: def.id, id: 'err' + this.nextId++, state: 'open', clearedAt: 0 });
     UI.QuestList.render();
-    UI.toast('Master posted ' + n + ' errands for today', 'reward');
+    UI.toast('Errand accepted: ' + def.label, 'reward');
   },
 
   complete(m) {
@@ -5514,8 +5508,6 @@ function talkMaster() {
       'First up: ' + open[0].label.toLowerCase() + '.',
       'Everything on that list dies at sundown, mind.',
     ]);
-  } else if (!ERRAND_CATALOG.length) {
-    UI.Dialogue.start('マスター Master', ['Errands today? The list\u2019s empty — the town\u2019s quiet.', 'Sit a while and watch the river. Business will find us both.']);
   } else {
     UI.Dialogue.start('マスター Master', ['All errands done? Then the family nap... I mean, I\'ll rest too.', 'Come back tomorrow, and mind the 19:55 local at the station.']);
   }
@@ -5695,7 +5687,6 @@ function sleepAndAdvanceDay() {
   AudioSynth.chime();
   UI.toast('Day ' + GameState.day + ' begins over Kissa Sun...', 'reward');
   UI.updateStatus();
-  Quests.rollForDay(); // the owner posts a fresh list every morning
 }
 
 /* ---- handkerchief quest spot ---- */
@@ -5719,16 +5710,52 @@ function removeHankySpot() {
   hankySpot = null;
 }
 
+/* ---- NPC quest offers ---- */
+// Talking to an NPC with an unaccepted catalog errand: they ask for help,
+// and accepting populates the todo list. Returns false when they have
+// nothing to offer, so the caller falls through to normal dialogue.
+function offerQuests(npcId) {
+  const offers = Quests.offersFor(npcId);
+  if (!offers.length) return false;
+  const q = offers[0];
+  UI.Dialogue.ask(NPCs[npcId].name, [
+    'Oh — you look like someone who can be trusted. Could you do me a favor?',
+    q.label + '.',
+  ], [
+    { label: 'Leave it to me!', onPick: () => Quests.accept(q) },
+    { label: 'Not right now', onPick: () =>
+      UI.Dialogue.start(NPCs[npcId].name, ['No trouble at all. Come talk when you have time.']) },
+  ]);
+  return true;
+}
+
+// true when the player can progress an accepted errand with this NPC right
+// now (handing over a delivered item, or bringing a fetched one to Master)
+function canProgressErrandWith(npcId) {
+  return Quests.list.some((e) => e.state === 'open' &&
+    ((e.kind === 'deliver' && e.to === npcId && hasItem(e.item)) ||
+     (e.kind === 'fetch' && hasItem(e.item))));
+}
+
 /* ---- wire NPC talk handlers ---- */
-NPCs.master.onTalk = talkMaster;
-NPCs.stationmaster.onTalk = talkStationmaster;
-NPCs.postmaster.onTalk = talkPostmaster;
-NPCs.nurse.onTalk = talkNurse;
-NPCs.clerk.onTalk = talkClerk;
-NPCs.attendant.onTalk = talkAttendant;
-NPCs.grandma.onTalk = talkGrandma;
-NPCs.commuter.onTalk = talkCommuter;
-NPCs.mechanic.onTalk = talkMechanic;
+// Talk priority: 1) progress an accepted errand (hand-off), 2) offer a new
+// errand if this NPC has one in the catalog, 3) the NPC's regular dialogue.
+function wireTalk(npcId, fn) {
+  NPCs[npcId].onTalk = () => {
+    if (canProgressErrandWith(npcId)) { fn(); return; }
+    if (offerQuests(npcId)) return;
+    fn();
+  };
+}
+wireTalk('master', talkMaster);
+wireTalk('stationmaster', talkStationmaster);
+wireTalk('postmaster', talkPostmaster);
+wireTalk('nurse', talkNurse);
+wireTalk('clerk', talkClerk);
+wireTalk('attendant', talkAttendant);
+wireTalk('grandma', talkGrandma);
+wireTalk('commuter', talkCommuter);
+wireTalk('mechanic', talkMechanic);
 
 /* ---- shrine offering box interactive (town) ---- */
 World.scenes.town.scene.userData.interactiveObjects.push(
