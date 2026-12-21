@@ -2,7 +2,7 @@
 // Renders the town with the real in-game title camera pose (updateTitleCam,
 // t=0 — exactly what a fresh page load shows) using tools/softrender.mjs,
 // then composites a faithful recreation of the DOM #title-screen overlay
-// (panel, title, subtitle, press-start, controls) with tools/minicanvas.mjs.
+// (panel, title, subtitle, main-menu buttons) with tools/minicanvas.mjs.
 //
 // NOTE: the pixel font has no CJK glyphs, so the 喫茶サン headline is drawn
 // as its romanization "KISSA SUN" (the game's own 3D signage is Latin-only
@@ -146,19 +146,20 @@ ctx.fillStyle = 'rgba(168,196,232,0.5)';
 ctx.fillRect(cx - 200, 258, 400, 1);
 ctx.fillRect(cx - 200, 288, 400, 1);
 
-// press-start: 18px cream
-ctx.font = '21px monospace';
-ctx.fillStyle = '#ffe9c4';
-ctx.fillText('- CLICK TO START -', cx, 340);
-
-// controls: 12px slate, 3 lines, top rule
-ctx.fillStyle = 'rgba(120,140,190,0.35)';
-ctx.fillRect(PX + 60, 362, PW - 120, 1);
-ctx.font = '13px monospace';
-ctx.fillStyle = '#9fb0d0';
-ctx.fillText('WASD / ARROWS: MOVE  *  SHIFT: RUN  *  E / SPACE: INTERACT', cx, 390);
-ctx.fillText('MOUSE: LOOK AROUND (CLICK OR DRAG)  *  WHEEL: ZOOM', cx, 416);
-ctx.fillText('M / TAB: TOWN MAP  *  CLICK DIALOGUE TO ADVANCE', cx, 442);
+// main-menu buttons: three stacked .menu-btn plates (330px wide, centered)
+function menuButton(label, y, disabled) {
+  const bw = 330 * (W / 960), bh = 42 * (W / 960), bx = cx - bw / 2;
+  ctx.fillStyle = disabled ? 'rgba(38,53,90,0.45)' : '#22304f';
+  ctx.fillRect(bx, y, bw, bh);
+  ctx.strokeStyle = '#50679a';
+  ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, bh - 1);
+  ctx.font = '15px monospace';
+  ctx.fillStyle = disabled ? 'rgba(207,224,255,0.45)' : '#cfe0ff';
+  ctx.fillText(label, cx, y + bh / 2 + 5);
+}
+menuButton('> START NEW GAME', 330, false);
+menuButton('> CONTINUE', 382, true);
+menuButton('* OPTIONS', 434, false);
 
 fs.writeFileSync(OUT, encodePNG(W, H, cv.data));
 fs.unlinkSync(buildPath);

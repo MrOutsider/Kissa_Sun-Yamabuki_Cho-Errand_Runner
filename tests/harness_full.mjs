@@ -27,11 +27,11 @@ function T(name, fn) {
 console.log('== boot ==');
 step(5);
 T('starts on title screen', () => assert.strictEqual(gameStarted, false));
-// the title screen is click-to-start now — simulate the click
+// the main menu is buttons-only — keyboard alone must not start the game
 key('KeyE'); rel('KeyE');
 T('keyboard alone does not start the game', () => assert.strictEqual(gameStarted, false));
-startGame();
-T('clicking the screen starts the game', () => assert.strictEqual(gameStarted, true));
+startGame(); // what the START NEW GAME button calls
+T('START NEW GAME starts the game', () => assert.strictEqual(gameStarted, true));
 T('E starts the game + audio', () => { assert.strictEqual(gameStarted, true); assert.strictEqual(AudioSynth.started, true); });
 step(10);
 

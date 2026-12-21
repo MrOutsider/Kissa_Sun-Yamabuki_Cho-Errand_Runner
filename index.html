@@ -125,7 +125,7 @@
       radial-gradient(circle at 50% 120%, rgba(106,74,110,0.30) 0%, transparent 55%),
       linear-gradient(rgba(8,10,22,0.08) 0%, rgba(8,10,22,0.42) 100%);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    color:#ffe9c4; text-align:center; cursor:pointer; overflow:hidden;
+    color:#ffe9c4; text-align:center; overflow:hidden;
     transition:opacity 0.5s ease; }
   #title-screen.fade { opacity:0; pointer-events:none; }
   /* UI panel behind the title words so they read over the town */
@@ -148,8 +148,6 @@
   .menu-btn:disabled { opacity:0.45; cursor:default; }
   .menu-btn:disabled:hover { background:linear-gradient(#26355a, #1c2844);
     border-color:#50679a; color:#cfe0ff; transform:none; }
-  #title-screen .controls { position:relative; margin-top:26px; font-size:12px; color:#9fb0d0;
-    line-height:2.0; border-top:1px solid rgba(120,140,190,0.35); padding:12px 6px 0; }
 
   /* ============ 3. TOWN MAP MODAL ============ */
   /* 960x540 design surface, scaled by JS to the game render box */
@@ -335,13 +333,6 @@
       <button class="menu-btn" id="btn-title-new">▶ START NEW GAME</button>
       <button class="menu-btn" id="btn-title-continue" disabled>▶ CONTINUE</button>
       <button class="menu-btn" id="btn-title-options">⚙ OPTIONS</button>
-    </div>
-    <div class="controls">
-      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Sprint &nbsp;•&nbsp; SPACE: Bike (toggle) &nbsp;•&nbsp; E: Interact<br/>
-      MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
-      M: Town Map &nbsp;•&nbsp; TAB: Menu (Options: sensitivity + key rebinding)<br/>
-      ~: Debug menu<br/>
-      Click dialogue to advance
     </div>
   </div>
 </div>
@@ -5133,7 +5124,7 @@ function startGame() {
   // coin sound first; the title panel simply fades away to reveal the town
   document.getElementById('title-screen').classList.add('fade');
   setTimeout(() => document.getElementById('title-screen').classList.add('hidden'), 520);
-  // grab the mouse right away so the first click on the title screen also
+  // grab the mouse right away so the menu button that started the game also
   // enables mouse look (no second click on the canvas needed)
   if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
     try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
@@ -5144,9 +5135,8 @@ function startGame() {
 // middle of the screen, blooms outward into a full-screen flash, then a
 // scanline sweep fades through as the town is revealed — an old TV
 // warming up from a single point of light
-document.getElementById('title-screen').addEventListener('click', startGame);
-// main-menu buttons: NEW GAME starts (the whole-screen click handler is the
-// fallback), OPTIONS borrows the in-game menu's options view, CONTINUE is a stub
+// main-menu buttons: NEW GAME starts, OPTIONS borrows the in-game menu's
+// options view, CONTINUE is a stub — nothing else on the panel is clickable
 document.getElementById('btn-title-new').addEventListener('click', startGame);
 document.getElementById('btn-title-options').addEventListener('click', (e) => {
   e.stopPropagation(); // don't let the panel click start the game
