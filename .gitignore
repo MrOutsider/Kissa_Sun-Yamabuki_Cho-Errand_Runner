@@ -15,3 +15,5 @@ build/
 dist/
 export/
 neutralinojs.log
+# dev QA renders (generated)
+screenshot/
