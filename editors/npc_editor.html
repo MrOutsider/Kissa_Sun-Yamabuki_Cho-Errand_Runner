@@ -638,7 +638,7 @@
       </div>
       <div class="modal-body">
         <div class="modal-hint">
-          Paste a previously exported <code>npcConfig</code> JSON object below (with or without <code>const npcConfig =</code>) to load it back into the editor.
+          Paste a previously exported <code>npcConfig</code> JSON object below (with or without <code>const npcConfig =</code>), or the <b>full exported HTML snippet</b> — the config is parsed straight out of it.
         </div>
         <textarea class="code-box" id="importJsonArea" placeholder='{ "skinTone": "#e8be9e", "hairStyle": "short", ... }'></textarea>
       </div>
@@ -1388,17 +1388,45 @@ ${buildInlineSnippet()}
     document.getElementById('btnCloseImport').addEventListener('click', () => importModal.classList.remove('open'));
     importModal.addEventListener('click', (e) => { if (e.target === importModal) importModal.classList.remove('open'); });
 
+    /* The import box accepts any of: bare config JSON, a `const npcConfig = {...}`
+       line, or a full exported HTML snippet. When the keyword is present we
+       anchor on it, then pull the first balanced {...} object (string-aware),
+       so the factory code that follows the config never confuses the parse. */
+    function extractJSONBlob(text, keyword) {
+      let from = 0;
+      if (keyword) {
+        const m = text.match(new RegExp('const\\s+' + keyword + '\\s*=', 'i'));
+        if (m) from = m.index;
+      }
+      const start = text.indexOf('{', from);
+      if (start < 0) throw new Error('no JSON object found');
+      let depth = 0, inStr = false, esc = false;
+      for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+        } else if (ch === '"') inStr = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) return JSON.parse(text.slice(start, i + 1));
+        }
+      }
+      throw new Error('unbalanced JSON object');
+    }
+
     document.getElementById('btnApplyImport').addEventListener('click', () => {
       try {
-        let raw = document.getElementById('importJsonArea').value.trim();
-        raw = raw.replace(/^const\s+npcConfig\s*=\s*/i, '').replace(/;\s*$/, '');
-        npcConfig = Object.assign({}, DEFAULT_CONFIG, JSON.parse(raw));
+        const cfg = extractJSONBlob(document.getElementById('importJsonArea').value, 'npcConfig');
+        npcConfig = Object.assign({}, DEFAULT_CONFIG, cfg);
         rebuildNPC();
         renderInspector();
         importModal.classList.remove('open');
         showToast('Imported npcConfig successfully');
       } catch (err) {
-        showToast('Error: Invalid JSON format');
+        showToast('Error: ' + err.message);
       }
     });
 

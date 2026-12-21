@@ -615,12 +615,12 @@
   <div class="modal-backdrop" id="importModal">
     <div class="modal-box">
       <div class="modal-header">
-        <span>Import buildingConfig JSON</span>
+        <span>Import Building</span>
         <button class="btn" id="btnCloseImport">✕</button>
       </div>
       <div class="modal-body">
         <div class="modal-hint">
-          Paste a previously exported <code>buildingConfig</code> JSON object below (with or without <code>const buildingConfig =</code>) to load it back into the editor.
+          Paste a previously exported <code>buildingConfig</code> JSON object below (with or without <code>const buildingConfig =</code>), the <b>full exported HTML snippet</b>, or a baked <code>buildingData</code> export — baked snapshots load straight into the viewport as-is.
         </div>
         <textarea class="code-box" id="importJsonArea" placeholder='{ "style": "japanese", "floors": 2, ... }'></textarea>
       </div>
@@ -1204,17 +1204,30 @@
     scene.add(floorMesh);
 
     let buildingMesh = null;
+    function clearBuildingMesh() {
+      if (!buildingMesh) return;
+      scene.remove(buildingMesh);
+      buildingMesh.traverse(obj => {
+        if (obj.isMesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else if (obj.material) obj.material.dispose();
+        }
+      });
+      buildingMesh = null;
+    }
+    /* Imports an exported baked snapshot (buildingData) straight into the
+       viewport. The config is NOT back-converted: any inspector edit will
+       rebuild the model from config and replace the baked one. */
+    function loadBakedBuilding(data) {
+      clearBuildingMesh();
+      buildingMesh = createBakedBuilding(THREE, data);
+      scene.add(buildingMesh);
+      document.getElementById('vpInfo').textContent =
+        'Baked model | ' + data.meshes.length + ' meshes — inspector edits rebuild from config';
+    }
     function rebuildBuilding() {
-      if (buildingMesh) {
-        scene.remove(buildingMesh);
-        buildingMesh.traverse(obj => {
-          if (obj.isMesh) {
-            obj.geometry.dispose();
-            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-            else if (obj.material) obj.material.dispose();
-          }
-        });
-      }
+      clearBuildingMesh();
       buildingMesh = createBuilding(buildingConfig, THREE);
       scene.add(buildingMesh);
       const label = buildingConfig.style === 'japanese' ? 'Japanese' : 'American';
@@ -1644,8 +1657,9 @@
     }
 
     /* Exported verbatim (via toString) — replays a serializeBuilding snapshot.
-       Must stay self-contained: it only ever sees THREE + buildingData. */
-    function createBakedBuilding(THREE) {
+       Must stay self-contained: it only ever sees THREE + the data argument
+       (the export's usage line passes its global buildingData). */
+    function createBakedBuilding(THREE, data) {
       const root = new THREE.Group();
       root.name = 'Building_Root';
       const geos = {
@@ -1660,13 +1674,13 @@
           return g;
         },
       };
-      const mats = buildingData.materials.map((m) => new THREE.MeshStandardMaterial({
+      const mats = data.materials.map((m) => new THREE.MeshStandardMaterial({
         color: m.c, roughness: m.r, metalness: m.m, flatShading: true,
         emissive: m.e ? new THREE.Color(m.e) : new THREE.Color(0x000000),
         emissiveIntensity: m.i || 0,
       }));
-      for (const r of buildingData.meshes) {
-        const geo = buildingData.geometries[r.g];
+      for (const r of data.meshes) {
+        const geo = data.geometries[r.g];
         const mesh = new THREE.Mesh(geos[geo.t](geo.a), mats[r.m]);
         if (r.p) mesh.position.fromArray(r.p);
         if (r.q) mesh.quaternion.fromArray(r.q);
@@ -1687,7 +1701,7 @@ const buildingData = ${JSON.stringify(data)};
 ${createBakedBuilding.toString()}
 
 // Usage:
-// const building = createBakedBuilding(THREE);
+// const building = createBakedBuilding(THREE, buildingData);
 // scene.add(building);
 <\/script>
 <!-- COPY END: BUILDING MODEL -->`;
@@ -1733,7 +1747,7 @@ ${buildInlineSnippet()}
   scene.add(new THREE.GridHelper(24, 24, 0x478cbf, 0x262c36));
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.85));
   const dir = new THREE.DirectionalLight(0xffffff, 0.9); dir.position.set(8, 14, 10); scene.add(dir);
-  const building = createBakedBuilding(THREE);
+  const building = createBakedBuilding(THREE, buildingData);
   scene.add(building);
   const clock = new THREE.Clock();
   (function loop() {
@@ -1758,17 +1772,55 @@ ${buildInlineSnippet()}
     document.getElementById('btnCloseImport').addEventListener('click', () => importModal.classList.remove('open'));
     importModal.addEventListener('click', (e) => { if (e.target === importModal) importModal.classList.remove('open'); });
 
+    /* The import box accepts any of: bare config JSON, a `const buildingConfig = {...}`
+       line, a full exported HTML snippet (old config-style or new baked-style).
+       When the keyword is present we anchor on it, then pull the first balanced
+       {...} object (string-aware), so the factory code that follows a config
+       never confuses the parse. */
+    function extractJSONBlob(text, keyword) {
+      let from = 0;
+      if (keyword) {
+        const m = text.match(new RegExp('const\\s+' + keyword + '\\s*=', 'i'));
+        if (m) from = m.index;
+      }
+      const start = text.indexOf('{', from);
+      if (start < 0) throw new Error('no JSON object found');
+      let depth = 0, inStr = false, esc = false;
+      for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+        } else if (ch === '"') inStr = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) return JSON.parse(text.slice(start, i + 1));
+        }
+      }
+      throw new Error('unbalanced JSON object');
+    }
+
     document.getElementById('btnApplyImport').addEventListener('click', () => {
+      const text = document.getElementById('importJsonArea').value.trim();
       try {
-        let raw = document.getElementById('importJsonArea').value.trim();
-        raw = raw.replace(/^const\s+buildingConfig\s*=\s*/i, '').replace(/;\s*$/, '');
-        buildingConfig = Object.assign({}, STYLE_PRESETS.american, FEATURE_DEFAULTS, JSON.parse(raw));
+        if (/\bconst\s+buildingData\s*=/.test(text)) {
+          // exported baked snapshot: load the meshes as-is into the viewport
+          const data = extractJSONBlob(text, 'buildingData');
+          loadBakedBuilding(data);
+          importModal.classList.remove('open');
+          showToast('Imported baked building model');
+          return;
+        }
+        const cfg = extractJSONBlob(text, 'buildingConfig');
+        buildingConfig = Object.assign({}, STYLE_PRESETS.american, FEATURE_DEFAULTS, cfg);
         renderInspector();
         rebuildBuilding();
         importModal.classList.remove('open');
         showToast('Imported buildingConfig successfully');
       } catch (err) {
-        showToast('Error: Invalid JSON format');
+        showToast('Error: ' + err.message);
       }
     });
 
