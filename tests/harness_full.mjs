@@ -308,11 +308,57 @@ T('cold coffee removed after time', () => assert.ok(!hasItem('coffee') && !GameS
 closeDialogue();
 T('coffee quest reset after spill', () => assert.ok(!qActive('coffee')));
 
-console.log('== unstuck button path ==');
-UI.Map.toggleMap();
-switchScene('cafe1f', 0, 3.6, Math.PI);
-UI.Map.toggleMap();
-T('returned to cafe via unstuck', () => assert.strictEqual(currentSceneName, 'cafe1f') && !UI.Map.open);
+console.log('== system menu (Tab) + unstuck ==');
+switchScene('town', 0, 0, 0); step(2);
+press('Tab');
+T('Tab opens the centered menu pop-up', () => assert.strictEqual(UI.Menu.open, true));
+T('...and the map stays closed — the map is just a map now', () =>
+  assert.strictEqual(UI.Map.open, false));
+T('the menu shows the Options button view first', () =>
+  assert.strictEqual(UI.Menu.view, 'main'));
+press('Tab');
+T('Tab closes the menu again', () => assert.strictEqual(UI.Menu.open, false));
+press('KeyM');
+T('M still opens the plain map', () => assert.strictEqual(UI.Map.open, true));
+key('Digit2'); step(5);
+T('camera-angle keys still work on the map', () => assert.strictEqual(UI.Map.angle, 1));
+press('KeyM');
+T('map closes', () => assert.strictEqual(UI.Map.open, false));
+press('Tab'); UI.Menu.showView('options');
+T('the options view holds sensitivity + key rebinding', () =>
+  assert.strictEqual(UI.Menu.view, 'options'));
+UI.Menu.rebind('forward');
+T('rebinding listens for the next key', () => assert.strictEqual(UI.Menu.rebinding, 'forward'));
+key('KeyJ'); rel('KeyJ');
+T('a pressed key rebinds the action', () => assert.strictEqual(Binds.forward, 'KeyJ'));
+T('...and the binding is persisted to localStorage', () =>
+  assert.strictEqual(JSON.parse(localStorage.getItem('ks_keybinds')).forward, 'KeyJ'));
+press('Tab'); // close the menu — gameplay keys only run outside modals
+Player.mesh.position.set(0, 0, -2); step(1);
+const mz0 = Player.mesh.position.z;
+key('KeyJ'); step(20); rel('KeyJ');
+T('the new key drives movement', () =>
+  assert.ok(Math.abs(Player.mesh.position.z - mz0) > 0.01, 'z stayed ' + Player.mesh.position.z));
+const mz1 = Player.mesh.position.z;
+key('KeyW'); step(10); rel('KeyW');
+T('the old key no longer moves', () =>
+  assert.ok(Math.abs(Player.mesh.position.z - mz1) < 1e-9));
+press('Tab'); UI.Menu.showView('options'); // reopen for the conflict test
+UI.Menu.rebind('forward');
+key('KeyM'); rel('KeyM'); // already bound to TOWN MAP
+T('a key already bound elsewhere is refused', () => assert.strictEqual(Binds.forward, 'KeyJ'));
+key('Escape'); rel('Escape');
+T('ESC cancels rebinding without assigning', () =>
+  assert.strictEqual(UI.Menu.rebinding, null) && assert.strictEqual(Binds.forward, 'KeyJ'));
+UI.Menu.resetAll();
+T('reset all restores the default binds', () => assert.strictEqual(Binds.forward, 'KeyW'));
+// UNSTUCK used to be a button in the map panel; it is a key now
+press('Tab'); // close the menu so KeyU reaches the game
+switchScene('town', 0, 20, 0); step(2);
+press('KeyU'); step(2);
+T('UNSTUCK key returns you to Kissa Sun', () =>
+  assert.strictEqual(currentSceneName, 'cafe1f'));
+T('menu closes cleanly', () => assert.strictEqual(UI.Menu.open, false));
 
 console.log('== river collision ==');
 switchScene('town', 0, 20, -Math.PI / 2); step(3);

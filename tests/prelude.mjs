@@ -47,6 +47,13 @@ const audioNode = () => new Proxy(function () {}, {
   apply() { return audioNode(); },
   construct() { return audioNode(); },
 });
+// tiny localStorage stub so persistence code paths actually persist in tests
+globalThis.localStorage = {
+  _m: {},
+  getItem(k) { return k in this._m ? this._m[k] : null; },
+  setItem(k, v) { this._m[k] = String(v); },
+  removeItem(k) { delete this._m[k]; },
+};
 globalThis.__handlers = {};
 globalThis.window = {
   addEventListener: (t, cb) => { globalThis.__handlers[t] = cb; },
