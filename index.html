@@ -137,8 +137,9 @@
 
   /* ============ 3. TOWN MAP MODAL ============ */
   /* 960x540 design surface, scaled by JS to the game render box */
+  /* the map IS the view — only a whisper of a dimmer so the hint badge reads */
   #town-map-modal { position:absolute; width:1280px; height:720px; transform-origin:0 0;
-    z-index:70; pointer-events:auto; background:rgba(6,8,14,0.55); overflow:hidden; }
+    z-index:70; pointer-events:auto; background:rgba(6,8,14,0.15); overflow:hidden; }
 
   /* ============ 3a2. SYSTEM MENU (Tab) ============ */
   /* centered pop-up: main view (Options button for now) + options view
@@ -253,7 +254,7 @@
 </div>
 
 <div id="town-map-modal" class="hidden">
-  <div id="map-hint">TOWN MAP — Press <b>M</b> or <b>ESC</b> to return &nbsp;|&nbsp; <b>1-4</b> camera angles &nbsp;|&nbsp; <b>TAB</b> menu</div>
+  <div id="map-hint">TOWN MAP — top-down view, <span style="color:#ff5050">●</span> marks you — press <b>M</b> or <b>ESC</b> to return &nbsp;|&nbsp; <b>TAB</b> menu</div>
 </div>
 
 <div id="menu-modal" class="hidden">
@@ -3142,9 +3143,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     if (UI.Map.open) UI.Map.toggleMap();
   }
-  if (UI.Map.open && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
-    UI.Map.setAngle(parseInt(e.code.slice(-1)) - 1);
-  }
 });
 window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
 
@@ -5029,12 +5027,10 @@ UI.updateStatus();
    9. HUD — DYNAMIC MINIMAP + MULTI-ANGLE TOWN MAP + QUEST LOG
    ===================================================================== */
 
-const MAP_PRESETS = [
-  { name: '▲ North High View',       pos: [0, 75, -55],   look: [0, 0, -10] },
-  { name: '◢ South-West Overview',   pos: [-75, 42, 75],  look: [0, 0, -12] },
-  { name: '〰 Sayogawa River View',  pos: [-85, 16, 15],  look: [-30, 0, -15] },
-  { name: '☕ Kissa Sun Close-Up',    pos: [-12, 7, 8],    look: [-12, 3, -12] },
-];
+// the map menu is a straight top-down view of the town: camera parked high
+// above the centre with north up, plus a red dot marking the player
+const MAP_CAM_Y = 115; // fov 60 at this height covers ~±66 m — the whole town
+const MAP_DOT_Y = 14;  // hover the marker above the rooftops so it always reads
 
 // objective markers for the current quest state
 function questMarkers() {
@@ -5055,41 +5051,63 @@ function questMarkers() {
 
 UI.Map = {
   open: false,
-  angle: 0,
   mmCanvas: document.getElementById('minimap'),
   mm: document.getElementById('minimap').getContext('2d'),
   modal: document.getElementById('town-map-modal'),
-  curPos: new THREE.Vector3(0, 75, -55),
-  curLook: new THREE.Vector3(0, 0, -10),
+  dot: null, // red player marker, living in the town while the map is open
 
   toggleMap() {
     this.open = !this.open;
     if (this.open) {
       this.modal.classList.remove('hidden');
-      this.setAngle(this.angle);
+      // park the camera straight overhead, north up the screen
+      camera.up.set(0, 0, -1);
+      camera.position.set(0, MAP_CAM_Y, 0);
+      camera.lookAt(0, 0, 0);
+      // the ground fog would swallow everything at 115 m — lift it for the map
+      const s = World.scenes.town.scene;
+      this.savedBaseFog = s.userData.baseFog;
+      s.userData.baseFog = 0;
+      this.showDot(true);
       AudioSynth.doorOpen();
     } else {
       this.modal.classList.add('hidden');
+      this.showDot(false);
+      World.scenes.town.scene.userData.baseFog = this.savedBaseFog;
+      camera.up.set(0, 1, 0); // hand the orientation back to gameplay
       AudioSynth.doorOpen();
     }
   },
 
-  setAngle(i) {
-    this.angle = i;
-    const p = MAP_PRESETS[i];
-    this.curPos.set(p.pos[0], p.pos[1], p.pos[2]);
-    this.curLook.set(p.look[0], p.look[1], p.look[2]);
-    camera.position.copy(this.curPos);
-    camera.lookAt(this.curLook);
+  // red dot (with a pale ring so it reads on any ground) over the player
+  showDot(on) {
+    if (on && !this.dot) {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.8, 1.8, 0.2, 16),
+        new THREE.MeshBasicMaterial({ color: '#f4f0e4' }));
+      ring.name = 'ring'; ring.position.y = -0.08;
+      const red = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 0.25, 16),
+        new THREE.MeshBasicMaterial({ color: '#ff2828' }));
+      red.name = 'dot-red';
+      g.add(ring, red);
+      this.dot = g;
+    }
+    if (!this.dot) return;
+    if (on) {
+      if (this.dot.parent !== World.scenes.town.scene)
+        World.scenes.town.scene.add(this.dot);
+      this.dot.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
+    } else if (this.dot.parent) {
+      this.dot.parent.remove(this.dot);
+    }
   },
 
   render(dt) {
-    // smooth drift between presets
-    const p = MAP_PRESETS[this.angle];
-    this.curPos.lerp(new THREE.Vector3(...p.pos), 1 - Math.pow(0.005, dt));
-    this.curLook.lerp(new THREE.Vector3(...p.look), 1 - Math.pow(0.005, dt));
-    camera.position.copy(this.curPos);
-    camera.lookAt(this.curLook);
+    // the dot tracks the player across the town while the map is up
+    if (this.dot && this.dot.parent)
+      this.dot.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
   },
 
   drawMinimap() {

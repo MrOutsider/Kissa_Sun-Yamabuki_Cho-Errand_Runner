@@ -104,10 +104,23 @@ switchScene('town', 0, 0, 0); step(3);
 press('KeyM');
 T('map opens', () => assert.strictEqual(UI.Map.open, true));
 step(10);
-key('Digit2'); step(5);
-T('map angle 2 set', () => assert.strictEqual(UI.Map.angle, 1));
+T('the map is a straight top-down view of the town', () => {
+  assert.ok(camera.position.y > 100, 'cam y=' + camera.position.y);
+  assert.ok(Math.abs(camera.position.x) < 0.01 && Math.abs(camera.position.z) < 0.01,
+    'cam xz=' + camera.position.x + ',' + camera.position.z);
+  assert.strictEqual(camera.up.z, -1, 'north is not up');
+});
+Player.mesh.position.set(-12, 0, -2); step(3);
+T('a red dot sits over the player', () => {
+  assert.ok(UI.Map.dot && UI.Map.dot.parent === World.scenes.town.scene);
+  assert.ok(Math.abs(UI.Map.dot.position.x + 12) < 0.01 &&
+    Math.abs(UI.Map.dot.position.z + 2) < 0.01, 'dot=' + UI.Map.dot.position.toArray());
+  const red = UI.Map.dot.children.find((c) => c.name === 'dot-red');
+  assert.strictEqual(red.material.color.getHexString(), 'ff2828');
+});
 press('KeyM');
 T('map closes', () => assert.strictEqual(UI.Map.open, false));
+T('the dot leaves the town with the map', () => assert.ok(!UI.Map.dot.parent));
 
 console.log('== vending machine does nothing ==');
 const vm = World.scenes.town.scene.userData.vendingMachine;
@@ -390,8 +403,10 @@ press('Tab');
 T('Tab closes the menu again', () => assert.strictEqual(UI.Menu.open, false));
 press('KeyM');
 T('M still opens the plain map', () => assert.strictEqual(UI.Map.open, true));
-key('Digit2'); step(5);
-T('camera-angle keys still work on the map', () => assert.strictEqual(UI.Map.angle, 1));
+Player.mesh.position.set(-12, 0, -2); step(3);
+T('the red dot follows the player across the map', () =>
+  assert.ok(Math.abs(UI.Map.dot.position.x + 12) < 0.01 &&
+    Math.abs(UI.Map.dot.position.z + 2) < 0.01));
 press('KeyM');
 T('map closes', () => assert.strictEqual(UI.Map.open, false));
 press('Tab'); UI.Menu.showView('options');
