@@ -320,6 +320,22 @@ key('Space'); step(3); rel('Space'); step(2);
 T('...but again outdoors', () => assert.strictEqual(Player.onBike, true));
 key('Space'); step(2); rel('Space'); step(2);
 
+console.log('== bike: cannot hop off above sprint speed ==');
+switchScene('town', -12, -2, 0); step(2);
+key('Space'); step(2); rel('Space'); step(2);
+key('KeyW'); step(120); rel('KeyW'); // wind up past the sprint speed
+T('wound up past sprint speed', () =>
+  assert.ok(Math.abs(Bike.vel) > SPRINT_SPEED, 'vel=' + Bike.vel));
+key('Space'); step(2); rel('Space'); step(2);
+T('at speed the rider cannot hop off', () =>
+  assert.strictEqual(Player.onBike, true));
+key('KeyS'); step(40); rel('KeyS'); // brake hard
+T('braked below sprint speed', () =>
+  assert.ok(Math.abs(Bike.vel) < SPRINT_SPEED, 'vel=' + Bike.vel));
+key('Space'); step(2); rel('Space'); step(2);
+T('slow enough now, the rider hops off', () =>
+  assert.strictEqual(Player.onBike, false));
+
 console.log('== handkerchief quest ==');
 switchScene('town', -19, 8, Math.PI); step(3);
 Player.mesh.position.set(-19, 0, 7.4); step(3);

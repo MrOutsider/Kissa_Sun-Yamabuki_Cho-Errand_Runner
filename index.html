@@ -3313,6 +3313,10 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
 // riding wind into 'high' — 15.0 top and a full second to stop. Once engaged it
 // stays on until the rider turns too fast (accumulated steering load).
 const BIKE_GEAR_HIGH = 15.0;
+// foot speeds: walk 4.0, sprint +25% = 5.0 — the bike may only be
+// dismounted at or below the sprint speed
+const WALK_SPEED = 4.0;
+const SPRINT_SPEED = WALK_SPEED * 1.25;
 const BIKE_GEAR_STEER_LOAD = 0.55; // ~half a second of hard steering drops it
 const Bike = { mesh: null, wheels: [], crank: null, spin: 0, vel: 0, gear: 'base', straightFor: 0, steerLoad: 0 };
 
@@ -3965,15 +3969,18 @@ function updatePlayer(dt) {
   // Indoors there is no bike: mounting is refused and entering dismounts.
   const wantBike = !!Keys['Space'];
   if (wantBike && !Player.bikeHeld) {
-    if (Player.onBike) dismountBike();
-    else if (outdoor) mountBike();
+    if (Player.onBike) {
+      // hopping off at speed is forbidden — roll below the sprint first
+      if (Math.abs(Bike.vel) <= SPRINT_SPEED) dismountBike();
+      else UI.toast('Too fast to hop off — slow down!', '');
+    } else if (outdoor) mountBike();
   }
   Player.bikeHeld = wantBike;
 
   // SHIFT sprints at 25% over the walk (4.0 → 5.0) — and no stamina gates it.
   // The bike (10.0 base, 15.0 in high gear) tops both.
   const sprinting = !Player.onBike && !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
-  const maxSpeed = sprinting ? 4.0 * 1.25 : 4.0;
+  const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
 
   if (Player.onBike) {
     // TANK CONTROLS + momentum: A/D swing the heading; W winds the speed
