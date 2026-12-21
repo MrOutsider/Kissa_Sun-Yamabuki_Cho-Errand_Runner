@@ -3687,12 +3687,13 @@ const PLAYER_CONFIG = {
       userData.helmet                 — bike helmet, hidden until mounted.
     The helmet is parented to the model's Head group so it rides along with
     the idle head-glance. */
-function makePlayerMesh() {
-  const g = createNPC(PLAYER_CONFIG, THREE);
-  const head = g.getObjectByName('Head');
-  // helmet: hidden until the bike is mounted (mount/dismount toggle it).
-  // Positions are in head-group space: the head box spans y 0..0.36,
-  // front face at z 0.17.
+/** PS1 bike helmet: red dome, white stripe, dark visor and the self-lit
+    forehead lens. The rider's copy (withLamp) also carries a real SpotLight
+    beam and is parented to the model's Head group so it rides along with the
+    idle head-glance; a lamp-less copy at the same size is what flies off the
+    head during a wipeout. Positions are in head-group space: the head box
+    spans y 0..0.36, front face at z 0.17. */
+function makeHelmetMesh(withLamp = true) {
   const helmet = new THREE.Group();
   // big enough that the hair boxes never poke through the dome
   const dome = new THREE.Mesh(
@@ -3709,13 +3710,24 @@ function makePlayerMesh() {
   const lens = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.05),
     new THREE.MeshBasicMaterial({ color: '#fff3c8' }));
   lens.position.set(0, 0.42, 0.27);
-  const lamp = new THREE.SpotLight('#ffe9b8', 30, 16, 0.5, 0.5, 1.6);
-  lamp.position.set(0, 0.42, 0.3);
-  const lampAim = new THREE.Object3D();
-  lampAim.position.set(0, -0.53, 8.75); // ~0.8u above ground, far ahead
-  helmet.add(lens, lamp, lampAim);
-  lamp.target = lampAim;
+  helmet.add(lens);
+  if (withLamp) {
+    const lamp = new THREE.SpotLight('#ffe9b8', 30, 16, 0.5, 0.5, 1.6);
+    lamp.position.set(0, 0.42, 0.3);
+    const lampAim = new THREE.Object3D();
+    lampAim.position.set(0, -0.53, 8.75); // ~0.8u above ground, far ahead
+    helmet.add(lamp, lampAim);
+    lamp.target = lampAim;
+  }
   helmet.add(dome, stripe, visor);
+  return helmet;
+}
+
+function makePlayerMesh() {
+  const g = createNPC(PLAYER_CONFIG, THREE);
+  const head = g.getObjectByName('Head');
+  // helmet: hidden until the bike is mounted (mount/dismount toggle it)
+  const helmet = makeHelmetMesh(true);
   helmet.visible = false;
   head.add(helmet);
 
@@ -3884,6 +3896,7 @@ function mountBike() {
   // a bike that wiped out keeps its tumbled rotation on the mesh — reset it,
   // otherwise the next mount summons a lying-on-its-side bicycle
   Bike.mesh.rotation.set(0, Player.facing, 0);
+  if (EjectedHelmet.mesh) clearEjectedHelmet(); // any loose helmet snaps back onto the head
   Player.mesh.userData.helmet.visible = true; // heads protected on the ride
   // spawn: the bike (and its smoke pool) only live in the scene graph while ridden
   if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
@@ -3901,6 +3914,10 @@ function dismountBike() {
   const { arms, legs } = Player.mesh.userData.limbs;
   arms[0].rotation.x = arms[1].rotation.x = 0;
   legs[0].rotation.x = legs[1].rotation.x = 0;
+  // stand the rider back up straight: a dismount mid-wipeout (e.g. stepping
+  // into a building) must not leave the ragdoll's tumble rotation on the mesh
+  Player.mesh.rotation.set(0, Player.facing, 0);
+  Player.mesh.position.y = Player.baseY;
 }
 
 /* ---------- wipeout: ragdoll over sprint speed ----------
@@ -3913,15 +3930,16 @@ function startCrash() {
   const fx = Math.sin(Player.facing), fz = Math.cos(Player.facing);
   const side = Math.random() < 0.5 ? -1 : 1;
   Bike.crash = {
-    t: 0, dur: 1.15,
-    px: fx * v * 0.75, pz: fz * v * 0.75,   // rider slide
-    twist: side * 1.6,
+    t: 0, dur: CRASH_RAGDOLL_DURATION,
+    px: fx * v * CRASH_LAUNCH_RIDER, pz: fz * v * CRASH_LAUNCH_RIDER,   // rider slide
+    twist: side * 0.55, // same total yaw swing as the old 1.6, over 3x the time
     bikePos: { x: Bike.mesh.position.x, z: Bike.mesh.position.z },
-    bx: fx * v * 0.5, bz: fz * v * 0.5,     // bike flies on a bit less
+    bx: fx * v * CRASH_LAUNCH_BIKE, bz: fz * v * CRASH_LAUNCH_BIKE,     // bike flies on a bit less
     bikeYaw: Player.facing + side * 0.6,
     bikeSpin: side * 7.0,                    // cartwheel direction
   };
   Bike.vel = 0;
+  ejectHelmet(); // the impact rips the helmet off the rider's head
   // smoke burst at the impact point
   const p = Player.mesh.position;
   for (let i = 0; i < 6; i++) {
@@ -3938,6 +3956,80 @@ function endCrash() {
   Player.mesh.rotation.set(0, Player.facing, 0);
   Bike.mesh.rotation.set(0, Player.facing, 0);
   Player.speed = 0;
+}
+
+/* ---------- Helmet ejection ----------
+   A wipeout rips the helmet off the rider's head: a lamp-less copy of it
+   tumbles through the air, bounces, and settles on the ground where it lies
+   until the rider walks back over it on foot (auto pickup) or mounts any
+   bike (the loose one snaps back onto the head). */
+const EjectedHelmet = {
+  mesh: null,        // the loose helmet group (null when worn or gone)
+  vx: 0, vy: 0, vz: 0,
+  sx: 0, sz: 0,      // tumble rates
+  groundY: 0,        // floor height captured at the crash site
+  settled: false,
+};
+
+function ejectHelmet() {
+  clearEjectedHelmet();
+  const m = makeHelmetMesh(false); // no headlamp on the loose helmet
+  m.scale.setScalar(0.8);          // match the rider's scaled-down head space
+  const p = Player.mesh.position;
+  m.position.set(p.x, p.y + 1.4, p.z);
+  currentScene.add(m);
+  EjectedHelmet.mesh = m;
+  const fx = Math.sin(Player.facing), fz = Math.cos(Player.facing);
+  EjectedHelmet.vx = -fx * 2.5 + (Math.random() - 0.5) * 2; // flung backwards
+  EjectedHelmet.vz = -fz * 2.5 + (Math.random() - 0.5) * 2;
+  EjectedHelmet.vy = 5.5;
+  EjectedHelmet.sx = 6 + Math.random() * 4;
+  EjectedHelmet.sz = (Math.random() - 0.5) * 8;
+  EjectedHelmet.groundY = Player.baseY;
+  EjectedHelmet.settled = false;
+  Player.mesh.userData.helmet.visible = false;
+}
+
+function clearEjectedHelmet() {
+  if (EjectedHelmet.mesh && EjectedHelmet.mesh.parent) {
+    EjectedHelmet.mesh.parent.remove(EjectedHelmet.mesh);
+  }
+  EjectedHelmet.mesh = null;
+}
+
+/** Ballistic flight with bounces, then a settle; walking back over the
+    settled helmet on foot recovers it onto the head. */
+function updateEjectedHelmet(dt) {
+  const m = EjectedHelmet.mesh;
+  if (!m) return;
+  if (!EjectedHelmet.settled) {
+    EjectedHelmet.vy -= 14 * dt; // gravity
+    m.position.x += EjectedHelmet.vx * dt;
+    m.position.y += EjectedHelmet.vy * dt;
+    m.position.z += EjectedHelmet.vz * dt;
+    m.rotation.x += EjectedHelmet.sx * dt;
+    m.rotation.z += EjectedHelmet.sz * dt;
+    const floor = EjectedHelmet.groundY + 0.02;
+    if (m.position.y <= floor && EjectedHelmet.vy < 0) {
+      m.position.y = floor;
+      if (Math.abs(EjectedHelmet.vy) > 2.2) { // bounce and keep tumbling
+        EjectedHelmet.vy = -EjectedHelmet.vy * 0.38;
+        EjectedHelmet.vx *= 0.6; EjectedHelmet.vz *= 0.6;
+        EjectedHelmet.sx *= 0.5; EjectedHelmet.sz *= 0.5;
+      } else { // settle dome-up with a slight cocked tilt
+        EjectedHelmet.settled = true;
+        m.rotation.set(0.12, m.rotation.y, 0.08);
+      }
+    }
+  }
+  const p = Player.mesh.position;
+  if (EjectedHelmet.settled && !Player.onBike &&
+      Math.hypot(p.x - m.position.x, p.z - m.position.z) < 1.0 &&
+      Math.abs(p.y - EjectedHelmet.groundY) < 1.2) {
+    clearEjectedHelmet();
+    Player.mesh.userData.helmet.visible = true;
+    UI.toast('Helmet recovered.', '');
+  }
 }
 
 const Player = {
@@ -4439,9 +4531,14 @@ function switchScene(name, sx, sz, sr, sy) {
   currentScene = target.scene;
   // the bike is an outdoor toy: stepping inside forces the rider off
   if (Player.onBike && !target.outdoor) dismountBike();
-  // a wipeout in progress does not follow you across scenes
+  // a wipeout in progress does not follow you across scenes: cancel it and
+  // stand the rider back up straight — the ragdoll's tumbling root rotation
+  // (and limb flail) must not leak into the new scene
   if (Bike.crash) {
     Bike.crash = null;
+    Player.speed = 0; // no leftover slide momentum carried into the new scene
+    Player.mesh.rotation.set(0, Player.facing, 0);
+    Player.mesh.position.y = Player.baseY;
     if (Bike.mesh) Bike.mesh.rotation.set(0, Player.facing, 0);
   }
   // re-parent the player mesh into the target scene (Three.js objects
@@ -4482,6 +4579,9 @@ const BIKE_REVERSE_MAX_SPEED = 5.5;     // reverse caps at 5.5 m/s backwards
 const BIKE_MIN_ROLL_SPEED = 0.5;        // below this the bike counts as standing still (brake/reverse switch, straight-line engage)
 const BIKE_SKID_SMOKE_MIN_SPEED = 2.5;  // skid smoke only shows above this speed
 const CRASH_MOMENTUM_DECAY_RATE = 3.4;  // exponential decay of the wipeout slide, per second
+const CRASH_RAGDOLL_DURATION = 3.45;    // seconds of tumbling before the rider stands (3x the old 1.15)
+const CRASH_LAUNCH_RIDER = 1.5;         // rider slide speed multiplier at impact (2x the old 0.75)
+const CRASH_LAUNCH_BIKE = 1.0;          // bike launch multiplier at impact (2x the old 0.5)
 const HIGH_GEAR_FORWARD_LEAN = 0.38;    // rider crouch (upper-body pitch) while in high gear
 const WALK_STEP_LENGTH = 1.2;           // metres of travel between footstep sounds
 
@@ -4755,6 +4855,7 @@ function updatePlayer(dt) {
   updatePlayerAnimation(dt, outdoor);
   updateGroundHeight();
   updateAmbienceAudio(outdoor);
+  updateEjectedHelmet(dt);
 }
 
 /* ---------- Focus / interaction detection ---------- */

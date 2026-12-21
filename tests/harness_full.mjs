@@ -377,10 +377,20 @@ key('KeyW'); // full throttle into the cafe wall
 let wipeFrames = 0;
 while (!Bike.crash && wipeFrames < 140) { step(1); wipeFrames++; } // poll: contact frame varies
 T('clipping the wall over sprint speed crashes', () => assert.ok(Bike.crash, 'no crash'));
+T('the impact rips the helmet off the rider\u2019s head', () =>
+  assert.ok(!Player.mesh.userData.helmet.visible));
+T('a loose helmet is flung into the street', () =>
+  assert.ok(EjectedHelmet.mesh, 'no ejected helmet'));
 step(15);
 T('the rider tumbles during the ragdoll', () =>
   assert.ok(Math.abs(Player.mesh.rotation.x) > 0.3, 'rot=' + Player.mesh.rotation.x));
+T('the ragdoll still runs past the old 1.15 s duration', () =>
+  assert.ok(Bike.crash && Bike.crash.t < 3.0, 'crash already over at t=' + (Bike.crash && Bike.crash.t)));
 step(90); rel('KeyW');
+T('...and is still tumbling 1.75 s in', () => assert.ok(Bike.crash, 'crash ended early'));
+let crashGuard = 0;
+while (Bike.crash && crashGuard++ < 300) step(1);
+rel('KeyW');
 T('the bike despawns out of the wipeout', () => {
   assert.strictEqual(Bike.crash, null);
   assert.strictEqual(Player.onBike, false);
@@ -388,6 +398,27 @@ T('the bike despawns out of the wipeout', () => {
 });
 T('the player stands back up', () =>
   assert.ok(Math.abs(Player.mesh.rotation.x) < 0.01 && Math.abs(Player.mesh.rotation.z) < 0.01));
+T('the loose helmet settles on the ground nearby', () =>
+  assert.ok(EjectedHelmet.mesh && EjectedHelmet.settled, 'helmet not settled'));
+Player.mesh.position.set(EjectedHelmet.mesh.position.x, 0, EjectedHelmet.mesh.position.z);
+step(2);
+T('walking back over it recovers the helmet onto the head', () =>
+  assert.ok(!EjectedHelmet.mesh && Player.mesh.userData.helmet.visible));
+console.log('== bike: entering a building mid-wipeout stands the rider up ==');
+switchScene('town', -12, -4, Math.PI); step(2);
+key('Space'); step(2); rel('Space'); step(2);
+key('KeyW');
+wipeFrames = 0;
+while (!Bike.crash && wipeFrames < 140) { step(1); }
+rel('KeyW');
+T('second wipeout for the door test', () => assert.ok(Bike.crash, 'no crash'));
+switchScene('cafe1f', 0, 3.6, Math.PI); step(2);
+T('the ragdoll is cancelled on the doorstep', () => assert.strictEqual(Bike.crash, null));
+T('the rider is not left tilted', () =>
+  assert.ok(Math.abs(Player.mesh.rotation.x) < 0.01 && Math.abs(Player.mesh.rotation.z) < 0.01,
+    'rot=' + Player.mesh.rotation.x + '/' + Player.mesh.rotation.z));
+T('the rider is not left mid-hop', () =>
+  assert.ok(Math.abs(Player.mesh.position.y - Player.baseY) < 0.01));
 
 console.log('== town sign collision ==');
 switchScene('town', 2.5, -4.9, Math.PI / 2); step(2); // face the signpost from the west
