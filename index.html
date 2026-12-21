@@ -1628,13 +1628,37 @@ function buildTown() {
     solid(scene, 0.8, 191, bx, -104.5, WALL_LO, WALL_HI);
     solid(scene, 0.8, 191, bx, 104.5, WALL_LO, WALL_HI);
   }
-  // rocks lining BOTH banks for the ENTIRE river length (water is impassable,
-  // so rocks are safe scenery); every rock gets a foam collar downstream
+  // rocks along the ENTIRE river with MIXED density per strip (0-3): some
+  // strips bare, some a lone boulder, some bank + midstream + bank. Stones sit
+  // on the west bank, MIDSTREAM or the east bank — water is impassable, so
+  // they are safe scenery; every rock gets a foam collar downstream
   const rocks = [];
   for (let rz = -96; rz <= 96; rz += 12) {
-    rocks.push([-38.3 + Math.random() * 1.6, rz + (Math.random() - 0.5) * 5]);
-    rocks.push([-33.3 + Math.random() * 1.6, rz + 6 + (Math.random() - 0.5) * 5]);
+    const n = Math.floor(Math.random() * 4); // 0-3 rocks in this strip
+    for (let i = 0; i < n; i++) {
+      let z = rz + (Math.random() - 0.5) * 10;
+      const zone = Math.random();
+      let x;
+      if (zone < 0.35) x = -39.3 + Math.random() * 2.0; // west bank
+      else if (zone < 0.65) {                           // midstream
+        if (Math.abs(z) < 7) z += 8 * Math.sign(z || 1); // keep the bridge arch clear
+        x = -36.3 + Math.random() * 2.6;
+      } else x = -33.3 + Math.random() * 2.0;           // east bank
+      rocks.push([x, z]);
+    }
   }
+  // guarantees so the river never reads bare and every zone shows up:
+  // end caps first, so the full-length span is deterministic even when the
+  // outer strips happen to roll empty
+  rocks.push([-38.5 + Math.random() * 1.2, -93 + Math.random() * 4]);
+  rocks.push([-32.6 + Math.random() * 1.2, 91 + Math.random() * 4]);
+  const anywhere = (x) => {
+    let z = -95 + Math.random() * 190;
+    if (Math.abs(z) < 7) z += 8;
+    rocks.push([x, z]);
+  };
+  if (!rocks.some((p) => Math.abs(p[0] + 35) < 1.4)) anywhere(-35.6 + Math.random() * 1.2);
+  while (rocks.length < 22) anywhere(-35.6 + Math.random() * 1.2); // top up midstream
   World.riverRocks = rocks;
   rocks.forEach(([rx, rz], i) => {
     const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0), flatMat('#8a8a84'));

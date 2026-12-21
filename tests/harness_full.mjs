@@ -453,12 +453,14 @@ T('UNSTUCK key returns you to Kissa Sun', () =>
 T('menu closes cleanly', () => assert.strictEqual(UI.Menu.open, false));
 
 console.log('== river collision ==');
-T('rocks line both banks for the whole river', () => {
+T('rocks mix banks and midstream along the whole river', () => {
   const r = World.riverRocks;
-  assert.ok(r && r.length >= 30, 'n=' + (r && r.length));
+  assert.ok(r && r.length >= 22, 'n=' + (r && r.length));
   const zs = r.map((p) => p[1]);
   assert.ok(Math.min(...zs) < -90 && Math.max(...zs) > 90, 'z span');
-  assert.ok(r.some((p) => p[0] < -36) && r.some((p) => p[0] > -36), 'both banks');
+  assert.ok(r.some((p) => p[0] < -37), 'west bank rocks');
+  assert.ok(r.some((p) => p[0] > -33.3), 'east bank rocks');
+  assert.ok(r.some((p) => Math.abs(p[0] + 35) < 1.5), 'midstream rocks');
 });
 switchScene('town', 0, 20, -Math.PI / 2); step(3);
 Cam.yaw = Math.PI / 2; // camera faces west so KeyW walks due west
