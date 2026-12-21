@@ -19,7 +19,7 @@ index.html   the entire game (self-contained)
 packaging/   npm + Neutralino desktop-build config (npm --prefix packaging test)
 tests/       headless test suite
 tools/       screenshot pipeline + binary builder
-editors/     level/NPC editor pages
+editors/     level / NPC / map editor pages
 models/      entity definitions
 docs/        development guide
 ```

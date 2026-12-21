@@ -191,3 +191,60 @@ When generating the final `index.html`, structure the file cleanly using this ex
 * **PS1 Visual Touches:** Add subtle vertex jitter or low-res render scaling (`renderer.setPixelRatio(0.65)`), warm late-afternoon sunlight (`#ffdfba`), and dark outline/drop-shadow UI badges.
 * **Environmental Storytelling:** Place a red beverage vending machine right outside Kissa Sun, laundry shirts swaying gently on the 2F balcony, bicycles parked at Yamabuki Station, and steam rising from the Sento bathhouse.
 * **Zero Soft-Locks:** Include an "Unstuck / Return to Cafe" option in the pause menu and clear minimap waypoint arrows pointing toward the current quest objective.
+---
+
+## 8. Map Editor (`editors/map_editor.html`)
+
+A self-contained, Quake-style level editor for authoring town scenes, styled
+after the building/NPC editors (same dark dock layout). It exports the whole
+scene as a `kissa-map` JSON document that imports back losslessly.
+
+* **Tools** — `V` select (click to select, drag to move with grid snap),
+  `P` paint (procedural ground textures: grass, dirt, sand, road, sidewalk,
+  plaza and **animated water**), `B` place. RMB orbit / MMB pan / wheel zoom.
+* **Prefabs** — parametric building presets (American/Japanese 1F/2F houses,
+  Yamabuki Mart shop, school hall) built by the same style of config-driven
+  generator as the building editor.
+* **Entities** — vending machines, benches, bins, street lamps, trees, poles,
+  crates, signposts; **NPC spawn points** (name, outfit, quest-giver flag);
+  **teleport doors** with label, trigger radius and a link to another door
+  (dashed arc visualised in the viewport) or a free spawn point.
+* **Persistence** — Export/Import JSON modals, Download `.json`, plus
+  Save/Load to `localStorage` (autosaved on every change, restored on boot).
+  Undo/redo (Ctrl+Z/Y, 40 steps) covers objects *and* terrain paint.
+
+### `kissa-map` JSON schema (v1)
+
+```json
+{
+  "format": "kissa-map", "version": 1,
+  "meta":   { "name": "Yamabuki-cho", "gridSize": 200, "snap": 1 },
+  "ground": { "cell": 1, "cols": 200, "rows": 200, "default": "grass",
+              "rle": "0x8192,3x64,…" },
+  "objects": [
+    { "id": "p1", "type": "prefab", "prefab": "house_2f_japanese",
+      "x": -4, "z": -22, "rotY": 3.142, "scale": 1 },
+    { "id": "e1", "type": "prop", "kind": "vending", "x": 9.5, "z": 6,
+      "rotY": -1.571, "props": { "color": "#8f3a3a" } },
+    { "id": "n1", "type": "npc", "x": -10, "z": -10, "rotY": 0,
+      "props": { "name": "Keiko", "color": "#bf616a", "questGiver": true } },
+    { "id": "d1", "type": "door", "x": -18, "z": 4, "rotY": 0,
+      "props": { "label": "Shrine Gate", "link": "", "radius": 1.5,
+                 "destName": "shrine", "spawnX": 40, "spawnZ": 30, "spawnRot": 3.14 } }
+  ],
+  "doors": [
+    { "x": -18, "z": 4, "r": 1.5, "label": "Shrine Gate",
+      "dest": "shrine", "sx": 40, "sz": 30, "sr": 3.14 }
+  ]
+}
+```
+
+* `ground.rle` is a run-length encoding of the 1 m paint grid
+  (`materialIndex x count`, row-major). Materials: index into the paint
+  palette order (`grass, dirt, sand, road, sidewalk, plaza, water`).
+* `doors[]` is a **game-ready convenience array**: each entry matches the
+  `World.doors` trigger format used by `index.html`
+  (`{x, z, r, label, dest, sx, sz, sr}`) — linked doors resolve to their
+  target door's transform, free doors use their spawn offset.
+* Smoke test: `tests/map_editor_smoke.cjs` (headless Playwright — boot,
+  export/import round-trip, paint/place/drag interactions, undo).

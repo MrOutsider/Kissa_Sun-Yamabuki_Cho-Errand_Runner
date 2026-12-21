@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yamabuki-cho — Map Editor</title>
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg-darkest: #181b21;
+      --bg-panel: #1d2129;
+      --bg-control: #252a34;
+      --bg-hover: #2f3643;
+      --border: #323846;
+      --accent: #478cbf; /* Godot Blue */
+      --accent-hover: #589dd1;
+      --text-main: #d8dee9;
+      --text-muted: #8b94a5;
+      --text-bright: #ffffff;
+      --radius: 2px;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-darkest);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 12px;
+    }
+
+    /* App Shell Layout */
+    .editor-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+
+    /* Top Compact Toolbar */
+    .toolbar {
+      height: 36px; background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 8px; gap: 6px;
+      flex-shrink: 0; overflow-x: auto; overflow-y: hidden;
+    }
+    .toolbar::-webkit-scrollbar { height: 0; }
+
+    .brand {
+      display: flex; align-items: center; gap: 6px;
+      font-weight: 700; font-size: 12px; color: var(--text-bright);
+      padding-right: 10px; border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .brand-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 1px; }
+
+    .tb-group {
+      display: flex; align-items: center; gap: 3px;
+      padding-right: 6px; border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .tb-group:last-child { border-right: none; margin-left: auto; padding-right: 0; }
+    .tb-group.dimmed { opacity: 0.35; pointer-events: none; }
+
+    .tb-caption {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--text-muted); margin-right: 2px; white-space: nowrap;
+    }
+
+    .btn {
+      background: var(--bg-control); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 500;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .btn:hover { background: var(--bg-hover); color: var(--text-bright); }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: var(--text-bright); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--text-bright); font-weight: 600; }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    select.tb-select {
+      background: var(--bg-darkest); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 3px 6px; font-size: 11px; font-family: inherit;
+      outline: none; cursor: pointer;
+    }
+
+    /* Brush palette swatches */
+    .mat-swatch {
+      width: 20px; height: 20px; border: 1px solid var(--border);
+      border-radius: 1px; cursor: pointer; padding: 0;
+      position: relative;
+    }
+    .mat-swatch.active { outline: 1.5px solid var(--accent-hover); outline-offset: 0; border-color: var(--text-bright); }
+    .mat-swatch[data-mat="water"] {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.25) 0 2px, transparent 2px 5px),
+        #2e6f9e;
+    }
+
+    input[type="range"].tb-slider {
+      width: 70px; -webkit-appearance: none; appearance: none;
+      height: 4px; background: var(--bg-darkest);
+      border: 1px solid var(--border); border-radius: 1px; outline: none;
+    }
+    input[type="range"].tb-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 10px; height: 14px; background: var(--accent);
+      border: 1px solid var(--text-bright); border-radius: 1px; cursor: pointer;
+    }
+
+    /* Main Workspace (3-Column Dock) */
+    .workspace { display: flex; flex: 1; min-height: 0; }
+
+    /* Left Dock: Scene / Outliner */
+    .outliner {
+      width: 210px; background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .panel-header {
+      height: 26px; background: var(--bg-darkest);
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .tree-view { padding: 6px 4px; overflow-y: auto; flex: 1; font-family: var(--font-mono); font-size: 11px; }
+    .tree-view::-webkit-scrollbar { width: 6px; }
+    .tree-view::-webkit-scrollbar-thumb { background: var(--border); }
+    .tree-section {
+      padding: 6px 6px 3px; font-size: 9px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+      display: flex; justify-content: space-between;
+    }
+    .tree-item {
+      display: flex; align-items: center; gap: 6px;
+      padding: 3px 6px; border-radius: var(--radius);
+      cursor: pointer; color: var(--text-main);
+      border: 1px solid transparent;
+    }
+    .tree-item:hover { background: var(--bg-hover); }
+    .tree-item.selected {
+      background: rgba(71, 140, 191, 0.25);
+      border: 1px solid rgba(71, 140, 191, 0.5);
+      color: var(--text-bright);
+    }
+    .tree-empty { padding: 3px 6px; color: var(--text-muted); font-style: italic; opacity: 0.7; }
+    .node-badge {
+      font-size: 9px; padding: 0 3px; border-radius: 1px;
+      background: var(--bg-control); color: var(--accent);
+      border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .node-badge.b-npc { color: #a3be8c; }
+    .node-badge.b-door { color: #d08770; }
+    .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Center Dock: 3D Viewport */
+    .viewport-wrap { flex: 1; position: relative; background: var(--bg-darkest); overflow: hidden; min-width: 0; }
+    #viewport-canvas { width: 100%; height: 100%; display: block; }
+    #viewport-canvas canvas { display: block; outline: none; }
+    .viewport-overlay { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; pointer-events: none; }
+    .vp-pill {
+      pointer-events: auto;
+      background: rgba(24, 27, 33, 0.85); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 3px 7px;
+      font-size: 10px; font-family: var(--font-mono); color: var(--text-muted);
+    }
+    .viewport-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+    .viewport-hint {
+      position: absolute; bottom: 8px; left: 8px;
+      background: rgba(24, 27, 33, 0.85); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 4px 8px;
+      font-size: 10px; font-family: var(--font-mono); color: var(--text-muted);
+      pointer-events: none; max-width: calc(100% - 16px);
+    }
+
+    /* Right Dock: Inspector Panel */
+    .inspector {
+      width: 280px; background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .inspector-scroll { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+    .inspector-scroll::-webkit-scrollbar { width: 6px; }
+    .inspector-scroll::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .prop-section { border-bottom: 1px solid var(--border); }
+    .prop-section-header {
+      background: var(--bg-control); padding: 5px 8px;
+      font-weight: 600; font-size: 11px; color: var(--text-bright);
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; border-bottom: 1px solid transparent;
+    }
+    .prop-section-header:hover { background: var(--bg-hover); }
+    .prop-section.open .prop-section-header { border-bottom-color: var(--border); }
+    .prop-section-body { display: none; padding: 8px; flex-direction: column; gap: 7px; background: var(--bg-panel); }
+    .prop-section.open .prop-section-body { display: flex; }
+
+    .prop-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 6px; }
+    .prop-label {
+      color: var(--text-muted); font-size: 11px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .prop-input-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+    select.prop-select, input.prop-text, input.prop-number {
+      width: 100%; background: var(--bg-darkest); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 3px 5px; font-size: 11px; font-family: inherit; outline: none;
+      user-select: text;
+    }
+    select.prop-select:focus, input.prop-text:focus, input.prop-number:focus { border-color: var(--accent); }
+    input.prop-number { font-family: var(--font-mono); }
+
+    input[type="range"].prop-slider {
+      flex: 1; -webkit-appearance: none; appearance: none;
+      height: 4px; background: var(--bg-darkest);
+      border: 1px solid var(--border); border-radius: 1px; outline: none;
+      min-width: 40px;
+    }
+    input[type="range"].prop-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 10px; height: 14px; background: var(--accent);
+      border: 1px solid var(--text-bright); border-radius: 1px; cursor: pointer;
+    }
+    .val-readout { font-family: var(--font-mono); font-size: 10px; color: var(--text-main); width: 40px; text-align: right; }
+
+    input[type="color"].prop-color {
+      width: 100%; height: 22px; border: 1px solid var(--border);
+      border-radius: 1px; background: var(--bg-darkest); padding: 1px; cursor: pointer;
+    }
+
+    .checkbox-label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-main); font-size: 11px; }
+    .checkbox-label input { accent-color: var(--accent); }
+
+    .inspector-empty { padding: 16px 12px; color: var(--text-muted); line-height: 1.5; }
+    .inspector-empty b { color: var(--text-main); }
+
+    .btn-danger { border-color: #6e3232; color: #d08770; }
+    .btn-danger:hover { background: #4a2626; color: var(--text-bright); }
+
+    /* Boxy Modal (Export / Import) */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(10, 12, 16, 0.72);
+      z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 660px; background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      display: flex; flex-direction: column;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      background: var(--bg-darkest); border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between;
+      font-weight: 700; color: var(--text-bright);
+    }
+    .modal-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .modal-hint { color: var(--text-muted); font-size: 11px; line-height: 1.4; }
+    .modal-hint code { color: var(--accent-hover); }
+    textarea.code-box {
+      width: 100%; height: 290px; background: var(--bg-darkest); color: #a3be8c;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px; font-family: var(--font-mono); font-size: 11px; line-height: 1.45;
+      resize: vertical; outline: none; user-select: text;
+    }
+    .modal-footer {
+      border-top: 1px solid var(--border); padding: 8px 12px;
+      display: flex; justify-content: flex-end; gap: 6px; background: var(--bg-darkest);
+    }
+
+    /* Status Toast */
+    .status-toast {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      background: var(--bg-darkest); border: 1px solid var(--accent);
+      color: var(--text-bright); padding: 5px 12px; border-radius: var(--radius);
+      font-family: var(--font-mono); font-size: 11px;
+      opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 200;
+    }
+    .status-toast.show { opacity: 1; }
+
+    /* Mobile Fallback */
+    @media (max-width: 820px) {
+      .outliner { display: none; }
+      .workspace { flex-direction: column; }
+      .viewport-wrap { height: 48vh; }
+      .inspector { width: 100%; height: 48vh; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="editor-shell">
+    <!-- Top Compact Toolbar -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span>Yamabuki-cho Map Editor</span>
+      </div>
+
+      <div class="tb-group" role="group" aria-label="Tools">
+        <button class="btn active" id="toolSelect" title="Select / move objects (V)">▣ Select</button>
+        <button class="btn" id="toolPaint" title="Paint terrain textures (P)">🖌 Paint</button>
+        <button class="btn" id="toolPlace" title="Place prefabs & entities (B)">⊕ Place</button>
+      </div>
+
+      <div class="tb-group" id="brushGroup">
+        <span class="tb-caption">Brush</span>
+        <div id="matSwatches" style="display:flex; gap:3px;"></div>
+        <input type="range" class="tb-slider" id="brushSize" min="1" max="14" step="0.5" value="3" title="Brush radius (m)">
+        <span class="val-readout" id="brushSizeVal">3m</span>
+      </div>
+
+      <div class="tb-group" id="placeGroup">
+        <span class="tb-caption">Item</span>
+        <select class="tb-select" id="placeItem" style="max-width: 210px;"></select>
+      </div>
+
+      <div class="tb-group">
+        <span class="tb-caption">Snap</span>
+        <select class="tb-select" id="snapSelect">
+          <option value="0">Off</option>
+          <option value="0.5">0.5 m</option>
+          <option value="1" selected>1 m</option>
+          <option value="2">2 m</option>
+          <option value="4">4 m</option>
+        </select>
+        <button class="btn active" id="btnGrid" title="Toggle grid">Grid</button>
+      </div>
+
+      <div class="tb-group">
+        <button class="btn" id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button class="btn" id="btnRedo" title="Redo (Ctrl+Y)">↪ Redo</button>
+      </div>
+
+      <div class="tb-group">
+        <button class="btn" id="btnNew">New</button>
+        <button class="btn" id="btnSave">Save</button>
+        <button class="btn" id="btnLoad">Load</button>
+        <button class="btn" id="btnOpenImport">Import JSON</button>
+        <button class="btn btn-primary" id="btnOpenExport">Export JSON</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Editor Workspace -->
+    <main class="workspace">
+      <!-- Left Dock: Scene / Outliner -->
+      <aside class="outliner">
+        <div class="panel-header">
+          <span>Scene</span>
+          <span style="font-size:10px; opacity:0.7;" id="outlinerCount">0 objects</span>
+        </div>
+        <div class="tree-view" id="sceneTree"><!-- populated by JS --></div>
+      </aside>
+
+      <!-- Center Dock: 3D Viewport -->
+      <section class="viewport-wrap">
+        <div id="viewport-canvas"></div>
+        <div class="viewport-overlay">
+          <div class="vp-pill" id="vpInfo">Select | snap 1m</div>
+        </div>
+        <div class="viewport-controls">
+          <button class="btn" id="btnResetCam">Reset Cam</button>
+        </div>
+        <div class="viewport-hint" id="vpHint">
+          LMB: tool · RMB drag: orbit · MMB drag: pan · wheel: zoom · [ ] rotate · Del delete · Ctrl+Z/Y undo/redo · Esc cancel
+        </div>
+      </section>
+
+      <!-- Right Dock: Inspector Panel -->
+      <aside class="inspector">
+        <div class="panel-header">
+          <span>Inspector</span>
+          <span style="font-size:10px; opacity:0.7;">mapObject</span>
+        </div>
+        <div class="inspector-scroll" id="inspectorContent">
+          <div class="inspector-empty">
+            Nothing selected.<br><br>
+            <b>V</b> select — click objects, drag to move<br>
+            <b>P</b> paint — procedural ground textures<br>
+            <b>B</b> place — prefabs, props, NPC spawns &amp; teleport doors<br><br>
+            Export the scene as <b>JSON</b> and import it back at any time.
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Export JSON Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Export Map JSON</span>
+        <button class="btn" id="btnCloseExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          The full scene as a <code>kissa-map</code> JSON document: terrain paint (run-length encoded),
+          prefabs, props, NPC spawn points and teleport doors. Door links export a game-ready
+          <code>doors</code> array (<code>{x, z, r, label, dest, sx, sz, sr}</code>) matching the
+          <code>World.doors</code> trigger format used by <code>index.html</code>.
+          Paste this JSON back via <b>Import JSON</b> to restore the exact scene.
+        </div>
+        <textarea class="code-box" id="exportCodeArea" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnDownloadJson">Download .json File</button>
+        <button class="btn btn-primary" id="btnCopyJson">Copy JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Import Map JSON</span>
+        <button class="btn" id="btnCloseImport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          Paste a previously exported <code>kissa-map</code> JSON below or pick a <code>.json</code> file.
+          The current scene is replaced (Ctrl+Z can undo an import).
+        </div>
+        <textarea class="code-box" id="importJsonArea" placeholder='{ "format": "kissa-map", "version": 1, ... }'></textarea>
+        <div style="display:flex; gap:6px;">
+          <button class="btn" id="btnPickFile">Choose .json File…</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnApplyImport">Load Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Toast -->
+  <div class="status-toast" id="toast"></div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS — materials, prefabs, entity kinds
+       ========================================================================= */
+
+    const MAP_SIZE = 200;        // metres, square map centred on origin
+    const CELL = 1;              // paint resolution: 1 cell = 1 m
+    const COLS = MAP_SIZE / CELL;
+    const ROWS = MAP_SIZE / CELL;
+    const PX = 8;                // canvas pixels per cell
+    const LS_KEY = 'kissa_map_editor_save_v1';
+
+    /* Paintable procedural ground materials. Tiles are generated below. */
+    const MATS = [
+      { id: 'grass',    label: 'Grass',    css: '#4c7a45' },
+      { id: 'dirt',     label: 'Dirt',     css: '#7a5f3f' },
+      { id: 'sand',     label: 'Sand',     css: '#c2b280' },
+      { id: 'road',     label: 'Road',     css: '#3a3d42' },
+      { id: 'sidewalk', label: 'Sidewalk', css: '#9aa0a8' },
+      { id: 'plaza',    label: 'Plaza',    css: '#b09878' },
+      { id: 'water',    label: 'Water',    css: '#2e6f9e' },
+    ];
+    const MAT_INDEX = {}; MATS.forEach((m, i) => MAT_INDEX[m.id] = i);
+
+    /* Building prefabs — configs for the parametric prefab builder (§3). */
+    const PREFABS = {
+      house_1f_american: {
+        label: 'House 1F · American',
+        cfg: {
+          width: 4.8, depth: 4.0, floors: 1, floorHeight: 2.2,
+          wallColor: '#d8dee9', trimColor: '#eceff4', foundationColor: '#5c6472',
+          roofStyle: 'gable', roofColor: '#434c5e', roofHeight: 1.5,
+          doorColor: '#8f3a3a', windowColor: '#72a8d8', windowGlow: false,
+          porch: true, chimney: true, lanterns: false, awning: false, sign: null
+        }
+      },
+      house_2f_american: {
+        label: 'House 2F · American',
+        cfg: {
+          width: 5.2, depth: 4.4, floors: 2, floorHeight: 2.1,
+          wallColor: '#e8e2d4', trimColor: '#f4f6f9', foundationColor: '#5c6472',
+          roofStyle: 'gable', roofColor: '#5c4033', roofHeight: 1.7,
+          doorColor: '#478cbf', windowColor: '#72a8d8', windowGlow: false,
+          porch: true, chimney: false, lanterns: false, awning: false, sign: null
+        }
+      },
+      house_1f_japanese: {
+        label: 'House 1F · Japanese',
+        cfg: {
+          width: 5.0, depth: 4.2, floors: 1, floorHeight: 2.1,
+          wallColor: '#e5dfd3', trimColor: '#4a3525', foundationColor: '#4f545e',
+          roofStyle: 'irimoya', roofColor: '#2d3540', roofHeight: 1.4,
+          doorColor: '#5c402c', windowColor: '#f2e8c9', windowGlow: true,
+          porch: true, chimney: false, lanterns: true, awning: false, sign: null
+        }
+      },
+      house_2f_japanese: {
+        label: 'House 2F · Japanese',
+        cfg: {
+          width: 5.4, depth: 4.6, floors: 2, floorHeight: 2.0,
+          wallColor: '#ded7c8', trimColor: '#3e2b1d', foundationColor: '#4f545e',
+          roofStyle: 'irimoya', roofColor: '#232830', roofHeight: 1.5,
+          doorColor: '#5c402c', windowColor: '#f2e8c9', windowGlow: true,
+          porch: true, chimney: false, lanterns: true, awning: false, sign: null
+        }
+      },
+      shop_mart: {
+        label: 'Shop · Yamabuki Mart',
+        cfg: {
+          width: 7.5, depth: 5.5, floors: 1, floorHeight: 3.0,
+          wallColor: '#dfe4ea', trimColor: '#3a5a40', foundationColor: '#565d68',
+          roofStyle: 'flat', roofColor: '#2d3540', roofHeight: 0.3,
+          doorColor: '#3a5a40', windowColor: '#bcd8ee', windowGlow: true,
+          porch: false, chimney: false, lanterns: false, awning: true,
+          sign: '#3a5a40'
+        }
+      },
+      school_hall: {
+        label: 'Building · School Hall',
+        cfg: {
+          width: 9.0, depth: 6.0, floors: 2, floorHeight: 2.6,
+          wallColor: '#cfd6dd', trimColor: '#434c5e', foundationColor: '#4f545e',
+          roofStyle: 'hip', roofColor: '#434c5e', roofHeight: 1.6,
+          doorColor: '#2e3440', windowColor: '#8fb8d8', windowGlow: false,
+          porch: true, chimney: false, lanterns: false, awning: false, sign: '#434c5e'
+        }
+      }
+    };
+
+    /* Placeable prop entities. Builders in §3b. */
+    const PROPS = {
+      vending:   { label: 'Vending Machine' },
+      bench:     { label: 'Bench' },
+      trashbin:  { label: 'Trash Bin' },
+      streetlamp:{ label: 'Street Lamp' },
+      tree:      { label: 'Tree' },
+      pole:      { label: 'Utility Pole' },
+      crate:     { label: 'Crate' },
+      sign:      { label: 'Signpost' }
+    };
+
+    const NPC_OUTFITS = ['#bf616a', '#a3be8c', '#ebcb8b', '#5e81ac', '#b48ead', '#d08770'];
+
+    /* =========================================================================
+       2. PROCEDURAL GROUND TEXTURES (canvas tiles + paint grid)
+       ========================================================================= */
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function cellHash(x, z) {
+      let h = (x * 73856093) ^ (z * 19349663);
+      h = (h ^ (h >> 13)) >>> 0;
+      return h;
+    }
+
+    /* Render one PX×PX noise tile of a base colour. */
+    function noiseTile(baseHex, amp, seed, opts) {
+      opts = opts || {};
+      const cv = document.createElement('canvas');
+      cv.width = PX; cv.height = PX;
+      const ctx = cv.getContext('2d');
+      const rnd = mulberry32(seed);
+      const base = new THREE.Color(baseHex);
+      const px = ctx.createImageData(PX, PX);
+      for (let i = 0; i < PX * PX; i++) {
+        const v = 1 + (rnd() - 0.5) * 2 * amp;
+        px.data[i * 4]     = Math.max(0, Math.min(255, base.r * 255 * v));
+        px.data[i * 4 + 1] = Math.max(0, Math.min(255, base.g * 255 * v));
+        px.data[i * 4 + 2] = Math.max(0, Math.min(255, base.b * 255 * v));
+        px.data[i * 4 + 3] = 255;
+      }
+      ctx.putImageData(px, 0, 0);
+      if (opts.grid) {
+        // tile-edge grout lines (sidewalk / plaza read as paving slabs)
+        ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, 0.5, PX - 1, PX - 1);
+      }
+      if (opts.speckle) {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        for (let i = 0; i < 5; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let i = 0; i < 5; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
+      }
+      return cv;
+    }
+
+    /* One frame of the animated water tile: horizontal wave bands. */
+    function waterTile(frame) {
+      const cv = document.createElement('canvas');
+      cv.width = PX; cv.height = PX;
+      const ctx = cv.getContext('2d');
+      const phase = (frame / 8) * Math.PI * 2;
+      for (let y = 0; y < PX; y++) {
+        const wave = Math.sin((y / PX) * Math.PI * 2 * 2 + phase) * 0.5 +
+                     Math.sin((y / PX) * Math.PI * 2 * 1 - phase * 0.7) * 0.3;
+        const v = 0.85 + wave * 0.18;
+        ctx.fillStyle = `rgb(${Math.round(46 * v)}, ${Math.round(111 * v)}, ${Math.round(158 * v)})`;
+        ctx.fillRect(0, y, PX, 1);
+      }
+      // a few glints that drift with the frame
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      const gx = Math.floor(((frame / 8) * PX)) % PX;
+      ctx.fillRect(gx, (frame * 3) % PX, 2, 1);
+      ctx.fillRect((gx + 4) % PX, (frame * 5 + 3) % PX, 1, 1);
+      return cv;
+    }
+
+    /* tiles[matId][variant] — 3 noise variants per material break up repeats.
+       waterFrames[0..7] — animation cycle for water cells. */
+    const TILES = {};
+    const WATER_FRAMES = [];
+    function buildTiles() {
+      TILES.grass = [0, 1, 2].map(v => noiseTile('#4c7a45', 0.16, 11 + v));
+      TILES.dirt = [0, 1, 2].map(v => noiseTile('#7a5f3f', 0.18, 23 + v, { speckle: true }));
+      TILES.sand = [0, 1, 2].map(v => noiseTile('#c2b280', 0.12, 37 + v));
+      TILES.road = [0, 1, 2].map(v => noiseTile('#3a3d42', 0.14, 51 + v, { speckle: true }));
+      TILES.sidewalk = [0, 1, 2].map(v => noiseTile('#9aa0a8', 0.07, 67 + v, { grid: true }));
+      TILES.plaza = [0, 1, 2].map(v => noiseTile('#b09878', 0.10, 83 + v, { grid: true }));
+      for (let f = 0; f < 8; f++) WATER_FRAMES.push(waterTile(f));
+      TILES.water = WATER_FRAMES; // indexed by animation frame
+    }
+
+    /* ---- paint state ---- */
+    let cells = new Uint8Array(COLS * ROWS);        // material index per cell
+    const waterCells = new Set();                    // indices of water cells
+    let groundCanvas, groundCtx, groundTexture, groundMesh;
+
+    function initGround() {
+      groundCanvas = document.createElement('canvas');
+      groundCanvas.width = COLS * PX;
+      groundCanvas.height = ROWS * PX;
+      groundCtx = groundCanvas.getContext('2d');
+      groundCtx.imageSmoothingEnabled = false;
+    }
+
+    function drawCell(cx, cz) {
+      const i = cz * COLS + cx;
+      const m = cells[i];
+      if (m === MAT_INDEX.water) {
+        groundCtx.drawImage(WATER_FRAMES[waterFrame], cx * PX, cz * PX);
+      } else {
+        const variants = TILES[MATS[m].id];
+        groundCtx.drawImage(variants[cellHash(cx, cz) % 3], cx * PX, cz * PX);
+      }
+    }
+
+    function paintCell(cx, cz, matId) {
+      if (cx < 0 || cz < 0 || cx >= COLS || cz >= ROWS) return;
+      const i = cz * COLS + cx;
+      const m = MAT_INDEX[matId];
+      const prev = cells[i];
+      if (prev === m) return;
+      if (prev === MAT_INDEX.water) waterCells.delete(i);
+      cells[i] = m;
+      if (m === MAT_INDEX.water) waterCells.add(i);
+      drawCell(cx, cz);
+      if (groundTexture) groundTexture.needsUpdate = true;
+    }
+
+    let waterFrame = 0;
+    function tickWater() {
+      if (waterCells.size === 0) return;
+      waterFrame = (waterFrame + 1) % 8;
+      for (const i of waterCells) {
+        const cx = i % COLS, cz = (i / COLS) | 0;
+        groundCtx.drawImage(WATER_FRAMES[waterFrame], cx * PX, cz * PX);
+      }
+      if (groundTexture) groundTexture.needsUpdate = true;
+    }
+
+    /* world <-> cell helpers (ground spans -MAP_SIZE/2 .. +MAP_SIZE/2) */
+    function worldToCell(x, z) {
+      return {
+        cx: Math.floor((x + MAP_SIZE / 2) / CELL),
+        cz: Math.floor((z + MAP_SIZE / 2) / CELL)
+      };
+    }
+    function stampBrush(wx, wz, matId, radius) {
+      const { cx, cz } = worldToCell(wx, wz);
+      const r = Math.ceil(radius / CELL);
+      const r2 = (radius / CELL) * (radius / CELL);
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dz * dz > r2) continue;
+          paintCell(cx + dx, cz + dz, matId);
+        }
+      }
+    }
+
+    function drawAllCells() {
+      for (let cz = 0; cz < ROWS; cz++)
+        for (let cx = 0; cx < COLS; cx++) drawCell(cx, cz);
+      if (groundTexture) groundTexture.needsUpdate = true;
+    }
+
+    function clearCells(matId) {
+      cells.fill(MAT_INDEX[matId || 'grass']);
+      waterCells.clear();
+      for (let i = 0; i < cells.length; i++) {
+        if (cells[i] === MAT_INDEX.water) waterCells.add(i);
+      }
+      drawAllCells();
+    }
+
+    /* Run-length encode / decode the paint grid for JSON export. */
+    function encodeGround() {
+      let out = [], runVal = cells[0], runLen = 1;
+      for (let i = 1; i < cells.length; i++) {
+        if (cells[i] === runVal && runLen < 65535) runLen++;
+        else { out.push(runVal + 'x' + runLen); runVal = cells[i]; runLen = 1; }
+      }
+      out.push(runVal + 'x' + runLen);
+      return out.join(',');
+    }
+    function decodeGround(rle) {
+      waterCells.clear();
+      for (const part of String(rle).split(',')) {
+        const mm = /^(\d+)x(\d+)$/.exec(part.trim());
+        if (!mm) continue;
+        const v = Math.min(MATS.length - 1, parseInt(mm[1], 10));
+        let n = parseInt(mm[2], 10);
+        while (n-- > 0 && groundIdx < cells.length) {
+          cells[groundIdx++] = v;
+          if (v === MAT_INDEX.water) waterCells.add(groundIdx - 1);
+        }
+      }
+      drawAllCells();
+    }
+    let groundIdx = 0;
+
+    /* =========================================================================
+       3a. PARAMETRIC PREFAB BUILDER (condensed from the building editor)
+       ========================================================================= */
+
+    function createPrefab(prefabName) {
+      const cfg = Object.assign({}, PREFABS[prefabName].cfg);
+      const g = new THREE.Group();
+      const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign(
+        { color: c, flatShading: true, roughness: 0.85, metalness: 0.05 }, o));
+      const add = (geo, m, x, y, z) => {
+        const me = new THREE.Mesh(geo, m);
+        me.position.set(x, y, z);
+        me.castShadow = true; me.receiveShadow = true;
+        g.add(me); return me;
+      };
+
+      const w = cfg.width, d = cfg.depth;
+      const floors = Math.max(1, Math.round(cfg.floors));
+      const fh = cfg.floorHeight, foundH = 0.35, wallH = floors * fh;
+
+      const wallMat = mat(cfg.wallColor);
+      const trimMat = mat(cfg.trimColor);
+      const foundMat = mat(cfg.foundationColor, { roughness: 0.92 });
+      const roofMat = mat(cfg.roofColor, { roughness: 0.72 });
+      const doorMat = mat(cfg.doorColor);
+      const glassMat = mat(cfg.windowColor, {
+        roughness: cfg.windowGlow ? 0.5 : 0.18,
+        metalness: cfg.windowGlow ? 0 : 0.25,
+        emissive: cfg.windowGlow ? new THREE.Color(cfg.windowColor) : new THREE.Color(0x000000),
+        emissiveIntensity: cfg.windowGlow ? 0.6 : 0
+      });
+
+      // Foundation + main volume
+      add(new THREE.BoxGeometry(w + 0.3, foundH, d + 0.3), foundMat, 0, foundH / 2, 0);
+      add(new THREE.BoxGeometry(w, wallH, d), wallMat, 0, foundH + wallH / 2, 0);
+
+      // Corner trim pillars + floor bands
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        add(new THREE.BoxGeometry(0.16, wallH + 0.04, 0.16), trimMat,
+          sx * w / 2, foundH + wallH / 2, sz * d / 2);
+      });
+      for (let f = 1; f < floors; f++) {
+        add(new THREE.BoxGeometry(w + 0.14, 0.13, d + 0.14), trimMat, 0, foundH + f * fh, 0);
+      }
+
+      // Front door (+Z face)
+      const dw = 1.0, dh = 1.7, dz = d / 2 + 0.06;
+      add(new THREE.BoxGeometry(dw + 0.2, dh + 0.12, 0.1), trimMat, 0, foundH + dh / 2 + 0.03, dz - 0.03);
+      add(new THREE.BoxGeometry(dw, dh, 0.09), doorMat, 0, foundH + dh / 2, dz + 0.02);
+
+      // Windows — front (skip ground-floor centre), back, and sides
+      function addWindow(x, y, z, rotY) {
+        const wg = new THREE.Group();
+        wg.position.set(x, y, z); wg.rotation.y = rotY;
+        const ww = 0.76, wh = 0.78;
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.14, wh + 0.14, 0.09), trimMat);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.1), glassMat);
+        gl.position.z = 0.01;
+        fr.castShadow = gl.castShadow = true;
+        wg.add(fr, gl); g.add(wg);
+      }
+      for (let f = 0; f < floors; f++) {
+        const wy = foundH + f * fh + fh * 0.54;
+        if (f === 0) {
+          const ox = Math.min(w / 2 - 0.7, dw / 2 + 0.75);
+          if (ox > dw / 2 + 0.4) { addWindow(-ox, wy, d / 2 + 0.05, 0); addWindow(ox, wy, d / 2 + 0.05, 0); }
+        } else {
+          addWindow(-w * 0.22, wy, d / 2 + 0.05, 0);
+          addWindow(w * 0.22, wy, d / 2 + 0.05, 0);
+        }
+        addWindow(-w * 0.22, wy, -d / 2 - 0.02, Math.PI);
+        addWindow(w * 0.22, wy, -d / 2 - 0.02, Math.PI);
+        addWindow(w / 2 + 0.02, wy, 0, Math.PI / 2);
+        addWindow(-w / 2 - 0.02, wy, 0, -Math.PI / 2);
+      }
+
+      // Roof
+      const ry = foundH + wallH, rh = cfg.roofHeight;
+      if (cfg.roofStyle === 'gable') {
+        const shape = new THREE.Shape();
+        shape.moveTo(-(w / 2 + 0.35), 0); shape.lineTo(w / 2 + 0.35, 0); shape.lineTo(0, rh);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: d + 0.7, bevelEnabled: false });
+        geo.translate(0, 0, -(d + 0.7) / 2);
+        add(geo, roofMat, 0, ry, 0);
+        add(new THREE.BoxGeometry(w + 0.76, 0.12, d + 0.76), trimMat, 0, ry, 0);
+      } else if (cfg.roofStyle === 'hip') {
+        const cone = new THREE.ConeGeometry(Math.max(w, d) * 0.82, rh, 4);
+        cone.rotateY(Math.PI / 4);
+        cone.scale(w / Math.max(w, d) * 1.15, 1, d / Math.max(w, d) * 1.15);
+        add(cone, roofMat, 0, ry + rh / 2, 0);
+        add(new THREE.BoxGeometry(w + 0.55, 0.12, d + 0.55), trimMat, 0, ry, 0);
+      } else if (cfg.roofStyle === 'flat') {
+        add(new THREE.BoxGeometry(w + 0.5, 0.08, d + 0.5), trimMat, 0, ry + 0.04, 0);
+        add(new THREE.BoxGeometry(w + 0.35, 0.28, d + 0.35), roofMat, 0, ry + 0.2, 0);
+      } else if (cfg.roofStyle === 'irimoya') {
+        add(new THREE.BoxGeometry(w + 1.2, 0.14, d + 1.2), roofMat, 0, ry + 0.04, 0);
+        add(new THREE.BoxGeometry(w + 1.28, 0.07, d + 1.28), trimMat, 0, ry - 0.04, 0);
+        const shape = new THREE.Shape();
+        shape.moveTo(-(w / 2 + 0.25), 0); shape.lineTo(w / 2 + 0.25, 0); shape.lineTo(0, rh);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: d + 0.85, bevelEnabled: false });
+        geo.translate(0, 0, -(d + 0.85) / 2);
+        add(geo, roofMat, 0, ry + 0.1, 0);
+        add(new THREE.BoxGeometry(0.22, 0.22, d + 1.05), trimMat, 0, ry + rh + 0.1, 0);
+      }
+
+      // Extras
+      if (cfg.porch) {
+        const pd = 1.0;
+        add(new THREE.BoxGeometry(dw + 1.2, foundH, pd), foundMat, 0, foundH / 2, d / 2 + pd / 2 + 0.1);
+        const aw = add(new THREE.BoxGeometry(dw + 1.3, 0.09, pd + 0.2), roofMat,
+          0, foundH + dh + 0.24, d / 2 + pd / 2 + 0.08);
+        aw.rotation.x = 0.18;
+        [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.1, foundH + dh + 0.1, 0.1), trimMat,
+          s * (dw / 2 + 0.5), foundH + (foundH + dh + 0.1) / 2 - foundH / 2, d / 2 + pd - 0.02));
+      }
+      if (cfg.chimney) {
+        const chH = rh * 0.9 + 0.5;
+        add(new THREE.BoxGeometry(0.55, chH, 0.55), mat('#7d3a32'), w * 0.28, ry + chH * 0.45, -d * 0.2);
+        add(new THREE.BoxGeometry(0.66, 0.12, 0.66), foundMat, w * 0.28, ry + chH * 0.9, -d * 0.2);
+      }
+      if (cfg.lanterns) {
+        const lMat = mat('#bf616a', { emissive: new THREE.Color('#ff8c66'), emissiveIntensity: 0.7 });
+        [-1, 1].forEach(s => {
+          add(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 8), lMat,
+            s * (dw / 2 + 0.35), foundH + dh * 0.78, d / 2 + 0.3);
+        });
+      }
+      if (cfg.awning) {
+        const aw = add(new THREE.BoxGeometry(w * 0.8, 0.09, 0.9), mat(cfg.trimColor),
+          0, foundH + dh + 0.5, d / 2 + 0.45);
+        aw.rotation.x = 0.2;
+      }
+      if (cfg.sign) {
+        add(new THREE.BoxGeometry(w * 0.62, 0.55, 0.12), mat(cfg.sign, {
+          emissive: new THREE.Color(cfg.sign), emissiveIntensity: 0.25
+        }), 0, foundH + wallH - 0.45, d / 2 + 0.09);
+        add(new THREE.BoxGeometry(w * 0.5, 0.3, 0.02), mat('#f5d78e', {
+          emissive: new THREE.Color('#f5c56b'), emissiveIntensity: 0.55
+        }), 0, foundH + wallH - 0.45, d / 2 + 0.17);
+      }
+      return g;
+    }
+
+    /* =========================================================================
+       3b. PROP / NPC / DOOR BUILDERS
+       ========================================================================= */
+
+    function makeLabelSprite(text, color) {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 64;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = 'rgba(24,27,33,0.78)';
+      ctx.fillRect(30, 10, 196, 44);
+      ctx.strokeStyle = color || '#478cbf';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(30, 10, 196, 44);
+      ctx.font = 'bold 24px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      let t = String(text);
+      if (ctx.measureText(t).width > 180) {
+        while (t.length > 1 && ctx.measureText(t + '…').width > 180) t = t.slice(0, -1);
+        t += '…';
+      }
+      ctx.fillText(t, 128, 33);
+      const tex = new THREE.CanvasTexture(cv);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+      sp.scale.set(3.2, 0.8, 1);
+      sp.renderOrder = 10;
+      return sp;
+    }
+
+    function buildProp(kind, props) {
+      const g = new THREE.Group();
+      const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign(
+        { color: c, flatShading: true, roughness: 0.8, metalness: 0.08 }, o));
+      const add = (geo, m, x, y, z) => {
+        const me = new THREE.Mesh(geo, m);
+        me.position.set(x, y, z);
+        me.castShadow = true; me.receiveShadow = true;
+        g.add(me); return me;
+      };
+      if (kind === 'vending') {
+        const c = (props && props.color) || '#8f3a3a';
+        add(new THREE.BoxGeometry(0.95, 1.9, 0.8), mat(c), 0, 0.95, 0);
+        add(new THREE.BoxGeometry(0.7, 1.2, 0.06), mat('#d8dee9', {
+          emissive: new THREE.Color('#aac4dd'), emissiveIntensity: 0.5
+        }), -0.08, 1.15, 0.41);
+        add(new THREE.BoxGeometry(0.22, 0.5, 0.05), mat('#22262e'), 0.32, 1.3, 0.41);
+        add(new THREE.BoxGeometry(0.6, 0.16, 0.05), mat('#22262e'), -0.1, 0.35, 0.41);
+      } else if (kind === 'bench') {
+        const wood = mat((props && props.color) || '#8a6a48');
+        add(new THREE.BoxGeometry(1.5, 0.09, 0.45), wood, 0, 0.45, 0);
+        add(new THREE.BoxGeometry(1.5, 0.45, 0.08), wood, 0, 0.75, -0.2);
+        [-0.6, 0.6].forEach(dx => {
+          add(new THREE.BoxGeometry(0.08, 0.45, 0.08), mat('#4a5058'), dx, 0.22, 0.15);
+          add(new THREE.BoxGeometry(0.08, 0.45, 0.08), mat('#4a5058'), dx, 0.22, -0.15);
+        });
+      } else if (kind === 'trashbin') {
+        add(new THREE.CylinderGeometry(0.28, 0.24, 0.7, 8), mat((props && props.color) || '#4a6a8a'), 0, 0.35, 0);
+        add(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), mat('#333940'), 0, 0.72, 0);
+      } else if (kind === 'streetlamp') {
+        add(new THREE.CylinderGeometry(0.07, 0.1, 4.4, 6), mat('#3d434c'), 0, 2.2, 0);
+        add(new THREE.BoxGeometry(0.9, 0.08, 0.08), mat('#3d434c'), 0.4, 4.35, 0);
+        add(new THREE.BoxGeometry(0.5, 0.14, 0.24), mat('#f5d78e', {
+          emissive: new THREE.Color('#f5c56b'), emissiveIntensity: 0.9
+        }), 0.75, 4.3, 0);
+      } else if (kind === 'tree') {
+        add(new THREE.CylinderGeometry(0.14, 0.2, 1.3, 6), mat('#6e523a'), 0, 0.65, 0);
+        add(new THREE.IcosahedronGeometry(0.95, 0), mat('#527b4c'), 0, 1.9, 0);
+        add(new THREE.IcosahedronGeometry(0.65, 0), mat('#668d58'), 0.35, 2.4, 0.1);
+      } else if (kind === 'pole') {
+        add(new THREE.CylinderGeometry(0.09, 0.12, 6, 6), mat('#5c5148'), 0, 3, 0);
+        add(new THREE.BoxGeometry(1.2, 0.09, 0.09), mat('#5c5148'), 0, 5.4, 0);
+        add(new THREE.BoxGeometry(1.0, 0.09, 0.09), mat('#5c5148'), 0, 5.0, 0);
+      } else if (kind === 'crate') {
+        add(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat((props && props.color) || '#9a7b52'), 0, 0.35, 0);
+        add(new THREE.BoxGeometry(0.74, 0.1, 0.74), mat('#6e523a'), 0, 0.35, 0);
+      } else if (kind === 'sign') {
+        add(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), mat('#8a8f98'), -0.5, 0.8, 0);
+        add(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), mat('#8a8f98'), 0.5, 0.8, 0);
+        add(new THREE.BoxGeometry(1.3, 0.5, 0.06), mat((props && props.color) || '#3a5a40'), 0, 1.35, 0);
+        add(new THREE.BoxGeometry(1.1, 0.06, 0.02), mat('#eceff4'), 0, 1.35, 0.05);
+      }
+      return g;
+    }
+
+    function buildNPC(props) {
+      const g = new THREE.Group();
+      const outfit = (props && props.color) || '#5e81ac';
+      const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign(
+        { color: c, flatShading: true, roughness: 0.85 }, o));
+      const add = (geo, m, x, y, z) => {
+        const me = new THREE.Mesh(geo, m);
+        me.position.set(x, y, z);
+        me.castShadow = true;
+        g.add(me); return me;
+      };
+      add(new THREE.BoxGeometry(0.42, 0.62, 0.26), mat(outfit), 0, 0.75, 0);      // torso
+      add(new THREE.BoxGeometry(0.16, 0.44, 0.18), mat('#3b4252'), -0.11, 0.22, 0); // legs
+      add(new THREE.BoxGeometry(0.16, 0.44, 0.18), mat('#3b4252'), 0.11, 0.22, 0);
+      add(new THREE.SphereGeometry(0.16, 8, 6), mat('#e8c8a8'), 0, 1.24, 0);       // head
+      add(new THREE.BoxGeometry(0.34, 0.12, 0.34), mat('#2b2f38'), 0, 1.34, 0);    // hair
+      // spawn ring marker
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.72, 24),
+        new THREE.MeshBasicMaterial({ color: 0xa3be8c, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.03;
+      g.add(ring);
+      const label = makeLabelSprite(
+        (props && props.name ? props.name : 'NPC') + (props && props.questGiver ? ' ★' : ''),
+        '#a3be8c');
+      label.position.y = 2.0;
+      g.add(label);
+      return g;
+    }
+
+    function buildDoor(props) {
+      const g = new THREE.Group();
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#4a3525', flatShading: true, roughness: 0.8 });
+      const add = (geo, m, x, y, z) => {
+        const me = new THREE.Mesh(geo, m);
+        me.position.set(x, y, z);
+        me.castShadow = true;
+        g.add(me); return me;
+      };
+      add(new THREE.BoxGeometry(0.16, 2.3, 0.16), frameMat, -0.65, 1.15, 0);
+      add(new THREE.BoxGeometry(0.16, 2.3, 0.16), frameMat, 0.65, 1.15, 0);
+      add(new THREE.BoxGeometry(1.46, 0.16, 0.16), frameMat, 0, 2.32, 0);
+      // animated portal pane
+      const portal = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.14, 2.1),
+        new THREE.MeshBasicMaterial({
+          color: 0x66b8ff, transparent: true, opacity: 0.4,
+          side: THREE.DoubleSide, depthWrite: false
+        })
+      );
+      portal.position.set(0, 1.1, 0);
+      portal.userData.isPortal = true;
+      g.add(portal);
+      // trigger radius ring
+      const r = Math.max(0.5, (props && props.radius) || 1.5);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r - 0.08, r, 32),
+        new THREE.MeshBasicMaterial({ color: 0xd08770, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.04;
+      g.add(ring);
+      const label = makeLabelSprite((props && props.label) || 'Door', '#d08770');
+      label.position.y = 2.9;
+      g.add(label);
+      return g;
+    }
+
+    /* =========================================================================
+       4. VIEWPORT SETUP
+       ========================================================================= */
+
+    const vpContainer = document.getElementById('viewport-canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x20242c);
+    scene.fog = new THREE.Fog(0x20242c, 160, 340);
+
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
+    const CAM_HOME = { pos: new THREE.Vector3(28, 26, 34), target: new THREE.Vector3(0, 0, 0) };
+    camera.position.copy(CAM_HOME.pos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    vpContainer.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(CAM_HOME.target);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.maxDistance = 220;
+    // LMB is reserved for editor tools: orbit on RMB, pan on MMB, wheel zoom.
+    controls.mouseButtons = {
+      LEFT: -1,
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: THREE.MOUSE.ROTATE
+    };
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.75));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    keyLight.position.set(60, 90, 40);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.left = -90;
+    keyLight.shadow.camera.right = 90;
+    keyLight.shadow.camera.top = 90;
+    keyLight.shadow.camera.bottom = -90;
+    keyLight.shadow.camera.far = 300;
+    scene.add(keyLight);
+
+    // Ground mesh with the painted canvas texture
+    buildTiles();
+    initGround();
+    clearCells('grass');
+    groundTexture = new THREE.CanvasTexture(groundCanvas);
+    groundTexture.magFilter = THREE.NearestFilter;
+    groundTexture.minFilter = THREE.LinearMipMapLinearFilter;
+    groundMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+      new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.95, metalness: 0 })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    groundMesh.name = 'Ground';
+    scene.add(groundMesh);
+
+    // Grids: 1 m minor + 10 m major
+    const gridMinor = new THREE.GridHelper(MAP_SIZE, MAP_SIZE, 0x478cbf, 0x2c3340);
+    gridMinor.material.transparent = true;
+    gridMinor.material.opacity = 0.22;
+    gridMinor.position.y = 0.015;
+    scene.add(gridMinor);
+    const gridMajor = new THREE.GridHelper(MAP_SIZE, MAP_SIZE / 10, 0x478cbf, 0x3d4657);
+    gridMajor.material.transparent = true;
+    gridMajor.material.opacity = 0.5;
+    gridMajor.position.y = 0.02;
+    scene.add(gridMajor);
+
+    // Map bounds outline
+    const boundsGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-MAP_SIZE / 2, 0.05, -MAP_SIZE / 2),
+      new THREE.Vector3(MAP_SIZE / 2, 0.05, -MAP_SIZE / 2),
+      new THREE.Vector3(MAP_SIZE / 2, 0.05, MAP_SIZE / 2),
+      new THREE.Vector3(-MAP_SIZE / 2, 0.05, MAP_SIZE / 2),
+      new THREE.Vector3(-MAP_SIZE / 2, 0.05, -MAP_SIZE / 2)
+    ]);
+    scene.add(new THREE.Line(boundsGeo, new THREE.LineBasicMaterial({ color: 0x478cbf })));
+
+    // Containers
+    const objectGroup = new THREE.Group(); objectGroup.name = 'Objects'; scene.add(objectGroup);
+    const linkGroup = new THREE.Group(); linkGroup.name = 'DoorLinks'; scene.add(linkGroup);
+
+    // Brush / placement cursor ring
+    const cursorRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.0, 32),
+      new THREE.MeshBasicMaterial({ color: 0x589dd1, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false })
+    );
+    cursorRing.rotation.x = -Math.PI / 2;
+    cursorRing.position.y = 0.06;
+    cursorRing.visible = false;
+    cursorRing.renderOrder = 20;
+    scene.add(cursorRing);
+
+    // Selection box helper
+    let selBox = null;
+    function setSelectionBox(node) {
+      if (selBox) { scene.remove(selBox); selBox.geometry.dispose(); selBox.material.dispose(); selBox = null; }
+      if (node) {
+        selBox = new THREE.BoxHelper(node, 0x589dd1);
+        selBox.material.depthTest = false;
+        selBox.renderOrder = 19;
+        scene.add(selBox);
+      }
+    }
+
+    function resizeViewport() {
+      const w = vpContainer.clientWidth, h = vpContainer.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resizeViewport);
+
+    /* =========================================================================
+       5. SCENE OBJECT MODEL
+       ========================================================================= */
+
+    /* object: { id, type: 'prefab'|'prop'|'npc'|'door', prefab?, kind?,
+                x, z, rotY, scale?, props{}, node } */
+    let objects = [];
+    let selectedId = null;
+    let idCounter = 1;
+
+    function newId(prefix) { return prefix + (idCounter++); }
+
+    function buildNode(obj) {
+      let node;
+      if (obj.type === 'prefab') node = createPrefab(obj.prefab);
+      else if (obj.type === 'prop') node = buildProp(obj.kind, obj.props);
+      else if (obj.type === 'npc') node = buildNPC(obj.props);
+      else if (obj.type === 'door') node = buildDoor(obj.props);
+      node.position.set(obj.x, 0, obj.z);
+      node.rotation.y = obj.rotY || 0;
+      if (obj.scale && obj.scale !== 1) node.scale.setScalar(obj.scale);
+      node.userData.objectId = obj.id;
+      obj.node = node;
+      objectGroup.add(node);
+      return node;
+    }
+
+    function disposeNode(node) {
+      node.traverse(o => {
+        if (o.isMesh || o.isSprite) {
+          if (o.geometry) o.geometry.dispose();
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(m => { if (m.map) m.map.dispose(); if (m) m.dispose(); });
+        }
+      });
+      objectGroup.remove(node);
+    }
+
+    function addObject(partial, select) {
+      const obj = Object.assign({ rotY: 0, props: {} }, partial);
+      if (!obj.id) {
+        const pfx = obj.type === 'prefab' ? 'p' : obj.type === 'door' ? 'd' : obj.type === 'npc' ? 'n' : 'e';
+        obj.id = newId(pfx);
+      }
+      objects.push(obj);
+      buildNode(obj);
+      refreshOutliner();
+      refreshLinks();
+      updateInfoPill();
+      if (select !== false) selectObject(obj.id);
+      scheduleAutosave();
+      return obj;
+    }
+
+    function removeObject(id) {
+      const i = objects.findIndex(o => o.id === id);
+      if (i < 0) return;
+      disposeNode(objects[i].node);
+      objects.splice(i, 1);
+      if (selectedId === id) selectObject(null);
+      refreshOutliner();
+      refreshLinks();
+      updateInfoPill();
+      scheduleAutosave();
+    }
+
+    function getObject(id) { return objects.find(o => o.id === id) || null; }
+
+    function objLabel(o) {
+      if (o.type === 'prefab') return PREFABS[o.prefab].label;
+      if (o.type === 'prop') return PROPS[o.kind].label;
+      if (o.type === 'npc') return (o.props.name || 'NPC') + ' spawn';
+      if (o.type === 'door') return '⇄ ' + (o.props.label || 'Door');
+      return o.id;
+    }
+
+    /* ---- selection ---- */
+    function selectObject(id) {
+      selectedId = id;
+      const obj = id ? getObject(id) : null;
+      setSelectionBox(obj ? obj.node : null);
+      refreshOutliner();
+      rebuildInspector();
+      updateInfoPill();
+    }
+
+    /* ---- door link visualisation ---- */
+    function refreshLinks() {
+      while (linkGroup.children.length) {
+        const c = linkGroup.children.pop();
+        c.geometry.dispose(); c.material.dispose();
+      }
+      for (const o of objects) {
+        if (o.type !== 'door' || !o.props.link) continue;
+        const t = getObject(o.props.link);
+        if (!t) continue;
+        const a = new THREE.Vector3(o.x, 0.4, o.z);
+        const b = new THREE.Vector3(t.x, 0.4, t.z);
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        mid.y = Math.min(24, a.distanceTo(b) * 0.25 + 1.5);
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
+        const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+          color: 0xd08770, dashSize: 0.8, gapSize: 0.5, transparent: true, opacity: 0.85
+        }));
+        line.computeLineDistances();
+        linkGroup.add(line);
+      }
+    }
+
+    /* =========================================================================
+       6. TOOLS & POINTER INTERACTION
+       ========================================================================= */
+
+    let tool = 'select';           // 'select' | 'paint' | 'place'
+    let snapMode = 1;
+    let brushMat = 'grass';
+    let brushRadius = 3;
+    let placeItem = 'prefab:house_1f_american';
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+
+    function setNdc(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    function rayGround(e) {
+      setNdc(e);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(groundMesh);
+      return hits.length ? hits[0].point : null;
+    }
+    function rayObject(e) {
+      setNdc(e);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(objectGroup.children, true);
+      if (!hits.length) return null;
+      let n = hits[0].object;
+      while (n && !n.userData.objectId) n = n.parent;
+      return n;
+    }
+    function snap(v) {
+      return snapMode > 0 ? Math.round(v / snapMode) * snapMode : v;
+    }
+
+    /* ---- tool buttons ---- */
+    const toolBtns = { select: toolSelect, paint: toolPaint, place: toolPlace };
+    function setTool(t) {
+      tool = t;
+      Object.entries(toolBtns).forEach(([k, b]) => b.classList.toggle('active', k === t));
+      brushGroup.classList.toggle('dimmed', t !== 'paint');
+      placeGroup.classList.toggle('dimmed', t !== 'place');
+      cursorRing.visible = false;
+      updateInfoPill();
+    }
+    toolSelect.addEventListener('click', () => setTool('select'));
+    toolPaint.addEventListener('click', () => setTool('paint'));
+    toolPlace.addEventListener('click', () => setTool('place'));
+
+    /* ---- brush palette ---- */
+    const matSwatches = document.getElementById('matSwatches');
+    MATS.forEach(m => {
+      const b = document.createElement('button');
+      b.className = 'mat-swatch' + (m.id === brushMat ? ' active' : '');
+      b.dataset.mat = m.id;
+      b.title = m.label;
+      if (m.id !== 'water') b.style.background = m.css;
+      b.addEventListener('click', () => {
+        brushMat = m.id;
+        matSwatches.querySelectorAll('.mat-swatch').forEach(s =>
+          s.classList.toggle('active', s.dataset.mat === m.id));
+        updateInfoPill();
+      });
+      matSwatches.appendChild(b);
+    });
+    brushSize.addEventListener('input', () => {
+      brushRadius = parseFloat(brushSize.value);
+      brushSizeVal.textContent = brushRadius + 'm';
+      updateCursorScale();
+    });
+
+    /* ---- place item dropdown ---- */
+    const placeItemSel = document.getElementById('placeItem');
+    function buildPlaceMenu() {
+      let html = '<optgroup label="Building prefabs">';
+      for (const key in PREFABS) html += `<option value="prefab:${key}">${PREFABS[key].label}</option>`;
+      html += '</optgroup><optgroup label="Props">';
+      for (const key in PROPS) html += `<option value="prop:${key}">${PROPS[key].label}</option>`;
+      html += '</optgroup><optgroup label="Gameplay">';
+      html += '<option value="npc">NPC Spawn Point</option>';
+      html += '<option value="door">Teleport Door</option>';
+      html += '</optgroup>';
+      placeItemSel.innerHTML = html;
+    }
+    buildPlaceMenu();
+    placeItemSel.addEventListener('change', () => { placeItem = placeItemSel.value; });
+
+    /* ---- snap & grid ---- */
+    snapSelect.addEventListener('change', () => {
+      snapMode = parseFloat(snapSelect.value);
+      updateInfoPill();
+    });
+    btnGrid.addEventListener('click', () => {
+      const on = !gridMinor.visible;
+      gridMinor.visible = gridMajor.visible = on;
+      btnGrid.classList.toggle('active', on);
+    });
+    btnResetCam.addEventListener('click', () => {
+      camera.position.copy(CAM_HOME.pos);
+      controls.target.copy(CAM_HOME.target);
+      controls.update();
+    });
+
+    /* ---- pointer state ---- */
+    let painting = false;
+    let lastPaintPt = null;
+    let dragging = null;          // { id, offset: {dx,dz}, moved }
+    let pointerOnCanvas = false;
+
+    function updateCursorScale() {
+      const s = Math.max(brushRadius, 0.8);
+      cursorRing.scale.set(s, s, 1);
+      cursorRing.geometry.dispose();
+      cursorRing.geometry = new THREE.RingGeometry(0.92, 1.0, 32);
+    }
+
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      pointerOnCanvas = true;
+      const gp = rayGround(e);
+
+      // brush cursor
+      if (gp && (tool === 'paint' || tool === 'place')) {
+        cursorRing.visible = true;
+        cursorRing.position.set(gp.x, 0.06, gp.z);
+        if (tool === 'paint') {
+          const s = Math.max(brushRadius, 0.8);
+          cursorRing.scale.set(s, s, 1);
+          cursorRing.material.color.set(MATS[MAT_INDEX[brushMat]].css);
+        } else {
+          cursorRing.scale.set(1.2, 1.2, 1);
+          cursorRing.material.color.set(0x589dd1);
+        }
+      } else {
+        cursorRing.visible = false;
+      }
+
+      // drag-move
+      if (dragging && gp) {
+        const obj = getObject(dragging.id);
+        if (obj) {
+          const nx = snap(gp.x + dragging.offset.dx);
+          const nz = snap(gp.z + dragging.offset.dz);
+          if (nx !== obj.x || nz !== obj.z) {
+            obj.x = clamp(nx, -MAP_SIZE / 2, MAP_SIZE / 2);
+            obj.z = clamp(nz, -MAP_SIZE / 2, MAP_SIZE / 2);
+            obj.node.position.set(obj.x, 0, obj.z);
+            dragging.moved = true;
+            if (selBox) selBox.update();
+            refreshLinks();
+            updateInspectorTransform(obj);
+          }
+        }
+        return;
+      }
+
+      // paint stroke
+      if (painting && gp) {
+        if (lastPaintPt) {
+          const dist = Math.hypot(gp.x - lastPaintPt.x, gp.z - lastPaintPt.z);
+          const steps = Math.max(1, Math.ceil(dist / (brushRadius * 0.5)));
+          for (let i = 1; i <= steps; i++) {
+            stampBrush(
+              lastPaintPt.x + (gp.x - lastPaintPt.x) * i / steps,
+              lastPaintPt.z + (gp.z - lastPaintPt.z) * i / steps,
+              brushMat, brushRadius);
+          }
+        } else {
+          stampBrush(gp.x, gp.z, brushMat, brushRadius);
+        }
+        lastPaintPt = { x: gp.x, z: gp.z };
+        scheduleAutosave();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const gp = rayGround(e);
+
+      if (tool === 'paint' && gp) {
+        pushUndo();
+        painting = true;
+        lastPaintPt = null;
+        renderer.domElement.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      if (tool === 'place' && gp) {
+        pushUndo();
+        placeAt(gp);
+        return;
+      }
+
+      if (tool === 'select') {
+        const node = rayObject(e);
+        if (node) {
+          const obj = getObject(node.userData.objectId);
+          selectObject(obj.id);
+          if (gp) {
+            dragging = {
+              id: obj.id,
+              offset: { dx: obj.x - gp.x, dz: obj.z - gp.z },
+              moved: false,
+              snapshot: captureState()
+            };
+            renderer.domElement.setPointerCapture(e.pointerId);
+          }
+        } else {
+          selectObject(null);
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (painting) {
+        painting = false;
+        lastPaintPt = null;
+        scheduleAutosave();
+      }
+      if (dragging) {
+        if (dragging.moved) {
+          undoStack.push(dragging.snapshot);
+          redoStack.length = 0;
+          scheduleAutosave();
+          refreshOutliner();
+        }
+        dragging = null;
+      }
+    });
+    renderer.domElement.addEventListener('pointerleave', () => {
+      cursorRing.visible = false;
+      pointerOnCanvas = false;
+    });
+
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+    function placeAt(gp) {
+      const x = clamp(snap(gp.x), -MAP_SIZE / 2, MAP_SIZE / 2);
+      const z = clamp(snap(gp.z), -MAP_SIZE / 2, MAP_SIZE / 2);
+      const [kind, key] = placeItem.split(':');
+      if (kind === 'prefab') {
+        addObject({ type: 'prefab', prefab: key, x, z });
+      } else if (kind === 'prop') {
+        const props = {};
+        if (key === 'vending') props.color = '#8f3a3a';
+        if (key === 'tree') props.color = null;
+        addObject({ type: 'prop', kind: key, x, z, props: cleanProps(props) });
+      } else if (kind === 'npc') {
+        addObject({
+          type: 'npc', x, z,
+          props: { name: 'Townsfolk ' + idCounter, color: NPC_OUTFITS[objects.length % NPC_OUTFITS.length], questGiver: false }
+        });
+      } else if (kind === 'door') {
+        addObject({
+          type: 'door', x, z,
+          props: { label: 'Door ' + idCounter, link: '', radius: 1.5, destName: 'town', spawnX: 0, spawnZ: 0, spawnRot: 0 }
+        });
+      }
+      showToast('Placed ' + (selectedId ? objLabel(getObject(selectedId)) : ''));
+    }
+    function cleanProps(p) {
+      for (const k in p) if (p[k] === null || p[k] === undefined) delete p[k];
+      return p;
+    }
+
+    /* =========================================================================
+       7. KEYBOARD
+       ========================================================================= */
+
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+
+      switch (e.key) {
+        case 'v': case 'V': setTool('select'); break;
+        case 'p': case 'P': setTool('paint'); break;
+        case 'b': case 'B': setTool('place'); break;
+        case 'Escape':
+          closeModals();
+          if (tool !== 'select') setTool('select');
+          selectObject(null);
+          break;
+        case 'Delete': case 'Backspace':
+          if (selectedId) { pushUndo(); removeObject(selectedId); showToast('Deleted'); }
+          break;
+        case '[': rotateSelected(-15); break;
+        case ']': rotateSelected(15); break;
+        case 'g': case 'G': btnGrid.click(); break;
+      }
+    });
+
+    function rotateSelected(deg) {
+      const obj = selectedId && getObject(selectedId);
+      if (!obj) return;
+      pushUndo();
+      obj.rotY = ((obj.rotY + deg * Math.PI / 180) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      obj.node.rotation.y = obj.rotY;
+      rebuildInspector();
+      scheduleAutosave();
+    }
+
+    function duplicateSelected() {
+      const obj = selectedId && getObject(selectedId);
+      if (!obj) return;
+      pushUndo();
+      const copy = JSON.parse(JSON.stringify({
+        type: obj.type, prefab: obj.prefab, kind: obj.kind,
+        x: clamp(obj.x + 2, -MAP_SIZE / 2, MAP_SIZE / 2), z: obj.z,
+        rotY: obj.rotY, scale: obj.scale, props: obj.props
+      }));
+      copy.id = undefined;
+      if (obj.type === 'door') copy.props.link = '';
+      addObject(copy);
+      showToast('Duplicated');
+    }
+
+    /* =========================================================================
+       8. OUTLINER
+       ========================================================================= */
+
+    const sceneTree = document.getElementById('sceneTree');
+    const SECTIONS = [
+      { type: 'prefab', title: 'Building Prefabs', badge: 'P', cls: '' },
+      { type: 'prop', title: 'Props', badge: 'E', cls: '' },
+      { type: 'npc', title: 'NPC Spawns', badge: 'N', cls: 'b-npc' },
+      { type: 'door', title: 'Teleport Doors', badge: 'D', cls: 'b-door' }
+    ];
+
+    function refreshOutliner() {
+      sceneTree.innerHTML = '';
+      let total = 0;
+      for (const sec of SECTIONS) {
+        const list = objects.filter(o => o.type === sec.type);
+        total += list.length;
+        const head = document.createElement('div');
+        head.className = 'tree-section';
+        head.innerHTML = `<span>${sec.title}</span><span>${list.length}</span>`;
+        sceneTree.appendChild(head);
+        if (!list.length) {
+          const emp = document.createElement('div');
+          emp.className = 'tree-empty';
+          emp.textContent = '— empty —';
+          sceneTree.appendChild(emp);
+          continue;
+        }
+        for (const o of list) {
+          const item = document.createElement('div');
+          item.className = 'tree-item' + (o.id === selectedId ? ' selected' : '');
+          const badge = document.createElement('span');
+          badge.className = 'node-badge ' + sec.cls;
+          badge.textContent = sec.badge;
+          const name = document.createElement('span');
+          name.className = 'tree-name';
+          name.textContent = objLabel(o);
+          item.append(badge, name);
+          item.title = o.id;
+          item.addEventListener('click', () => selectObject(o.id));
+          sceneTree.appendChild(item);
+        }
+      }
+      document.getElementById('outlinerCount').textContent = total + ' objects';
+    }
+
+    /* =========================================================================
+       9. INSPECTOR
+       ========================================================================= */
+
+    const inspectorContent = document.getElementById('inspectorContent');
+
+    function createSection(title, isOpen) {
+      const sec = document.createElement('div');
+      sec.className = 'prop-section' + (isOpen ? ' open' : '');
+      const hdr = document.createElement('div');
+      hdr.className = 'prop-section-header';
+      hdr.innerHTML = `<span>${title}</span><span>${isOpen ? '▾' : '▸'}</span>`;
+      hdr.addEventListener('click', () => {
+        const open = sec.classList.toggle('open');
+        hdr.lastChild.textContent = open ? '▾' : '▸';
+      });
+      const body = document.createElement('div');
+      body.className = 'prop-section-body';
+      sec.append(hdr, body);
+      inspectorContent.appendChild(sec);
+      return body;
+    }
+
+    function addNumberRow(parent, label, value, min, max, step, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const wrap = document.createElement('div');
+      wrap.className = 'prop-input-wrap';
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'prop-number';
+      inp.value = Math.round(value * 100) / 100;
+      if (min !== undefined) inp.min = min;
+      if (max !== undefined) inp.max = max;
+      inp.step = step || 0.5;
+      inp.addEventListener('change', () => onCommit(parseFloat(inp.value) || 0));
+      wrap.appendChild(inp);
+      row.append(lab, wrap);
+      parent.appendChild(row);
+      return inp;
+    }
+
+    function addSelectRow(parent, label, options, current, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const sel = document.createElement('select');
+      sel.className = 'prop-select';
+      for (const [value, text] of options) {
+        const opt = document.createElement('option');
+        opt.value = value; opt.textContent = text;
+        if (String(value) === String(current)) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => onCommit(sel.value));
+      row.append(lab, sel);
+      parent.appendChild(row);
+      return sel;
+    }
+
+    function addSliderRow(parent, label, value, min, max, step, fmt, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const wrap = document.createElement('div');
+      wrap.className = 'prop-input-wrap';
+      const sl = document.createElement('input');
+      sl.type = 'range'; sl.className = 'prop-slider';
+      sl.min = min; sl.max = max; sl.step = step; sl.value = value;
+      const ro = document.createElement('span');
+      ro.className = 'val-readout';
+      ro.textContent = fmt(value);
+      sl.addEventListener('input', () => {
+        const v = parseFloat(sl.value);
+        ro.textContent = fmt(v);
+        onCommit(v, false);
+      });
+      sl.addEventListener('change', () => onCommit(parseFloat(sl.value), true));
+      wrap.append(sl, ro);
+      row.append(lab, wrap);
+      parent.appendChild(row);
+      return sl;
+    }
+
+    function addTextRow(parent, label, value, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'prop-text';
+      inp.value = value || '';
+      inp.addEventListener('change', () => onCommit(inp.value));
+      row.append(lab, inp);
+      parent.appendChild(row);
+      return inp;
+    }
+
+    function addCheckRow(parent, label, checked, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const wrap = document.createElement('div');
+      const lbl = document.createElement('label');
+      lbl.className = 'checkbox-label';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!checked;
+      cb.addEventListener('change', () => onCommit(cb.checked));
+      lbl.append(cb, document.createTextNode(label === '' ? '' : ''));
+      wrap.appendChild(lbl);
+      row.append(lab, wrap);
+      parent.appendChild(row);
+      return cb;
+    }
+
+    function rebuildInspector() {
+      inspectorContent.innerHTML = '';
+      const obj = selectedId && getObject(selectedId);
+      if (!obj) {
+        inspectorContent.innerHTML = `
+          <div class="inspector-empty">
+            Nothing selected.<br><br>
+            <b>V</b> select — click objects, drag to move<br>
+            <b>P</b> paint — procedural ground textures<br>
+            <b>B</b> place — prefabs, props, NPC spawns &amp; teleport doors<br><br>
+            Export the scene as <b>JSON</b> and import it back at any time.
+          </div>`;
+        return;
+      }
+
+      /* --- Transform --- */
+      const tb = createSection('Transform', true);
+      addNumberRow(tb, 'X', obj.x, -MAP_SIZE / 2, MAP_SIZE / 2, snapMode || 0.5, v => {
+        pushUndo();
+        obj.x = clamp(snap(v), -MAP_SIZE / 2, MAP_SIZE / 2);
+        obj.node.position.x = obj.x;
+        if (selBox) selBox.update();
+        refreshLinks(); scheduleAutosave();
+      });
+      addNumberRow(tb, 'Z', obj.z, -MAP_SIZE / 2, MAP_SIZE / 2, snapMode || 0.5, v => {
+        pushUndo();
+        obj.z = clamp(snap(v), -MAP_SIZE / 2, MAP_SIZE / 2);
+        obj.node.position.z = obj.z;
+        if (selBox) selBox.update();
+        refreshLinks(); scheduleAutosave();
+      });
+      const rotDeg = Math.round((obj.rotY || 0) * 180 / Math.PI);
+      addSliderRow(tb, 'Rotation', ((rotDeg % 360) + 360) % 360, 0, 360, 5, v => v + '°', (v, commit) => {
+        if (commit) pushUndo();
+        obj.rotY = v * Math.PI / 180;
+        obj.node.rotation.y = obj.rotY;
+        if (commit) scheduleAutosave();
+      });
+      if (obj.type === 'prefab') {
+        addSliderRow(tb, 'Scale', obj.scale || 1, 0.5, 3, 0.05, v => v.toFixed(2) + '×', (v, commit) => {
+          if (commit) pushUndo();
+          obj.scale = v;
+          obj.node.scale.setScalar(v);
+          if (selBox) selBox.update();
+          if (commit) scheduleAutosave();
+        });
+      }
+
+      /* --- Object-specific --- */
+      if (obj.type === 'prefab') {
+        const b = createSection('Prefab', true);
+        addSelectRow(b, 'Type', Object.keys(PREFABS).map(k => [k, PREFABS[k].label]), obj.prefab, v => {
+          pushUndo();
+          obj.prefab = v;
+          disposeNode(obj.node);
+          buildNode(obj);
+          setSelectionBox(obj.node);
+          refreshOutliner(); rebuildInspector(); scheduleAutosave();
+        });
+      } else if (obj.type === 'prop') {
+        const b = createSection('Prop', true);
+        addSelectRow(b, 'Type', Object.keys(PROPS).map(k => [k, PROPS[k].label]), obj.kind, v => {
+          pushUndo();
+          obj.kind = v;
+          disposeNode(obj.node);
+          buildNode(obj);
+          setSelectionBox(obj.node);
+          refreshOutliner(); rebuildInspector(); scheduleAutosave();
+        });
+        if (obj.kind === 'vending') {
+          addColorRow(b, 'Body colour', obj.props.color || '#8f3a3a', v => { obj.props.color = v; rebuildNode(obj); });
+        } else if (obj.kind === 'bench' || obj.kind === 'trashbin' || obj.kind === 'crate' || obj.kind === 'sign') {
+          addColorRow(b, 'Colour', obj.props.color || '#8a6a48', v => { obj.props.color = v; rebuildNode(obj); });
+        }
+      } else if (obj.type === 'npc') {
+        const b = createSection('NPC Spawn', true);
+        addTextRow(b, 'Name', obj.props.name, v => { obj.props.name = v; rebuildNode(obj); refreshOutliner(); });
+        addColorRow(b, 'Outfit', obj.props.color || '#5e81ac', v => { obj.props.color = v; rebuildNode(obj); });
+        addCheckRow(b, 'Quest giver', obj.props.questGiver, v => { obj.props.questGiver = v; rebuildNode(obj); refreshOutliner(); });
+        const hint = document.createElement('div');
+        hint.className = 'modal-hint';
+        hint.textContent = 'Marks where an NPC stands when the scene loads. Quest givers show a ★ in game.';
+        b.appendChild(hint);
+      } else if (obj.type === 'door') {
+        const b = createSection('Teleport Door', true);
+        addTextRow(b, 'Label', obj.props.label, v => { obj.props.label = v; rebuildNode(obj); refreshOutliner(); });
+        addSliderRow(b, 'Trigger radius', obj.props.radius || 1.5, 0.5, 6, 0.1, v => v.toFixed(1) + 'm', (v, commit) => {
+          obj.props.radius = v;
+          if (commit) { pushUndo(); rebuildNode(obj); scheduleAutosave(); }
+          else rebuildNode(obj);
+        });
+        const otherDoors = objects.filter(o => o.type === 'door' && o.id !== obj.id);
+        const linkOpts = [['', '— free point —'], ...otherDoors.map(d => [d.id, '⇄ ' + (d.props.label || d.id)])];
+        addSelectRow(b, 'Links to', linkOpts, obj.props.link || '', v => {
+          pushUndo();
+          obj.props.link = v;
+          refreshLinks(); rebuildInspector(); scheduleAutosave();
+        });
+        const hint = document.createElement('div');
+        hint.className = 'modal-hint';
+        if (obj.props.link) {
+          const t = getObject(obj.props.link);
+          hint.textContent = t
+            ? `Teleports the player to this door's position & facing (exported as sx/sz/sr).`
+            : 'Link target missing — pick another door.';
+        } else {
+          hint.textContent = 'Free-point mode: teleport to the spawn offset below (exported as dest/sx/sz/sr).';
+        }
+        b.appendChild(hint);
+        if (!obj.props.link) {
+          addTextRow(b, 'Dest name', obj.props.destName || 'town', v => { obj.props.destName = v || 'town'; });
+          addNumberRow(b, 'Spawn X', obj.props.spawnX || 0, -MAP_SIZE / 2, MAP_SIZE / 2, 0.5, v => { obj.props.spawnX = v; });
+          addNumberRow(b, 'Spawn Z', obj.props.spawnZ || 0, -MAP_SIZE / 2, MAP_SIZE / 2, 0.5, v => { obj.props.spawnZ = v; });
+          addSliderRow(b, 'Spawn facing', Math.round((obj.props.spawnRot || 0) * 180 / Math.PI), -180, 360, 5, v => v + '°', (v) => { obj.props.spawnRot = v * Math.PI / 180; });
+        }
+      }
+
+      /* --- Actions --- */
+      const ab = createSection('Actions', true);
+      const btnRow = document.createElement('div');
+      btnRow.style.display = 'flex';
+      btnRow.style.gap = '6px';
+      const dupBtn = document.createElement('button');
+      dupBtn.className = 'btn';
+      dupBtn.textContent = 'Duplicate (Ctrl+D)';
+      dupBtn.addEventListener('click', duplicateSelected);
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => { pushUndo(); removeObject(obj.id); showToast('Deleted'); });
+      btnRow.append(dupBtn, delBtn);
+      ab.appendChild(btnRow);
+      const idNote = document.createElement('div');
+      idNote.className = 'modal-hint';
+      idNote.innerHTML = `id: <code>${obj.id}</code>`;
+      ab.appendChild(idNote);
+    }
+
+    function addColorRow(parent, label, value, onCommit) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      const lab = document.createElement('span');
+      lab.className = 'prop-label';
+      lab.textContent = label;
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.className = 'prop-color';
+      inp.value = value;
+      inp.addEventListener('input', () => onCommit(inp.value));
+      inp.addEventListener('change', () => { pushUndo(); onCommit(inp.value); scheduleAutosave(); });
+      row.append(lab, inp);
+      parent.appendChild(row);
+    }
+
+    function rebuildNode(obj) {
+      disposeNode(obj.node);
+      buildNode(obj);
+      setSelectionBox(obj.node);
+      refreshLinks();
+    }
+
+    function updateInspectorTransform(obj) {
+      // live-drag: keep inspector numbers in sync without a full rebuild
+      const nums = inspectorContent.querySelectorAll('input.prop-number');
+      if (nums.length >= 2 && document.activeElement !== nums[0] && document.activeElement !== nums[1]) {
+        nums[0].value = Math.round(obj.x * 100) / 100;
+        nums[1].value = Math.round(obj.z * 100) / 100;
+      }
+    }
+
+    /* =========================================================================
+       10. UNDO / REDO
+       ========================================================================= */
+
+    const undoStack = [];
+    const redoStack = [];
+    const UNDO_CAP = 40;
+
+    function captureState() {
+      return {
+        objects: objects.map(o => ({
+          id: o.id, type: o.type, prefab: o.prefab, kind: o.kind,
+          x: o.x, z: o.z, rotY: o.rotY, scale: o.scale,
+          props: JSON.parse(JSON.stringify(o.props || {}))
+        })),
+        groundRle: encodeGround(),
+        idCounter
+      };
+    }
+
+    function pushUndo() {
+      undoStack.push(captureState());
+      if (undoStack.length > UNDO_CAP) undoStack.shift();
+      redoStack.length = 0;
+    }
+
+    function restoreState(state) {
+      // remove all object nodes
+      for (const o of objects) disposeNode(o.node);
+      objects = [];
+      selectObject(null);
+      for (const rec of state.objects) {
+        const obj = Object.assign({ props: {} }, JSON.parse(JSON.stringify(rec)));
+        objects.push(obj);
+        buildNode(obj);
+      }
+      idCounter = Math.max(idCounter, state.idCounter || 1);
+      groundIdx = 0;
+      decodeGround(state.groundRle);
+      refreshOutliner();
+      refreshLinks();
+      updateInfoPill();
+      scheduleAutosave();
+    }
+
+    function undo() {
+      if (!undoStack.length) { showToast('Nothing to undo'); return; }
+      redoStack.push(captureState());
+      restoreState(undoStack.pop());
+      showToast('Undo');
+    }
+    function redo() {
+      if (!redoStack.length) { showToast('Nothing to redo'); return; }
+      undoStack.push(captureState());
+      restoreState(redoStack.pop());
+      showToast('Redo');
+    }
+    btnUndo.addEventListener('click', undo);
+    btnRedo.addEventListener('click', redo);
+
+    /* =========================================================================
+       11. EXPORT / IMPORT / SAVE / LOAD  (kissa-map JSON)
+       ========================================================================= */
+
+    function mapToJSON(pretty) {
+      const doc = {
+        format: 'kissa-map',
+        version: 1,
+        meta: {
+          name: 'Yamabuki-cho',
+          generator: 'kissa-map-editor',
+          exportedAt: new Date().toISOString(),
+          gridSize: MAP_SIZE,
+          snap: snapMode
+        },
+        ground: {
+          cell: CELL,
+          cols: COLS,
+          rows: ROWS,
+          default: 'grass',
+          rle: encodeGround()
+        },
+        objects: objects.map(o => {
+          const rec = {
+            id: o.id, type: o.type,
+            x: round2(o.x), z: round2(o.z), rotY: round3(o.rotY || 0)
+          };
+          if (o.type === 'prefab') rec.prefab = o.prefab;
+          if (o.type === 'prop') rec.kind = o.kind;
+          if (o.scale && o.scale !== 1) rec.scale = o.scale;
+          if (o.props && Object.keys(o.props).length) rec.props = JSON.parse(JSON.stringify(o.props));
+          return rec;
+        }),
+        /* Game-ready door triggers, matching World.doors in index.html:
+           linked doors resolve to the target's transform; free doors use
+           their spawn offset. */
+        doors: objects.filter(o => o.type === 'door').map(o => {
+          const link = o.props.link ? getObject(o.props.link) : null;
+          return {
+            x: round2(o.x), z: round2(o.z),
+            r: round2(o.props.radius || 1.5),
+            label: o.props.label || 'Door',
+            dest: link ? link.id : (o.props.destName || 'town'),
+            sx: round2(link ? link.x : (o.props.spawnX || 0)),
+            sz: round2(link ? link.z : (o.props.spawnZ || 0)),
+            sr: round3(link ? (link.rotY || 0) : (o.props.spawnRot || 0))
+          };
+        })
+      };
+      return pretty ? JSON.stringify(doc, null, 2) : JSON.stringify(doc);
+    }
+    function round2(v) { return Math.round(v * 100) / 100; }
+    function round3(v) { return Math.round(v * 1000) / 1000; }
+
+    function jsonToMap(doc) {
+      if (!doc || doc.format !== 'kissa-map') {
+        throw new Error('Not a kissa-map document (missing "format": "kissa-map")');
+      }
+      // objects
+      for (const o of objects) disposeNode(o.node);
+      objects = [];
+      selectObject(null);
+      idCounter = 1;
+      for (const rec of (doc.objects || [])) {
+        const obj = {
+          id: rec.id || undefined,
+          type: rec.type,
+          prefab: rec.prefab,
+          kind: rec.kind,
+          x: clamp(rec.x || 0, -MAP_SIZE / 2, MAP_SIZE / 2),
+          z: clamp(rec.z || 0, -MAP_SIZE / 2, MAP_SIZE / 2),
+          rotY: rec.rotY || 0,
+          scale: rec.scale || 1,
+          props: rec.props ? JSON.parse(JSON.stringify(rec.props)) : {}
+        };
+        if (obj.type === 'prefab' && !PREFABS[obj.prefab]) obj.prefab = 'house_1f_american';
+        if (obj.type === 'prop' && !PROPS[obj.kind]) obj.type = null;
+        if (!obj.type) continue;
+        if (!obj.id) obj.id = newId(obj.type[0]);
+        else {
+          const num = parseInt(String(obj.id).replace(/^\D+/, ''), 10);
+          if (!isNaN(num)) idCounter = Math.max(idCounter, num + 1);
+        }
+        objects.push(obj);
+        buildNode(obj);
+      }
+      // ground
+      groundIdx = 0;
+      if (doc.ground && doc.ground.rle) {
+        cells.fill(MAT_INDEX[doc.ground.default] || 0);
+        decodeGround(doc.ground.rle);
+      } else {
+        clearCells('grass');
+      }
+      refreshOutliner();
+      refreshLinks();
+      updateInfoPill();
+      scheduleAutosave();
+    }
+
+    /* ---- export modal ---- */
+    const exportModal = document.getElementById('exportModal');
+    const importModal = document.getElementById('importModal');
+    function closeModals() {
+      exportModal.classList.remove('open');
+      importModal.classList.remove('open');
+    }
+    btnOpenExport.addEventListener('click', () => {
+      document.getElementById('exportCodeArea').value = mapToJSON(true);
+      exportModal.classList.add('open');
+    });
+    btnCloseExport.addEventListener('click', closeModals);
+    btnOpenImport.addEventListener('click', () => {
+      document.getElementById('importJsonArea').value = '';
+      importModal.classList.add('open');
+    });
+    btnCloseImport.addEventListener('click', closeModals);
+    [exportModal, importModal].forEach(m => m.addEventListener('click', (e) => {
+      if (e.target === m) closeModals();
+    }));
+
+    btnCopyJson.addEventListener('click', () => {
+      const area = document.getElementById('exportCodeArea');
+      area.select();
+      const done = () => showToast('JSON copied to clipboard');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(area.value).then(done, () => { document.execCommand('copy'); done(); });
+      } else {
+        document.execCommand('copy'); done();
+      }
+    });
+
+    btnDownloadJson.addEventListener('click', () => {
+      const blob = new Blob([mapToJSON(true)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (document.getElementById('exportCodeArea').value.length ? 'yamabuki-cho' : 'yamabuki-cho') + '-map.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      showToast('Downloaded map JSON');
+    });
+
+    btnApplyImport.addEventListener('click', () => {
+      try {
+        const txt = document.getElementById('importJsonArea').value.trim();
+        if (!txt) { showToast('Paste JSON first'); return; }
+        pushUndo();
+        jsonToMap(JSON.parse(txt));
+        closeModals();
+        showToast('Map imported — ' + objects.length + ' objects');
+      } catch (err) {
+        showToast('Import failed: ' + err.message);
+      }
+    });
+
+    btnPickFile.addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', () => {
+      const f = importFileInput.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('importJsonArea').value = String(reader.result);
+        showToast('File loaded — press "Load Map"');
+      };
+      reader.readAsText(f);
+      importFileInput.value = '';
+    });
+
+    /* ---- New / Save / Load (localStorage) ---- */
+    btnNew.addEventListener('click', () => {
+      pushUndo();
+      jsonToMap({ format: 'kissa-map', version: 1, ground: { rle: null, default: 'grass' }, objects: [] });
+      showToast('New empty map (Ctrl+Z to undo)');
+    });
+
+    let autosaveTimer = null;
+    function scheduleAutosave() {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = setTimeout(() => {
+        try { localStorage.setItem(LS_KEY, mapToJSON(false)); } catch (e) { /* quota */ }
+      }, 800);
+    }
+
+    btnSave.addEventListener('click', () => {
+      try {
+        localStorage.setItem(LS_KEY, mapToJSON(false));
+        showToast('Saved to browser storage');
+      } catch (e) {
+        showToast('Save failed: ' + e.message);
+      }
+    });
+    btnLoad.addEventListener('click', () => {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) { showToast('No saved map found'); return; }
+      try {
+        pushUndo();
+        jsonToMap(JSON.parse(raw));
+        showToast('Saved map loaded');
+      } catch (err) {
+        showToast('Load failed: ' + err.message);
+      }
+    });
+
+    /* =========================================================================
+       12. INFO PILL, TOAST, ANIMATE LOOP, BOOT
+       ========================================================================= */
+
+    const vpInfo = document.getElementById('vpInfo');
+    function updateInfoPill() {
+      const toolName = { select: 'Select', paint: 'Paint · ' + brushMat, place: 'Place' }[tool];
+      const sel = selectedId ? ' | sel: ' + selectedId : '';
+      vpInfo.textContent = `${toolName} | snap ${snapMode > 0 ? snapMode + 'm' : 'off'} | ${objects.length} objects${sel}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    const clock = new THREE.Clock();
+    let waterTimer = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.elapsedTime;
+
+      controls.update();
+
+      // animated water (~7 fps cycle)
+      waterTimer += dt;
+      if (waterTimer > 0.14) { waterTimer = 0; tickWater(); }
+
+      // portal pulse + brush-cursor idle spin
+      for (const o of objects) {
+        if (o.type !== 'door' || !o.node) continue;
+        o.node.traverse(n => {
+          if (n.userData.isPortal) {
+            n.material.opacity = 0.32 + 0.16 * Math.sin(t * 2.4 + o.x * 0.7);
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function boot() {
+      resizeViewport();
+      refreshOutliner();
+      updateInfoPill();
+      setTool('select');
+      animate();
+
+      // Restore the autosaved scene if present, else seed a small demo area
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        try {
+          jsonToMap(JSON.parse(raw));
+          showToast('Restored autosaved scene');
+          return;
+        } catch (e) { /* fall through to demo */ }
+      }
+      seedDemoScene();
+    }
+
+    /* A tiny starter layout so the editor never opens empty: two roads
+       crossing, a river with animated water, a couple of houses, props,
+       an NPC spawn and a pair of linked teleport doors. */
+    function seedDemoScene() {
+      // river: a diagonal band of water
+      for (let cz = 0; cz < ROWS; cz++) {
+        for (let cx = 0; cx < COLS; cx++) {
+          const wx = cx - COLS / 2 + 0.5, wz = cz - ROWS / 2 + 0.5;
+          const d = Math.abs(wx - (wz * 0.6 + 34));
+          if (d < 3.2) paintCell(cx, cz, 'water');
+          else if (d < 4.6) paintCell(cx, cz, 'sand');
+        }
+      }
+      // roads
+      for (let i = -MAP_SIZE / 2; i < MAP_SIZE / 2; i++) {
+        for (let w = -3; w <= 3; w++) {
+          paintCell(...rev(worldToCell(i, -8 + w)), 'road');
+          paintCell(...rev(worldToCell(-12 + w, i)), 'road');
+        }
+      }
+      function rev(p) { return [p.cx, p.cz]; }
+      // sidewalks along the east-west road
+      for (let i = -MAP_SIZE / 2; i < MAP_SIZE / 2; i++) {
+        paintCell(...rev(worldToCell(i, -12)), 'sidewalk');
+        paintCell(...rev(worldToCell(i, -4)), 'sidewalk');
+      }
+
+      addObject({ type: 'prefab', prefab: 'house_1f_american', x: -22, z: -20, rotY: 0 }, false);
+      addObject({ type: 'prefab', prefab: 'house_2f_japanese', x: -4, z: -22, rotY: Math.PI }, false);
+      addObject({ type: 'prefab', prefab: 'shop_mart', x: 14, z: 6, rotY: -Math.PI / 2 }, false);
+      addObject({ type: 'prop', kind: 'vending', x: 9.5, z: 6, rotY: -Math.PI / 2, props: { color: '#8f3a3a' } }, false);
+      addObject({ type: 'prop', kind: 'bench', x: -16, z: -13.5, rotY: Math.PI, props: {} }, false);
+      addObject({ type: 'prop', kind: 'streetlamp', x: -8, z: -13, rotY: 0, props: {} }, false);
+      addObject({ type: 'prop', kind: 'tree', x: -28, z: -14, rotY: 0, props: {} }, false);
+      addObject({ type: 'prop', kind: 'tree', x: 24, z: -16, rotY: 1.2, props: {} }, false);
+      const npc = addObject({ type: 'npc', x: -10, z: -10, rotY: 0, props: { name: 'Keiko', color: '#bf616a', questGiver: true } }, false);
+      const d1 = addObject({ type: 'door', x: -18, z: 4, rotY: 0, props: { label: 'Shrine Gate', link: '', radius: 1.5, destName: 'shrine', spawnX: 40, spawnZ: 30, spawnRot: 3.14 } }, false);
+      const d2 = addObject({ type: 'door', x: 30, z: 24, rotY: -1.05, props: { label: 'Town Square', link: d1.id, radius: 1.5 } }, false);
+      refreshLinks();
+      selectObject(null);
+      scheduleAutosave();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
