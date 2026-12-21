@@ -3372,7 +3372,7 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
    shift is released. Same flat-colored box/cylinder construction as the
    parked bikes around town, scaled to a child's ride. */
 // Speed hierarchy: walk 4.0 < sprint 5.0 < bike cruise 10.0 < high gear 15.0.
-// Gear: 'base' tops at 10.0 (0.5 s to stop); two clean seconds of straight-line
+// Gear: 'base' tops at 10.0 (0.5 s to stop); one clean second of straight-line
 // riding wind into 'high' — 15.0 top and a full second to stop. Once engaged it
 // stays on until the rider turns too fast (accumulated steering load).
 const BIKE_GEAR_HIGH = 15.0;
@@ -3381,7 +3381,7 @@ const BIKE_GEAR_HIGH = 15.0;
 const WALK_SPEED = 4.0;
 const SPRINT_SPEED = WALK_SPEED * 1.25;
 const BIKE_GEAR_STEER_LOAD = 1.25; // ~1.25 s of hard steering drops it; little corrections bleed off
-const Bike = { mesh: null, wheels: [], crank: null, spin: 0, vel: 0, gear: 'base', straightFor: 0, steerLoad: 0 };
+const Bike = { mesh: null, wheels: [], crank: null, spin: 0, vel: 0, gear: 'base', straightFor: 0, steerLoad: 0, crash: null };
 
 /* ---------- Tire smoke: a small particle pool for skids ----------
    Same THREE.Points style as the bath steam / river foam. Puffs are
@@ -3517,6 +3517,10 @@ function mountBike() {
   Bike.gear = 'base';
   Bike.straightFor = 0;
   Bike.steerLoad = 0;
+  Bike.crash = null;
+  // a bike that wiped out keeps its tumbled rotation on the mesh — reset it,
+  // otherwise the next mount summons a lying-on-its-side bicycle
+  Bike.mesh.rotation.set(0, Player.facing, 0);
   Player.mesh.userData.helmet.visible = true; // heads protected on the ride
   // spawn: the bike (and its smoke pool) only live in the scene graph while ridden
   if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
@@ -3526,6 +3530,7 @@ function mountBike() {
 function dismountBike() {
   Player.onBike = false;
   Bike.vel = 0;
+  Bike.crash = null;
   Player.mesh.userData.helmet.visible = false; // bare head back outdoors
   // despawn: pull the bike and its smoke out of the scene graph
   if (Bike.mesh && Bike.mesh.parent) Bike.mesh.parent.remove(Bike.mesh);
@@ -3533,6 +3538,43 @@ function dismountBike() {
   const { arms, legs } = Player.mesh.userData.limbs;
   arms[0].rotation.x = arms[1].rotation.x = 0;
   legs[0].rotation.x = legs[1].rotation.x = 0;
+}
+
+/* ---------- wipeout: ragdoll over sprint speed ----------
+   Clip anything (wall, tree, NPC) while the bike carries more speed than a
+   sprint and the rider goes over the bars: rider and bike tumble on their
+   own decaying momentum for a beat, then the bike despawns and the player
+   stands back up. */
+function startCrash() {
+  const v = Math.abs(Bike.vel);
+  const fx = Math.sin(Player.facing), fz = Math.cos(Player.facing);
+  const side = Math.random() < 0.5 ? -1 : 1;
+  Bike.crash = {
+    t: 0, dur: 1.15,
+    px: fx * v * 0.75, pz: fz * v * 0.75,   // rider slide
+    twist: side * 1.6,
+    bikePos: { x: Bike.mesh.position.x, z: Bike.mesh.position.z },
+    bx: fx * v * 0.5, bz: fz * v * 0.5,     // bike flies on a bit less
+    bikeYaw: Player.facing + side * 0.6,
+    bikeSpin: side * 7.0,                    // cartwheel direction
+  };
+  Bike.vel = 0;
+  // smoke burst at the impact point
+  const p = Player.mesh.position;
+  for (let i = 0; i < 6; i++) {
+    BikeSmoke.emit(p.x + (Math.random() - 0.5) * 0.8, Player.baseY + 0.25,
+      p.z + (Math.random() - 0.5) * 0.8,
+      Math.random() - 0.5, Math.random() - 0.5, 0.3);
+  }
+  UI.toast('WIPEOUT! That hurt.', '');
+}
+
+function endCrash() {
+  Bike.crash = null;
+  dismountBike(); // the bike despawns with the wipeout; the rider stands up
+  Player.mesh.rotation.set(0, Player.facing, 0);
+  Bike.mesh.rotation.set(0, Player.facing, 0);
+  Player.speed = 0;
 }
 
 const Player = {
@@ -3937,8 +3979,11 @@ function updateCamera(dt, outdoor) {
   camera.lookAt(Cam.look);
 }
 
-/* ---------- AABB collision resolution ---------- */
+/* ---------- AABB collision resolution ----------
+   Returns true when the position was actually corrected this call, so
+   callers can tell a scrape from a free ride. */
 function resolveCollisions(scene, pos, radius) {
+  let hit = false;
   const cols = scene.userData.colliders || [];
   for (const c of cols) {
     // y-aware colliders (e.g. balcony railings) only block at their height
@@ -3956,6 +4001,7 @@ function resolveCollisions(scene, pos, radius) {
         else lz = lz >= 0 ? ez : -ez;
         pos.x = c.ox + lx * c.cos + lz * c.sin;
         pos.z = c.oz - lx * c.sin + lz * c.cos;
+        hit = true;
       }
       continue;
     }
@@ -3969,6 +4015,7 @@ function resolveCollisions(scene, pos, radius) {
       else if (m === dx2) pos.x = x2;
       else if (m === dz1) pos.z = z1;
       else pos.z = z2;
+      hit = true;
     }
   }
   // NPC circle obstacles
@@ -3981,8 +4028,10 @@ function resolveCollisions(scene, pos, radius) {
       const d = Math.sqrt(d2);
       pos.x = n.x + (dx / d) * minD;
       pos.z = n.z + (dz / d) * minD;
+      hit = true;
     }
   }
+  return hit;
 }
 
 /* ---------- Scene Manager ---------- */
@@ -3996,6 +4045,11 @@ function switchScene(name, sx, sz, sr, sy) {
   currentScene = target.scene;
   // the bike is an outdoor toy: stepping inside forces the rider off
   if (Player.onBike && !target.outdoor) dismountBike();
+  // a wipeout in progress does not follow you across scenes
+  if (Bike.crash) {
+    Bike.crash = null;
+    if (Bike.mesh) Bike.mesh.rotation.set(0, Player.facing, 0);
+  }
   // re-parent the player mesh into the target scene (Three.js objects
   // can only live in one scene graph at a time)
   target.scene.add(Player.mesh);
@@ -4051,18 +4105,32 @@ function updatePlayer(dt) {
   const upperM = Player.mesh.userData.upper;
   upperM.rotation.x += (leanTarget - upperM.rotation.x) * Math.min(1, dt * 6);
 
-  if (Player.onBike) {
+  if (Bike.crash) {
+    // WIPEOUT ragdoll: rider and bike slide on their own decaying momentum
+    // while the animation section below tumbles them
+    const c = Bike.crash;
+    c.t += dt;
+    const dec = Math.max(0, 1 - 3.4 * dt);
+    c.px *= dec; c.pz *= dec;
+    Player.mesh.position.x += c.px * dt;
+    Player.mesh.position.z += c.pz * dt;
+    c.bx *= dec; c.bz *= dec;
+    c.bikePos.x += c.bx * dt;
+    c.bikePos.z += c.bz * dt;
+    Player.speed = Math.hypot(c.px, c.pz);
+    if (c.t >= c.dur) endCrash();
+  } else if (Player.onBike) {
     // TANK CONTROLS + momentum: A/D swing the heading; W winds the speed
     // up gradually, S brakes (then reverses); let off and the bike SLIDES
     // to a stop, puffing tire smoke while it skids. On foot the normal
     // camera-relative scheme below applies instead.
     if (hasInput) Player.facing += -ix * 2.5 * dt; // A steers left, D steers right
-    // high gear: two clean seconds of straight-line riding wind the bike into
+    // high gear: one clean second of straight-line riding wind the bike into
     // a taller ratio; once engaged it REMAINS until the rider turns too fast
     if (Bike.gear !== 'high') {
       if (ix === 0 && Bike.vel > 0.5) {
         Bike.straightFor += dt;
-        if (Bike.straightFor >= 2) Bike.gear = 'high';
+        if (Bike.straightFor >= 1) Bike.gear = 'high';
       } else {
         Bike.straightFor = 0;
       }
@@ -4121,11 +4189,32 @@ function updatePlayer(dt) {
   }
 
   // collisions
-  resolveCollisions(scene, Player.mesh.position, Player.radius);
+  const hit = resolveCollisions(scene, Player.mesh.position, Player.radius);
+  // clipping anything at over sprint speed ends in a ragdoll wipeout
+  if (hit && Player.onBike && !Bike.crash && Math.abs(Bike.vel) > SPRINT_SPEED) startCrash();
 
   // limb-swing animation tied to velocity
   const m = Player.mesh;
-  if (Player.onBike) {
+  if (Bike.crash) {
+    const c = Bike.crash;
+    const t = c.t / c.dur;
+    // rider tumbles: face-plant over the bars with a hop and a twist, limbs
+    // flailing, then eases back to standing over the last stretch
+    const up = t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
+    m.rotation.x = 1.35 * Math.min(1, c.t * 3.0) * up;
+    m.rotation.z = Math.sin(c.t * 10) * 0.3 * (1 - t);
+    m.rotation.y = Player.facing + c.twist * c.t * (1 - up);
+    m.position.y = Player.baseY + Math.sin(Math.PI * Math.min(1, t)) * 0.45 * up;
+    const { arms, legs } = m.userData.limbs;
+    arms[0].rotation.x = -1.5 + Math.sin(c.t * 15) * 0.5;
+    arms[1].rotation.x = -1.5 + Math.cos(c.t * 14) * 0.5;
+    legs[0].rotation.x = 0.5 + Math.sin(c.t * 13) * 0.7;
+    legs[1].rotation.x = 0.5 + Math.cos(c.t * 12) * 0.7;
+    // the bike cartwheels off on its own and lands on its side
+    Bike.mesh.position.set(c.bikePos.x, Player.baseY + 0.12 + 0.3 * (1 - t), c.bikePos.z);
+    Bike.mesh.rotation.set(c.bikeSpin * c.t, c.bikeYaw, 1.5 * Math.min(1, c.t * 2.5));
+    BikeSmoke.update(dt);
+  } else if (Player.onBike) {
     // riding: legs pump the pedals around a forward base angle while the
     // arms stay locked out on the bars; wheels + cranks spin with speed
     if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh); // re-home across scene switches

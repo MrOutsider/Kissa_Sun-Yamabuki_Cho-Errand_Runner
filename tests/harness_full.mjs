@@ -248,11 +248,13 @@ T('tank controls: W drives along the heading, not the camera', () => {
 T('momentum: W accelerates gradually toward the 10.0 base cruise', () => {
   Bike.vel = 0;
   Bike.gear = 'base'; Bike.straightFor = 0;
-  Player.mesh.position.set(-12, 0, -2);
-  key('KeyW'); step(60); // ~1 s of throttle
+  // west along the clear riverside lane: long enough to wind up without
+  // clipping anything at speed (clipping at speed is a wipeout now)
+  Player.facing = -Math.PI / 2;
+  Player.mesh.position.set(-6, 0, 2);
+  key('KeyW'); step(50); // ~0.83 s of throttle, inside the 1 s gear window
   assert.ok(Player.speed > 5 && Player.speed < 10.0, 'speed=' + Player.speed);
-  step(55); // still inside the 2 s straight-line window: base cap holds
-  assert.ok(Math.abs(Player.speed - 10.0) < 1e-9, 'speed=' + Player.speed);
+  assert.strictEqual(Bike.gear, 'base');
   rel('KeyW');
 });
 T('momentum: letting off slides (coasts) instead of stopping dead', () => {
@@ -285,19 +287,23 @@ key('Space'); step(2); rel('Space'); step(2);
 T('final toggle dismounts', () => assert.strictEqual(Player.onBike, false));
 
 console.log('== bike: high gear, pedals & indoors ==');
-switchScene('town', -12, -2, 0); step(2);
+switchScene('town', -6, 2, -Math.PI / 2); step(2); // west lane, clear to the bridge
 key('Space'); step(2); rel('Space'); step(2);
 T('mounted for the gear test', () => assert.strictEqual(Player.onBike, true));
 T('fresh mount starts in base gear', () => assert.strictEqual(Bike.gear, 'base'));
-key('KeyW'); step(125); // ~2.08 s of clean straight-line throttle
-T('two seconds of straight-line riding shifts into high gear', () =>
+key('KeyW'); step(40); // ~0.67 s: not yet
+T('gear stays base for the first second of straight riding', () =>
+  assert.strictEqual(Bike.gear, 'base'));
+step(35); // now past one clean second
+T('one second of straight-line riding shifts into high gear', () =>
   assert.strictEqual(Bike.gear, 'high'));
 T('the pedals spin the other way round now', () => {
   const c0 = Bike.crank.rotation.x;
   step(5);
   assert.ok(Bike.crank.rotation.x > c0, 'crank delta=' + (Bike.crank.rotation.x - c0));
 });
-step(95); // wind up to the tall top speed
+Player.mesh.position.set(-6, 0, 2); // back to the clear lane for the top-speed run
+step(60); // wind up to the tall top speed
 T('high gear tops higher than the base cruise', () =>
   assert.ok(Bike.vel > 10.0 && Bike.vel <= 15.0, 'vel=' + Bike.vel));
 rel('KeyW');
@@ -305,9 +311,13 @@ let gearFrames = 0;
 while (Bike.vel > 0 && gearFrames < 200) { step(1); gearFrames++; }
 T('stopping from high gear takes ~1 s, not 0.5', () =>
   assert.ok(gearFrames > 40 && gearFrames <= 65, 'frames=' + gearFrames));
+Player.mesh.position.set(-6, 0, 2); // clear lane again for the re-wind-up
 key('KeyW'); step(130); // wind up in high gear again
 T('high gear remains engaged while coasting/stopped', () =>
   assert.strictEqual(Bike.gear, 'high'));
+Player.mesh.position.set(-6, 0, 2); // ...and again before the correction flicks
+rel('KeyW');
+Bike.vel = 3.0; // gentle roll: the flicks can't drift the bike into scenery
 key('KeyA'); step(6); rel('KeyA'); step(30); // little correction, then straight
 key('KeyD'); step(6); rel('KeyD'); step(30); // a second little correction
 T('little corrections here and there keep high gear', () =>
@@ -315,6 +325,10 @@ T('little corrections here and there keep high gear', () =>
 T('the rider leans forward in high gear', () =>
   assert.ok(Player.mesh.userData.upper.rotation.x > 0.2,
     'lean=' + Player.mesh.userData.upper.rotation.x));
+rel('KeyW'); step(50); // coast under wipeout speed first: a 15 m/s turn
+// would circle straight into the town and end in a ragdoll
+T('coasted below wipeout speed', () =>
+  assert.ok(Math.abs(Bike.vel) < SPRINT_SPEED, 'vel=' + Bike.vel));
 key('KeyA'); step(90); rel('KeyA'); // ~1.5 s of hard turning
 T('trying to turn a lot drops back to base gear', () =>
   assert.strictEqual(Bike.gear, 'base'));
@@ -340,7 +354,7 @@ T('...but again outdoors', () => assert.strictEqual(Player.onBike, true));
 key('Space'); step(2); rel('Space'); step(2);
 
 console.log('== bike: cannot hop off above sprint speed ==');
-switchScene('town', -12, -2, 0); step(2);
+switchScene('town', -6, 2, -Math.PI / 2); step(2); // west lane, clear to the bridge
 key('Space'); step(2); rel('Space'); step(2);
 key('KeyW'); step(120); rel('KeyW'); // wind up past the sprint speed
 T('wound up past sprint speed', () =>
@@ -348,12 +362,32 @@ T('wound up past sprint speed', () =>
 key('Space'); step(2); rel('Space'); step(2);
 T('at speed the rider cannot hop off', () =>
   assert.strictEqual(Player.onBike, true));
-key('KeyS'); step(40); rel('KeyS'); // brake hard
+key('KeyS'); step(70); rel('KeyS'); // brake hard (high gear carries more speed)
 T('braked below sprint speed', () =>
   assert.ok(Math.abs(Bike.vel) < SPRINT_SPEED, 'vel=' + Bike.vel));
 key('Space'); step(2); rel('Space'); step(2);
 T('slow enough now, the rider hops off', () =>
   assert.strictEqual(Player.onBike, false));
+
+console.log('== bike: wipeout ragdoll over sprint speed ==');
+switchScene('town', -12, -4, Math.PI); step(2); // facing the Kissa Sun wall to the north
+key('Space'); step(2); rel('Space'); step(2);
+T('mounted for the wipeout run', () => assert.strictEqual(Player.onBike, true));
+key('KeyW'); // full throttle into the cafe wall
+let wipeFrames = 0;
+while (!Bike.crash && wipeFrames < 140) { step(1); wipeFrames++; } // poll: contact frame varies
+T('clipping the wall over sprint speed crashes', () => assert.ok(Bike.crash, 'no crash'));
+step(15);
+T('the rider tumbles during the ragdoll', () =>
+  assert.ok(Math.abs(Player.mesh.rotation.x) > 0.3, 'rot=' + Player.mesh.rotation.x));
+step(90); rel('KeyW');
+T('the bike despawns out of the wipeout', () => {
+  assert.strictEqual(Bike.crash, null);
+  assert.strictEqual(Player.onBike, false);
+  assert.ok(!Bike.mesh.parent);
+});
+T('the player stands back up', () =>
+  assert.ok(Math.abs(Player.mesh.rotation.x) < 0.01 && Math.abs(Player.mesh.rotation.z) < 0.01));
 
 console.log('== collision sanity ==');
 switchScene('town', -12, -4, 0); step(2);
