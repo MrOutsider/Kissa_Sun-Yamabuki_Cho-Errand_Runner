@@ -327,11 +327,17 @@ Player.mesh.position.set(-6, 0, 2); // back to the clear lane for the top-speed 
 step(60); // wind up to the tall top speed
 T('high gear tops higher than the base cruise', () =>
   assert.ok(Bike.vel > 10.0 && Bike.vel <= 15.0, 'vel=' + Bike.vel));
+T('the rider leans forward while rolling fast', () =>
+  assert.ok(Player.mesh.userData.upper.rotation.x > 0.2,
+    'lean=' + Player.mesh.userData.upper.rotation.x));
 rel('KeyW');
 let gearFrames = 0;
 while (Bike.vel > 0 && gearFrames < 200) { step(1); gearFrames++; }
 T('stopping from high gear takes ~1 s, not 0.5', () =>
   assert.ok(gearFrames > 40 && gearFrames <= 65, 'frames=' + gearFrames));
+T('slowing releases the crouch even while the gear stays high', () =>
+  assert.ok(Bike.gear === 'high' && Player.mesh.userData.upper.rotation.x < 0.05,
+    'gear=' + Bike.gear + ' lean=' + Player.mesh.userData.upper.rotation.x));
 Player.mesh.position.set(-6, 0, 2); // clear lane again for the re-wind-up
 key('KeyW'); step(130); // wind up in high gear again
 T('high gear remains engaged while coasting/stopped', () =>
@@ -343,8 +349,8 @@ key('KeyA'); step(6); rel('KeyA'); step(30); // little correction, then straight
 key('KeyD'); step(6); rel('KeyD'); step(30); // a second little correction
 T('little corrections here and there keep high gear', () =>
   assert.strictEqual(Bike.gear, 'high'));
-T('the rider leans forward in high gear', () =>
-  assert.ok(Player.mesh.userData.upper.rotation.x > 0.2,
+T('at a slow roll the rider sits upright despite the gear', () =>
+  assert.ok(Player.mesh.userData.upper.rotation.x < 0.05,
     'lean=' + Player.mesh.userData.upper.rotation.x));
 rel('KeyW'); step(50); // coast under wipeout speed first: a 15 m/s turn
 // would circle straight into the town and end in a ragdoll

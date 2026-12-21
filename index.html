@@ -4583,6 +4583,7 @@ const CRASH_RAGDOLL_DURATION = 3.45;    // seconds of tumbling before the rider 
 const CRASH_LAUNCH_RIDER = 1.5;         // rider slide speed multiplier at impact (2x the old 0.75)
 const CRASH_LAUNCH_BIKE = 1.0;          // bike launch multiplier at impact (2x the old 0.5)
 const HIGH_GEAR_FORWARD_LEAN = 0.38;    // rider crouch (upper-body pitch) while in high gear
+const BIKE_LEAN_MIN_SPEED = 7.0;        // rider only crouches at/above this rolling speed — slowing eases them upright
 const WALK_STEP_LENGTH = 1.2;           // metres of travel between footstep sounds
 
 /** Keyboard state -> grid input: ix and iz in {-1, 0, 1} (iz -1 = forward).
@@ -4611,10 +4612,12 @@ function handleBikeToggle(outdoor) {
   Player.bikeHeld = wantBike;
 }
 
-/** High gear winds the rider into a forward crouch; every other state
-    eases the upper body back upright. */
+/** High gear winds the rider into a forward crouch — but only while actually
+    rolling fast. Slow down or stop and the upper body eases back upright
+    (the gear itself stays engaged). Every other state eases upright too. */
 function updateUpperBodyLean(dt) {
-  const leanTarget = (Player.onBike && Bike.gear === 'high') ? HIGH_GEAR_FORWARD_LEAN : 0;
+  const leaning = Player.onBike && Bike.gear === 'high' && Bike.vel >= BIKE_LEAN_MIN_SPEED;
+  const leanTarget = leaning ? HIGH_GEAR_FORWARD_LEAN : 0;
   const upperM = Player.mesh.userData.upper;
   upperM.rotation.x += (leanTarget - upperM.rotation.x) * Math.min(1, dt * 6);
 }
