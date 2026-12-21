@@ -203,13 +203,13 @@ T('limbs return to neutral', () => {
 console.log('== sprint: shift runs 25% over the walk ==');
 switchScene('town', -12, -2, 0); step(2);
 key('KeyW'); step(6);
-T('walking speed is 3.1', () => assert.ok(Math.abs(Player.speed - 3.1) < 1e-9, 'speed=' + Player.speed));
+T('walking speed is 4.0', () => assert.ok(Math.abs(Player.speed - 4.0) < 1e-9, 'speed=' + Player.speed));
 key('ShiftLeft'); step(6);
-T('SHIFT sprints 25% faster than the walk', () =>
-  assert.ok(Math.abs(Player.speed - 3.875) < 1e-9, 'speed=' + Player.speed));
+T('SHIFT sprints 25% faster than the walk (5.0)', () =>
+  assert.ok(Math.abs(Player.speed - 5.0) < 1e-9, 'speed=' + Player.speed));
 rel('ShiftLeft'); step(6);
 T('releasing shift drops back to the walk', () =>
-  assert.ok(Math.abs(Player.speed - 3.1) < 1e-9, 'speed=' + Player.speed));
+  assert.ok(Math.abs(Player.speed - 4.0) < 1e-9, 'speed=' + Player.speed));
 rel('KeyW'); step(2);
 T('no stamina system gates any of it', () => {
   assert.strictEqual(Player.energy, undefined);
@@ -234,14 +234,14 @@ T('tank controls: W drives along the heading, not the camera', () => {
   assert.ok(p.z > -1.3, 'z=' + p.z.toFixed(2));
   assert.ok(Math.abs(p.x + 12) < 0.01, 'x drifted: ' + p.x);
 });
-T('momentum: W accelerates gradually toward the 10.5 base cruise', () => {
+T('momentum: W accelerates gradually toward the 10.0 base cruise', () => {
   Bike.vel = 0;
   Bike.gear = 'base'; Bike.straightFor = 0;
   Player.mesh.position.set(-12, 0, -2);
   key('KeyW'); step(60); // ~1 s of throttle
-  assert.ok(Player.speed > 5 && Player.speed < 10.5, 'speed=' + Player.speed);
+  assert.ok(Player.speed > 5 && Player.speed < 10.0, 'speed=' + Player.speed);
   step(55); // still inside the 2 s straight-line window: base cap holds
-  assert.ok(Math.abs(Player.speed - 10.5) < 1e-9, 'speed=' + Player.speed);
+  assert.ok(Math.abs(Player.speed - 10.0) < 1e-9, 'speed=' + Player.speed);
   rel('KeyW');
 });
 T('momentum: letting off slides (coasts) instead of stopping dead', () => {
@@ -255,7 +255,7 @@ T('skidding at speed blows tire smoke off the rear wheel', () => {
 });
 T('coasting from cruise scrubs to a stop within 0.5 s (base gear)', () => {
   Bike.gear = 'base'; Bike.straightFor = 0;
-  Bike.vel = 10.5;
+  Bike.vel = 10.0;
   let frames = 0;
   while (Bike.vel > 0 && frames < 60) { step(1); frames++; }
   assert.ok(frames <= 31, 'took ' + frames + ' frames (> 0.5 s)');
@@ -288,16 +288,20 @@ T('the pedals spin the other way round now', () => {
 });
 step(95); // wind up to the tall top speed
 T('high gear tops higher than the base cruise', () =>
-  assert.ok(Bike.vel > 10.5 && Bike.vel <= 15.75, 'vel=' + Bike.vel));
+  assert.ok(Bike.vel > 10.0 && Bike.vel <= 15.0, 'vel=' + Bike.vel));
 rel('KeyW');
 let gearFrames = 0;
 while (Bike.vel > 0 && gearFrames < 200) { step(1); gearFrames++; }
 T('stopping from high gear takes ~1 s, not 0.5', () =>
   assert.ok(gearFrames > 40 && gearFrames <= 65, 'frames=' + gearFrames));
-key('KeyW'); step(130); // back into high gear
-T('re-shifts into high gear', () => assert.strictEqual(Bike.gear, 'high'));
-key('KeyA'); step(5); rel('KeyA');
-T('steering drops the bike back to base gear', () =>
+key('KeyW'); step(130); // wind up in high gear again
+T('high gear remains engaged while coasting/stopped', () =>
+  assert.strictEqual(Bike.gear, 'high'));
+key('KeyA'); step(6); rel('KeyA'); // ~0.1 s flick
+T('a brief flick does NOT drop high gear', () =>
+  assert.strictEqual(Bike.gear, 'high'));
+key('KeyA'); step(45); rel('KeyA'); // ~0.75 s of hard turning
+T('turning too fast drops back to base gear', () =>
   assert.strictEqual(Bike.gear, 'base'));
 rel('KeyW'); step(90); // coast to a halt, then dismount
 key('Space'); step(2); rel('Space'); step(2);
