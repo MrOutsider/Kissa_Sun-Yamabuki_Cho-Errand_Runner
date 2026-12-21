@@ -271,7 +271,7 @@
 </div>
 
 <div id="town-map-modal" class="hidden">
-  <div id="map-hint">TOWN MAP — top-down view, <span style="color:#ff5050">●</span> marks you — press <b>M</b> to return &nbsp;|&nbsp; <b>TAB</b> menu</div>
+  <div id="map-hint">TOWN MAP — top-down view, the <span style="color:#ffd54a">▲</span> arrow marks you — press <b>M</b> to return &nbsp;|&nbsp; <b>TAB</b> menu</div>
 </div>
 
 <div id="menu-modal" class="hidden">
@@ -5839,7 +5839,7 @@ UI.updateStatus();
    ===================================================================== */
 
 // the map menu is a straight top-down view of the town: camera parked high
-// above the centre with north up, plus a red dot marking the player
+// above the centre with north up, plus a traffic-paint arrow marking the player
 const MAP_CAM_Y = 170; // fov 60 at this height covers ~±99 m — a little more sky
 // room than 150: the north row of rooftops clears the top edge of the frame
 const MAP_DOT_Y = 14;  // hover the marker above the rooftops so it always reads
@@ -5849,7 +5849,8 @@ UI.Map = {
   mmCanvas: document.getElementById('minimap'),
   mm: document.getElementById('minimap').getContext('2d'),
   modal: document.getElementById('town-map-modal'),
-  dot: null, // red player marker, living in the town while the map is open
+  arrow: null, // player marker, living in the town while the map is open
+  pulseT: 0,   // drives the marker's glow pulse
 
   toggleMap() {
     this.open = !this.open;
@@ -5863,46 +5864,75 @@ UI.Map = {
       const s = World.scenes.town.scene;
       this.savedBaseFog = s.userData.baseFog;
       s.userData.baseFog = 0;
-      this.showDot(true);
+      this.showArrow(true);
       AudioSynth.doorOpen();
     } else {
       this.modal.classList.add('hidden');
-      this.showDot(false);
+      this.showArrow(false);
       World.scenes.town.scene.userData.baseFog = this.savedBaseFog;
       camera.up.set(0, 1, 0); // hand the orientation back to gameplay
       AudioSynth.doorOpen();
     }
   },
 
-  // red dot (with a pale ring so it reads on any ground) over the player
-  showDot(on) {
-    if (on && !this.dot) {
+  /* Yellow traffic-paint arrow over the player, matching the minimap's
+     heading arrow: a solid yellow body sitting on a glowing outline whose
+     halo breathes while the map is up. The nose points where the player
+     faces. */
+  showArrow(on) {
+    if (on && !this.arrow) {
       const g = new THREE.Group();
-      const ring = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.8, 1.8, 0.2, 16),
-        new THREE.MeshBasicMaterial({ color: '#f4f0e4' }));
-      ring.name = 'ring'; ring.position.y = -0.08;
-      const red = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1, 1.1, 0.25, 16),
-        new THREE.MeshBasicMaterial({ color: '#ff2828' }));
-      red.name = 'dot-red';
-      g.add(ring, red);
-      this.dot = g;
+      // the minimap arrow silhouette (nose (0,-6), notch (0,2.5), tail
+      // ±4.5,5) as a flat shape; laid down, the shape's -Y becomes world
+      // +Z, so rotation.y = Player.facing aims the nose down the heading
+      const shape = new THREE.Shape();
+      shape.moveTo(0, -6); shape.lineTo(4.5, 5); shape.lineTo(0, 2.5); shape.lineTo(-4.5, 5);
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      const layer = (name, color, s, opacity, additive) => {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+          color, transparent: true, opacity, depthWrite: false,
+          blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+        m.name = name;
+        m.rotation.x = -Math.PI / 2;
+        m.scale.setScalar(s);
+        return m;
+      };
+      // stacked bottom-up: additive glow halo, crisp outline, solid body
+      const glow = layer('arrow-glow', '#ffae00', 1.65, 0.25, true);
+      const outline = layer('arrow-outline', '#ffc21e', 1.28, 0.9, false);
+      const body = layer('arrow-body', '#ffe14a', 1.0, 1.0, false);
+      glow.position.y = 0; outline.position.y = 0.04; body.position.y = 0.08;
+      g.add(glow, outline, body);
+      g.scale.setScalar(0.55); // ~6 m nose-to-tail — reads at MAP_CAM_Y height
+      this.arrow = g;
+      this.pulseT = 0;
     }
-    if (!this.dot) return;
+    if (!this.arrow) return;
     if (on) {
-      if (this.dot.parent !== World.scenes.town.scene)
-        World.scenes.town.scene.add(this.dot);
-      this.dot.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
-    } else if (this.dot.parent) {
-      this.dot.parent.remove(this.dot);
+      if (this.arrow.parent !== World.scenes.town.scene)
+        World.scenes.town.scene.add(this.arrow);
+      this.arrow.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
+      this.arrow.rotation.y = Player.facing;
+    } else if (this.arrow.parent) {
+      this.arrow.parent.remove(this.arrow);
     }
   },
 
   render(dt) {
-    // the dot tracks the player across the town while the map is up
-    if (this.dot && this.dot.parent)
-      this.dot.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
+    // the arrow tracks the player across the town while the map is up, and
+    // its traffic-paint glow pulses like wet road marking under headlights
+    if (this.arrow && this.arrow.parent) {
+      this.arrow.position.set(Player.mesh.position.x, MAP_DOT_Y, Player.mesh.position.z);
+      this.arrow.rotation.y = Player.facing;
+      this.pulseT += dt;
+      const k = 0.5 + 0.5 * Math.sin(this.pulseT * 4.2);
+      const glow = this.arrow.getObjectByName('arrow-glow');
+      const outline = this.arrow.getObjectByName('arrow-outline');
+      glow.material.opacity = 0.12 + 0.30 * k;
+      glow.scale.setScalar(1.5 + 0.3 * k);
+      outline.material.opacity = 0.55 + 0.45 * k;
+    }
   },
 
   drawMinimap() {
