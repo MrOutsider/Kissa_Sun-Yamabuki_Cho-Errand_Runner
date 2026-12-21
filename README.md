@@ -16,9 +16,11 @@ For a full list of features, see [FEATURES.md](FEATURES.md). Highlights include 
 
 ```
 index.html   the entire game (self-contained)
-packaging/   npm + Neutralino desktop-build config (npm --prefix packaging test)
+packaging/   npm + Neutralino desktop-build config for the game
+packaging-editor/ Neutralino desktop build of the map editor
+                 (node tools/build_editor_binary.mjs)
 tests/       headless test suite
-tools/       screenshot pipeline + binary builder
+tools/       screenshot pipeline + binary builders
 editors/     level / NPC / map editor pages
 models/      entity definitions
 docs/        development guide

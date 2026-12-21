@@ -3,19 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yamabuki-cho — Map Editor</title>
-  <!-- Three.js & OrbitControls via CDN -->
+  <title>Yamabuki-cho Map Editor</title>
+  <!-- Three.js & OrbitControls via CDN (patched to local files in the desktop build) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     :root {
-      --bg-darkest: #181b21;
+      --bg-darkest: #14171c;
+      --bg-deep: #181b21;
       --bg-panel: #1d2129;
       --bg-control: #252a34;
       --bg-hover: #2f3643;
       --border: #323846;
-      --accent: #478cbf; /* Godot Blue */
+      --border-soft: #262c37;
+      --accent: #478cbf;
       --accent-hover: #589dd1;
+      --accent-glow: rgba(71, 140, 191, 0.35);
+      --green: #a3be8c;
+      --orange: #d08770;
+      --yellow: #ebcb8b;
+      --red: #bf616a;
       --text-main: #d8dee9;
       --text-muted: #8b94a5;
       --text-bright: #ffffff;
@@ -34,106 +41,182 @@
       font-size: 12px;
     }
 
-    /* App Shell Layout */
     .editor-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
 
-    /* Top Compact Toolbar */
+    /* ===== Menu bar (row 1) ===== */
+    .menubar {
+      height: 30px; background: linear-gradient(180deg, #232833, #1d2129);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 2px;
+      padding: 0 8px; flex-shrink: 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 7px;
+      font-weight: 700; font-size: 12px; color: var(--text-bright);
+      padding-right: 10px; margin-right: 6px;
+      border-right: 1px solid var(--border);
+      white-space: nowrap; letter-spacing: 0.02em;
+    }
+    .brand-dot {
+      width: 9px; height: 9px; border-radius: 2px;
+      background: linear-gradient(135deg, var(--accent-hover), #2e6f9e);
+      box-shadow: 0 0 6px var(--accent-glow);
+    }
+    .brand small { color: var(--text-muted); font-weight: 500; font-size: 10px; }
+
+    .menu { position: relative; }
+    .menu-btn {
+      background: transparent; border: 1px solid transparent; border-radius: var(--radius);
+      color: var(--text-main); font-family: inherit; font-size: 11.5px;
+      padding: 4px 9px; cursor: pointer;
+    }
+    .menu-btn:hover, .menu.open .menu-btn { background: var(--bg-hover); color: var(--text-bright); }
+    .menu.open .menu-btn { border-color: var(--border); }
+    .menu-drop {
+      display: none; position: absolute; top: calc(100% + 3px); left: 0;
+      min-width: 230px; background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      z-index: 300; padding: 4px;
+    }
+    .menu.open .menu-drop { display: block; }
+    .menu-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 5px 9px; border-radius: var(--radius);
+      cursor: pointer; color: var(--text-main); font-size: 11.5px; white-space: nowrap;
+    }
+    .menu-item:hover { background: var(--accent); color: var(--text-bright); }
+    .menu-item .mi-key { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+    .menu-item:hover .mi-key { color: rgba(255, 255, 255, 0.8); }
+    .menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+    .menu-item .mi-check { color: var(--green); width: 12px; display: inline-block; }
+
+    .menubar-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+    .save-state {
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    .save-dot.dirty { background: var(--yellow); }
+
+    /* ===== Tool ribbon (row 2) ===== */
     .toolbar {
-      height: 36px; background: var(--bg-panel);
+      height: 38px; background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
       display: flex; align-items: center;
-      padding: 0 8px; gap: 6px;
+      padding: 0 8px; gap: 7px;
       flex-shrink: 0; overflow-x: auto; overflow-y: hidden;
     }
     .toolbar::-webkit-scrollbar { height: 0; }
 
-    .brand {
-      display: flex; align-items: center; gap: 6px;
-      font-weight: 700; font-size: 12px; color: var(--text-bright);
-      padding-right: 10px; border-right: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .brand-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 1px; }
-
     .tb-group {
       display: flex; align-items: center; gap: 3px;
-      padding-right: 6px; border-right: 1px solid var(--border);
+      padding-right: 7px; border-right: 1px solid var(--border-soft);
       flex-shrink: 0;
     }
-    .tb-group:last-child { border-right: none; margin-left: auto; padding-right: 0; }
-    .tb-group.dimmed { opacity: 0.35; pointer-events: none; }
+    .tb-group:last-child { border-right: none; }
+    .tb-group.dimmed { opacity: 0.32; pointer-events: none; }
 
     .tb-caption {
-      font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em;
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em;
       color: var(--text-muted); margin-right: 2px; white-space: nowrap;
     }
 
     .btn {
       background: var(--bg-control); color: var(--text-main);
       border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 4px 8px; font-family: inherit; font-size: 11px; font-weight: 500;
+      padding: 4px 9px; font-family: inherit; font-size: 11px; font-weight: 500;
       cursor: pointer; white-space: nowrap;
-      transition: background 0.1s, border-color 0.1s;
+      transition: background 0.1s, border-color 0.1s, box-shadow 0.1s;
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .btn:hover { background: var(--bg-hover); color: var(--text-bright); }
-    .btn.active { background: var(--accent); border-color: var(--accent); color: var(--text-bright); }
+    .btn .kbd {
+      font-family: var(--font-mono); font-size: 9px; color: var(--text-muted);
+      border: 1px solid var(--border); border-radius: 2px; padding: 0 3px;
+      background: var(--bg-darkest);
+    }
+    .btn.active {
+      background: var(--accent); border-color: var(--accent-hover); color: var(--text-bright);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+    .btn.active .kbd { color: #dfe9f2; border-color: rgba(255,255,255,0.35); background: rgba(0,0,0,0.25); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--text-bright); font-weight: 600; }
     .btn-primary:hover { background: var(--accent-hover); }
 
-    select.tb-select {
+    select.tb-select, select.prop-select, input.prop-text, input.prop-number {
       background: var(--bg-darkest); color: var(--text-main);
       border: 1px solid var(--border); border-radius: var(--radius);
       padding: 3px 6px; font-size: 11px; font-family: inherit;
       outline: none; cursor: pointer;
     }
+    select.tb-select:focus, select.prop-select:focus,
+    input.prop-text:focus, input.prop-number:focus { border-color: var(--accent); }
 
-    /* Brush palette swatches */
     .mat-swatch {
-      width: 20px; height: 20px; border: 1px solid var(--border);
-      border-radius: 1px; cursor: pointer; padding: 0;
-      position: relative;
+      width: 22px; height: 22px; border: 1px solid var(--border);
+      border-radius: 2px; cursor: pointer; padding: 0; position: relative;
     }
-    .mat-swatch.active { outline: 1.5px solid var(--accent-hover); outline-offset: 0; border-color: var(--text-bright); }
+    .mat-swatch:hover { border-color: var(--text-muted); }
+    .mat-swatch.active { outline: 2px solid var(--accent-hover); outline-offset: 0; border-color: var(--text-bright); }
     .mat-swatch[data-mat="water"] {
       background:
         repeating-linear-gradient(0deg, rgba(255,255,255,0.25) 0 2px, transparent 2px 5px),
         #2e6f9e;
     }
 
-    input[type="range"].tb-slider {
-      width: 70px; -webkit-appearance: none; appearance: none;
+    input[type="range"].tb-slider, input[type="range"].prop-slider {
+      -webkit-appearance: none; appearance: none;
       height: 4px; background: var(--bg-darkest);
       border: 1px solid var(--border); border-radius: 1px; outline: none;
     }
-    input[type="range"].tb-slider::-webkit-slider-thumb {
+    input[type="range"].tb-slider { width: 80px; }
+    input[type="range"].tb-slider::-webkit-slider-thumb,
+    input[type="range"].prop-slider::-webkit-slider-thumb {
       -webkit-appearance: none; appearance: none;
       width: 10px; height: 14px; background: var(--accent);
       border: 1px solid var(--text-bright); border-radius: 1px; cursor: pointer;
     }
+    input[type="range"].prop-slider { flex: 1; min-width: 40px; }
 
-    /* Main Workspace (3-Column Dock) */
+    /* ===== Workspace ===== */
     .workspace { display: flex; flex: 1; min-height: 0; }
 
-    /* Left Dock: Scene / Outliner */
-    .outliner {
-      width: 210px; background: var(--bg-panel);
-      border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; flex-shrink: 0;
+    .outliner, .inspector {
+      background: var(--bg-panel);
+      display: flex; flex-direction: column;
+      flex-shrink: 0; overflow: hidden;
+      transition: width 0.12s ease;
     }
+    .outliner { width: 224px; border-right: 1px solid var(--border); }
+    .inspector { width: 292px; border-left: 1px solid var(--border); }
+    .outliner.collapsed { width: 26px; }
+    .inspector.collapsed { width: 26px; }
+    .outliner.collapsed .panel-body, .inspector.collapsed .panel-body { display: none; }
+
     .panel-header {
-      height: 26px; background: var(--bg-darkest);
+      height: 27px; background: var(--bg-deep);
       border-bottom: 1px solid var(--border);
-      padding: 0 8px; display: flex; align-items: center; justify-content: space-between;
-      font-size: 11px; font-weight: 600; color: var(--text-muted);
-      text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 0 4px 0 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10.5px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.05em;
       flex-shrink: 0;
     }
+    .panel-collapse {
+      background: transparent; border: none; color: var(--text-muted);
+      cursor: pointer; font-size: 10px; padding: 2px 4px; border-radius: 2px;
+    }
+    .panel-collapse:hover { background: var(--bg-hover); color: var(--text-bright); }
+
+    .panel-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
     .tree-view { padding: 6px 4px; overflow-y: auto; flex: 1; font-family: var(--font-mono); font-size: 11px; }
-    .tree-view::-webkit-scrollbar { width: 6px; }
-    .tree-view::-webkit-scrollbar-thumb { background: var(--border); }
+    .tree-view::-webkit-scrollbar, .inspector-scroll::-webkit-scrollbar { width: 6px; }
+    .tree-view::-webkit-scrollbar-thumb, .inspector-scroll::-webkit-scrollbar-thumb { background: var(--border); }
     .tree-section {
-      padding: 6px 6px 3px; font-size: 9px; font-weight: 700;
-      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;
+      padding: 7px 6px 3px; font-size: 9px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em;
       display: flex; justify-content: space-between;
     }
     .tree-item {
@@ -148,45 +231,55 @@
       border: 1px solid rgba(71, 140, 191, 0.5);
       color: var(--text-bright);
     }
-    .tree-empty { padding: 3px 6px; color: var(--text-muted); font-style: italic; opacity: 0.7; }
+    .tree-empty { padding: 3px 6px; color: var(--text-muted); font-style: italic; opacity: 0.65; }
     .node-badge {
       font-size: 9px; padding: 0 3px; border-radius: 1px;
       background: var(--bg-control); color: var(--accent);
       border: 1px solid var(--border); flex-shrink: 0;
     }
-    .node-badge.b-npc { color: #a3be8c; }
-    .node-badge.b-door { color: #d08770; }
+    .node-badge.b-npc { color: var(--green); }
+    .node-badge.b-door { color: var(--orange); }
     .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* Center Dock: 3D Viewport */
+    /* ===== Viewport ===== */
     .viewport-wrap { flex: 1; position: relative; background: var(--bg-darkest); overflow: hidden; min-width: 0; }
     #viewport-canvas { width: 100%; height: 100%; display: block; }
     #viewport-canvas canvas { display: block; outline: none; }
     .viewport-overlay { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; pointer-events: none; }
     .vp-pill {
       pointer-events: auto;
-      background: rgba(24, 27, 33, 0.85); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 3px 7px;
+      background: rgba(20, 23, 28, 0.88); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 3px 8px;
       font-size: 10px; font-family: var(--font-mono); color: var(--text-muted);
     }
+    .vp-pill b { color: var(--text-main); font-weight: 600; }
     .viewport-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+
+    .minimap-panel {
+      position: absolute; right: 8px; bottom: 8px;
+      background: rgba(20, 23, 28, 0.92);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 4px; z-index: 20;
+    }
+    .minimap-panel.hidden { display: none; }
+    .minimap-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--text-muted); text-transform: uppercase; padding: 1px 2px 4px;
+    }
+    #minimapCanvas { display: block; cursor: crosshair; border: 1px solid var(--border-soft); }
+
     .viewport-hint {
       position: absolute; bottom: 8px; left: 8px;
-      background: rgba(24, 27, 33, 0.85); border: 1px solid var(--border);
+      background: rgba(20, 23, 28, 0.88); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 4px 8px;
       font-size: 10px; font-family: var(--font-mono); color: var(--text-muted);
-      pointer-events: none; max-width: calc(100% - 16px);
+      pointer-events: none; max-width: calc(100% - 260px);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* Right Dock: Inspector Panel */
-    .inspector {
-      width: 280px; background: var(--bg-panel);
-      border-left: 1px solid var(--border);
-      display: flex; flex-direction: column; flex-shrink: 0;
-    }
+    /* ===== Inspector ===== */
     .inspector-scroll { flex: 1; overflow-y: auto; padding-bottom: 16px; }
-    .inspector-scroll::-webkit-scrollbar { width: 6px; }
-    .inspector-scroll::-webkit-scrollbar-thumb { background: var(--border); }
 
     .prop-section { border-bottom: 1px solid var(--border); }
     .prop-section-header {
@@ -206,28 +299,10 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .prop-input-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    input.prop-number { font-family: var(--font-mono); cursor: text; user-select: text; }
+    input.prop-text { cursor: text; user-select: text; }
 
-    select.prop-select, input.prop-text, input.prop-number {
-      width: 100%; background: var(--bg-darkest); color: var(--text-main);
-      border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 3px 5px; font-size: 11px; font-family: inherit; outline: none;
-      user-select: text;
-    }
-    select.prop-select:focus, input.prop-text:focus, input.prop-number:focus { border-color: var(--accent); }
-    input.prop-number { font-family: var(--font-mono); }
-
-    input[type="range"].prop-slider {
-      flex: 1; -webkit-appearance: none; appearance: none;
-      height: 4px; background: var(--bg-darkest);
-      border: 1px solid var(--border); border-radius: 1px; outline: none;
-      min-width: 40px;
-    }
-    input[type="range"].prop-slider::-webkit-slider-thumb {
-      -webkit-appearance: none; appearance: none;
-      width: 10px; height: 14px; background: var(--accent);
-      border: 1px solid var(--text-bright); border-radius: 1px; cursor: pointer;
-    }
-    .val-readout { font-family: var(--font-mono); font-size: 10px; color: var(--text-main); width: 40px; text-align: right; }
+    .val-readout { font-family: var(--font-mono); font-size: 10px; color: var(--text-main); width: 44px; text-align: right; }
 
     input[type="color"].prop-color {
       width: 100%; height: 22px; border: 1px solid var(--border);
@@ -237,87 +312,169 @@
     .checkbox-label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-main); font-size: 11px; }
     .checkbox-label input { accent-color: var(--accent); }
 
-    .inspector-empty { padding: 16px 12px; color: var(--text-muted); line-height: 1.5; }
+    .inspector-empty { padding: 16px 12px; color: var(--text-muted); line-height: 1.6; }
     .inspector-empty b { color: var(--text-main); }
 
-    .btn-danger { border-color: #6e3232; color: #d08770; }
+    .btn-danger { border-color: #6e3232; color: var(--orange); }
     .btn-danger:hover { background: #4a2626; color: var(--text-bright); }
 
-    /* Boxy Modal (Export / Import) */
+    /* ===== Status bar ===== */
+    .statusbar {
+      height: 24px; background: var(--bg-deep);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; flex-shrink: 0;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+    }
+    .status-cell { padding: 0 10px; border-right: 1px solid var(--border-soft); white-space: nowrap; }
+    .status-cell:first-child { padding-left: 0; }
+    .status-cell b { color: var(--text-main); font-weight: 500; }
+    .status-spacer { flex: 1; }
+    .status-cell.no-border { border-right: none; }
+
+    /* ===== Modals ===== */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(10, 12, 16, 0.72);
+      position: fixed; inset: 0; background: rgba(8, 10, 13, 0.74);
       z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
-      width: 100%; max-width: 660px; background: var(--bg-panel);
+      width: 100%; max-width: 680px; background: var(--bg-panel);
       border: 1px solid var(--border); border-radius: var(--radius);
       display: flex; flex-direction: column;
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 18px 56px rgba(0, 0, 0, 0.7);
     }
+    .modal-box.narrow { max-width: 440px; }
     .modal-header {
-      background: var(--bg-darkest); border-bottom: 1px solid var(--border);
-      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg-deep); border-bottom: 1px solid var(--border);
+      padding: 9px 12px; display: flex; align-items: center; justify-content: space-between;
       font-weight: 700; color: var(--text-bright);
     }
-    .modal-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .modal-hint { color: var(--text-muted); font-size: 11px; line-height: 1.4; }
-    .modal-hint code { color: var(--accent-hover); }
+    .modal-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+    .modal-hint { color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+    .modal-hint code { color: var(--accent-hover); font-family: var(--font-mono); }
     textarea.code-box {
-      width: 100%; height: 290px; background: var(--bg-darkest); color: #a3be8c;
+      width: 100%; height: 290px; background: var(--bg-darkest); color: var(--green);
       border: 1px solid var(--border); border-radius: var(--radius);
       padding: 10px; font-family: var(--font-mono); font-size: 11px; line-height: 1.45;
       resize: vertical; outline: none; user-select: text;
     }
     .modal-footer {
       border-top: 1px solid var(--border); padding: 8px 12px;
-      display: flex; justify-content: flex-end; gap: 6px; background: var(--bg-darkest);
+      display: flex; justify-content: flex-end; gap: 6px; background: var(--bg-deep);
     }
 
-    /* Status Toast */
+    .size-option {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+      cursor: pointer; background: var(--bg-darkest);
+    }
+    .size-option:hover { border-color: var(--accent); }
+    .size-option input { accent-color: var(--accent); }
+    .size-option .so-label { font-weight: 600; color: var(--text-bright); }
+    .size-option .so-desc { color: var(--text-muted); font-size: 10.5px; }
+
+    .help-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .help-table td { padding: 4px 6px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+    .help-table td:first-child { width: 210px; color: var(--accent-hover); font-family: var(--font-mono); font-size: 10.5px; }
+    .help-table tr:last-child td { border-bottom: none; }
+
+    /* ===== Toast ===== */
     .status-toast {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%);
       background: var(--bg-darkest); border: 1px solid var(--accent);
-      color: var(--text-bright); padding: 5px 12px; border-radius: var(--radius);
+      color: var(--text-bright); padding: 6px 14px; border-radius: var(--radius);
       font-family: var(--font-mono); font-size: 11px;
-      opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 200;
+      opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 400;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5);
     }
     .status-toast.show { opacity: 1; }
 
-    /* Mobile Fallback */
-    @media (max-width: 820px) {
-      .outliner { display: none; }
-      .workspace { flex-direction: column; }
-      .viewport-wrap { height: 48vh; }
-      .inspector { width: 100%; height: 48vh; border-left: none; border-top: 1px solid var(--border); }
+    @media (max-width: 900px) {
+      .outliner, .inspector { display: none; }
     }
   </style>
 </head>
 <body>
   <div class="editor-shell">
-    <!-- Top Compact Toolbar -->
-    <header class="toolbar">
+
+    <!-- ===== Menu bar ===== -->
+    <header class="menubar">
       <div class="brand">
         <div class="brand-dot"></div>
         <span>Yamabuki-cho Map Editor</span>
+        <small>v2</small>
       </div>
 
+      <div class="menu" id="menuFile">
+        <button class="menu-btn">File</button>
+        <div class="menu-drop">
+          <div class="menu-item" data-act="new">New Map…</div>
+          <div class="menu-item" data-act="open">Import JSON…</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-act="save">Save to Browser <span class="mi-key">Ctrl+S</span></div>
+          <div class="menu-item" data-act="load">Load from Browser</div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-act="export">Export JSON… <span class="mi-key">Ctrl+E</span></div>
+        </div>
+      </div>
+
+      <div class="menu" id="menuEdit">
+        <button class="menu-btn">Edit</button>
+        <div class="menu-drop">
+          <div class="menu-item" data-act="undo">Undo <span class="mi-key">Ctrl+Z</span></div>
+          <div class="menu-item" data-act="redo">Redo <span class="mi-key">Ctrl+Y</span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-act="duplicate">Duplicate <span class="mi-key">Ctrl+D</span></div>
+          <div class="menu-item" data-act="delete">Delete <span class="mi-key">Del</span></div>
+        </div>
+      </div>
+
+      <div class="menu" id="menuView">
+        <button class="menu-btn">View</button>
+        <div class="menu-drop">
+          <div class="menu-item" data-act="grid">Grid <span class="mi-check" data-check="grid"></span></div>
+          <div class="menu-item" data-act="minimap">Minimap <span class="mi-check" data-check="minimap"></span></div>
+          <div class="menu-item" data-act="labels">Object Labels <span class="mi-check" data-check="labels"></span></div>
+          <div class="menu-item" data-act="water">Water Animation <span class="mi-check" data-check="water"></span></div>
+          <div class="menu-sep"></div>
+          <div class="menu-item" data-act="resetcam">Reset Camera</div>
+          <div class="menu-item" data-act="frame">Frame Selected <span class="mi-key">dbl-click</span></div>
+        </div>
+      </div>
+
+      <div class="menu" id="menuHelp">
+        <button class="menu-btn">Help</button>
+        <div class="menu-drop">
+          <div class="menu-item" data-act="help">Controls &amp; Shortcuts <span class="mi-key">F1</span></div>
+          <div class="menu-item" data-act="about">About</div>
+        </div>
+      </div>
+
+      <div class="menubar-right">
+        <span class="save-state"><span class="save-dot" id="saveDot"></span><span id="saveText">saved</span></span>
+      </div>
+    </header>
+
+    <!-- ===== Tool ribbon ===== -->
+    <header class="toolbar">
       <div class="tb-group" role="group" aria-label="Tools">
-        <button class="btn active" id="toolSelect" title="Select / move objects (V)">▣ Select</button>
-        <button class="btn" id="toolPaint" title="Paint terrain textures (P)">🖌 Paint</button>
-        <button class="btn" id="toolPlace" title="Place prefabs & entities (B)">⊕ Place</button>
+        <button class="btn active" id="toolSelect" title="Select & move objects">▣ Select <span class="kbd">V</span></button>
+        <button class="btn" id="toolPaint" title="Paint terrain textures with a brush">🖌 Paint <span class="kbd">P</span></button>
+        <button class="btn" id="toolFill" title="Fill a rectangle with the brush material">▧ Fill <span class="kbd">G</span></button>
+        <button class="btn" id="toolPlace" title="Place prefabs, props, NPCs & doors">⊕ Place <span class="kbd">B</span></button>
       </div>
 
       <div class="tb-group" id="brushGroup">
         <span class="tb-caption">Brush</span>
         <div id="matSwatches" style="display:flex; gap:3px;"></div>
-        <input type="range" class="tb-slider" id="brushSize" min="1" max="14" step="0.5" value="3" title="Brush radius (m)">
+        <input type="range" class="tb-slider" id="brushSize" min="1" max="16" step="0.5" value="3" title="Brush radius (m)">
         <span class="val-readout" id="brushSizeVal">3m</span>
       </div>
 
       <div class="tb-group" id="placeGroup">
         <span class="tb-caption">Item</span>
-        <select class="tb-select" id="placeItem" style="max-width: 210px;"></select>
+        <select class="tb-select" id="placeItem" style="max-width: 220px;"></select>
       </div>
 
       <div class="tb-group">
@@ -329,68 +486,80 @@
           <option value="2">2 m</option>
           <option value="4">4 m</option>
         </select>
-        <button class="btn active" id="btnGrid" title="Toggle grid">Grid</button>
+        <button class="btn active" id="btnGrid" title="Toggle grid (menu: View)">Grid</button>
       </div>
 
       <div class="tb-group">
-        <button class="btn" id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
-        <button class="btn" id="btnRedo" title="Redo (Ctrl+Y)">↪ Redo</button>
+        <button class="btn" id="btnUndo" title="Undo (Ctrl+Z)">↩</button>
+        <button class="btn" id="btnRedo" title="Redo (Ctrl+Y)">↪</button>
       </div>
 
       <div class="tb-group">
-        <button class="btn" id="btnNew">New</button>
-        <button class="btn" id="btnSave">Save</button>
-        <button class="btn" id="btnLoad">Load</button>
         <button class="btn" id="btnOpenImport">Import JSON</button>
         <button class="btn btn-primary" id="btnOpenExport">Export JSON</button>
       </div>
     </header>
 
-    <!-- Main 3-Column Editor Workspace -->
+    <!-- ===== Workspace ===== -->
     <main class="workspace">
-      <!-- Left Dock: Scene / Outliner -->
-      <aside class="outliner">
+
+      <aside class="outliner" id="outlinerDock">
         <div class="panel-header">
           <span>Scene</span>
-          <span style="font-size:10px; opacity:0.7;" id="outlinerCount">0 objects</span>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span style="font-size:10px; font-weight:500; opacity:0.75;" id="outlinerCount">0</span>
+            <button class="panel-collapse" data-dock="outlinerDock" title="Collapse">◀</button>
+          </span>
         </div>
-        <div class="tree-view" id="sceneTree"><!-- populated by JS --></div>
+        <div class="panel-body">
+          <div class="tree-view" id="sceneTree"></div>
+        </div>
       </aside>
 
-      <!-- Center Dock: 3D Viewport -->
       <section class="viewport-wrap">
         <div id="viewport-canvas"></div>
         <div class="viewport-overlay">
-          <div class="vp-pill" id="vpInfo">Select | snap 1m</div>
+          <div class="vp-pill" id="vpInfo"><b>Select</b> | snap 1m</div>
         </div>
         <div class="viewport-controls">
-          <button class="btn" id="btnResetCam">Reset Cam</button>
+          <button class="btn" id="btnResetCam">⌂ Reset Cam</button>
         </div>
-        <div class="viewport-hint" id="vpHint">
-          LMB: tool · RMB drag: orbit · MMB drag: pan · wheel: zoom · [ ] rotate · Del delete · Ctrl+Z/Y undo/redo · Esc cancel
+
+        <div class="minimap-panel" id="minimapPanel">
+          <div class="minimap-head"><span>Minimap</span><span id="minimapSize"></span></div>
+          <canvas id="minimapCanvas" width="216" height="216"></canvas>
+        </div>
+
+        <div class="viewport-hint">
+          LMB tool · RMB orbit · MMB pan · wheel zoom · WASD fly · Q/E turn · R/F height · [ ] rotate · dbl-click frame · Ctrl+Z/Y undo
         </div>
       </section>
 
-      <!-- Right Dock: Inspector Panel -->
-      <aside class="inspector">
+      <aside class="inspector" id="inspectorDock">
         <div class="panel-header">
+          <button class="panel-collapse" data-dock="inspectorDock" title="Collapse">▶</button>
           <span>Inspector</span>
-          <span style="font-size:10px; opacity:0.7;">mapObject</span>
         </div>
-        <div class="inspector-scroll" id="inspectorContent">
-          <div class="inspector-empty">
-            Nothing selected.<br><br>
-            <b>V</b> select — click objects, drag to move<br>
-            <b>P</b> paint — procedural ground textures<br>
-            <b>B</b> place — prefabs, props, NPC spawns &amp; teleport doors<br><br>
-            Export the scene as <b>JSON</b> and import it back at any time.
-          </div>
+        <div class="panel-body">
+          <div class="inspector-scroll" id="inspectorContent"></div>
         </div>
       </aside>
     </main>
+
+    <!-- ===== Status bar ===== -->
+    <footer class="statusbar">
+      <span class="status-cell" id="stCursor">x — · z —</span>
+      <span class="status-cell" id="stTool">Select</span>
+      <span class="status-cell" id="stSel">no selection</span>
+      <span class="status-spacer"></span>
+      <span class="status-cell no-border" id="stWater">water —</span>
+      <span class="status-cell no-border" id="stObjects">objects —</span>
+      <span class="status-cell no-border" id="stMap">map —</span>
+      <span class="status-cell no-border" id="stFps">— fps</span>
+    </footer>
   </div>
 
-  <!-- Export JSON Modal -->
+  <!-- ===== Export modal ===== -->
   <div class="modal-backdrop" id="exportModal">
     <div class="modal-box">
       <div class="modal-header">
@@ -414,7 +583,7 @@
     </div>
   </div>
 
-  <!-- Import JSON Modal -->
+  <!-- ===== Import modal ===== -->
   <div class="modal-backdrop" id="importModal">
     <div class="modal-box">
       <div class="modal-header">
@@ -424,7 +593,8 @@
       <div class="modal-body">
         <div class="modal-hint">
           Paste a previously exported <code>kissa-map</code> JSON below or pick a <code>.json</code> file.
-          The current scene is replaced (Ctrl+Z can undo an import).
+          Maps of a different size (256 / 512 / 1024 m) rebuild the ground automatically.
+          Ctrl+Z can undo an import.
         </div>
         <textarea class="code-box" id="importJsonArea" placeholder='{ "format": "kissa-map", "version": 1, ... }'></textarea>
         <div style="display:flex; gap:6px;">
@@ -438,22 +608,127 @@
     </div>
   </div>
 
-  <!-- Status Toast -->
+  <!-- ===== New map modal ===== -->
+  <div class="modal-backdrop" id="newModal">
+    <div class="modal-box narrow">
+      <div class="modal-header">
+        <span>New Map</span>
+        <button class="btn" id="btnCloseNew">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">Choose the ground size. The current scene is replaced (Ctrl+Z can undo).</div>
+        <label class="size-option">
+          <input type="radio" name="newsize" value="256">
+          <span>
+            <span class="so-label">256 × 256 m</span><br>
+            <span class="so-desc">Small village block — fastest to edit</span>
+          </span>
+        </label>
+        <label class="size-option">
+          <input type="radio" name="newsize" value="512" checked>
+          <span>
+            <span class="so-label">512 × 512 m</span><br>
+            <span class="so-desc">Full town district — the Yamabuki-cho default</span>
+          </span>
+        </label>
+        <label class="size-option">
+          <input type="radio" name="newsize" value="1024">
+          <span>
+            <span class="so-label">1024 × 1024 m</span><br>
+            <span class="so-desc">Regional map — county outskirts &amp; farmland</span>
+          </span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCreateNew">Create Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Help modal ===== -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Controls &amp; Shortcuts</span>
+        <button class="btn" id="btnCloseHelp">✕</button>
+      </div>
+      <div class="modal-body">
+        <table class="help-table">
+          <tr><td>V / P / G / B</td><td>Tools: Select · Paint · Fill rectangle · Place</td></tr>
+          <tr><td>LMB</td><td>Use the active tool — click-select, drag-move, paint strokes, place items</td></tr>
+          <tr><td>RMB drag / MMB drag / wheel</td><td>Orbit / pan / zoom the camera</td></tr>
+          <tr><td>W A S D / arrows</td><td>Fly the camera (speed scales with zoom, SHIFT = ×3)</td></tr>
+          <tr><td>Q / E</td><td>Turn the camera around the look-at point</td></tr>
+          <tr><td>R / F</td><td>Raise / lower the camera</td></tr>
+          <tr><td>[ / ]</td><td>Rotate the selected object ∓15°</td></tr>
+          <tr><td>Double-click</td><td>Frame an object (viewport or outliner)</td></tr>
+          <tr><td>Minimap click</td><td>Jump the camera to that spot on the map</td></tr>
+          <tr><td>Del / Ctrl+D</td><td>Delete / duplicate the selection</td></tr>
+          <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo (objects and terrain paint)</td></tr>
+          <tr><td>Ctrl+S / Ctrl+E</td><td>Save to browser / export JSON</td></tr>
+          <tr><td>Esc / F1</td><td>Cancel tool &amp; close dialogs / this help</td></tr>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCloseHelp2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== About modal ===== -->
+  <div class="modal-backdrop" id="aboutModal">
+    <div class="modal-box narrow">
+      <div class="modal-header">
+        <span>About</span>
+        <button class="btn" id="btnCloseAbout">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          <b style="color:var(--text-bright)">Yamabuki-cho Map Editor v2</b><br><br>
+          A standalone level editor for authoring large town maps in the
+          <i>Kissa Sun: Yamabuki-cho Errand Runner</i> universe: prefab housing,
+          props, NPC spawn points, linked teleport doors and paintable
+          procedural terrain with animated water.<br><br>
+          Scenes export as <code>kissa-map</code> JSON — door links are written
+          in the game's <code>World.doors</code> trigger format, ready to drop
+          into <code>index.html</code>.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCloseAbout2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status toast -->
   <div class="status-toast" id="toast"></div>
 
   <script>
+    'use strict';
+    /* =========================================================================
+       YAMABUKI-CHO MAP EDITOR v2 — standalone large-town level editor
+       -------------------------------------------------------------------------
+       Optimisations over v1:
+       · chunked ground: the map is split into 128 m chunks, each with its own
+         canvas texture — painting only re-uploads the touched chunk(s), so
+         1024 m maps stay smooth.
+       · water animation redraws only chunks that contain water.
+       · shadow frustum follows the camera target (crisp shadows at any zoom).
+       · object labels are distance-culled; door portal refs are cached.
+       · minimap renders from the chunk canvases at a throttled rate.
+       ========================================================================= */
+
     /* =========================================================================
        1. CONSTANTS — materials, prefabs, entity kinds
        ========================================================================= */
 
-    const MAP_SIZE = 200;        // metres, square map centred on origin
-    const CELL = 1;              // paint resolution: 1 cell = 1 m
-    const COLS = MAP_SIZE / CELL;
-    const ROWS = MAP_SIZE / CELL;
-    const PX = 8;                // canvas pixels per cell
-    const LS_KEY = 'kissa_map_editor_save_v1';
+    const CELL = 1;                       // metres per paint cell
+    const CHUNK_CELLS = 128;              // cells per ground chunk side
+    const PX = 4;                         // canvas pixels per cell in chunk textures
+    const CHUNK_PX = CHUNK_CELLS * PX;    // 512 px per chunk canvas
+    const MAP_SIZES = [256, 512, 1024];
+    const LS_KEY = 'kissa_map_editor_save_v2';
 
-    /* Paintable procedural ground materials. Tiles are generated below. */
     const MATS = [
       { id: 'grass',    label: 'Grass',    css: '#4c7a45' },
       { id: 'dirt',     label: 'Dirt',     css: '#7a5f3f' },
@@ -465,7 +740,6 @@
     ];
     const MAT_INDEX = {}; MATS.forEach((m, i) => MAT_INDEX[m.id] = i);
 
-    /* Building prefabs — configs for the parametric prefab builder (§3). */
     const PREFABS = {
       house_1f_american: {
         label: 'House 1F · American',
@@ -530,7 +804,6 @@
       }
     };
 
-    /* Placeable prop entities. Builders in §3b. */
     const PROPS = {
       vending:   { label: 'Vending Machine' },
       bench:     { label: 'Bench' },
@@ -542,10 +815,8 @@
       sign:      { label: 'Signpost' }
     };
 
-    const NPC_OUTFITS = ['#bf616a', '#a3be8c', '#ebcb8b', '#5e81ac', '#b48ead', '#d08770'];
-
-    /* =========================================================================
-       2. PROCEDURAL GROUND TEXTURES (canvas tiles + paint grid)
+    const NPC_OUTFITS = ['#bf616a', '#a3be8c', '#ebcb8b', '#5e81ac', '#b48ead', '#d08770'];    /* =========================================================================
+       2. PROCEDURAL GROUND TEXTURES
        ========================================================================= */
 
     function mulberry32(seed) {
@@ -563,7 +834,6 @@
       return h;
     }
 
-    /* Render one PX×PX noise tile of a base colour. */
     function noiseTile(baseHex, amp, seed, opts) {
       opts = opts || {};
       const cv = document.createElement('canvas');
@@ -581,21 +851,19 @@
       }
       ctx.putImageData(px, 0, 0);
       if (opts.grid) {
-        // tile-edge grout lines (sidewalk / plaza read as paving slabs)
         ctx.strokeStyle = 'rgba(0,0,0,0.30)';
         ctx.lineWidth = 1;
         ctx.strokeRect(0.5, 0.5, PX - 1, PX - 1);
       }
       if (opts.speckle) {
         ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        for (let i = 0; i < 5; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
+        for (let i = 0; i < 4; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        for (let i = 0; i < 5; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
+        for (let i = 0; i < 4; i++) ctx.fillRect(Math.floor(rnd() * PX), Math.floor(rnd() * PX), 1, 1);
       }
       return cv;
     }
 
-    /* One frame of the animated water tile: horizontal wave bands. */
     function waterTile(frame) {
       const cv = document.createElement('canvas');
       cv.width = PX; cv.height = PX;
@@ -608,7 +876,6 @@
         ctx.fillStyle = `rgb(${Math.round(46 * v)}, ${Math.round(111 * v)}, ${Math.round(158 * v)})`;
         ctx.fillRect(0, y, PX, 1);
       }
-      // a few glints that drift with the frame
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       const gx = Math.floor(((frame / 8) * PX)) % PX;
       ctx.fillRect(gx, (frame * 3) % PX, 2, 1);
@@ -616,8 +883,6 @@
       return cv;
     }
 
-    /* tiles[matId][variant] — 3 noise variants per material break up repeats.
-       waterFrames[0..7] — animation cycle for water cells. */
     const TILES = {};
     const WATER_FRAMES = [];
     function buildTiles() {
@@ -628,93 +893,209 @@
       TILES.sidewalk = [0, 1, 2].map(v => noiseTile('#9aa0a8', 0.07, 67 + v, { grid: true }));
       TILES.plaza = [0, 1, 2].map(v => noiseTile('#b09878', 0.10, 83 + v, { grid: true }));
       for (let f = 0; f < 8; f++) WATER_FRAMES.push(waterTile(f));
-      TILES.water = WATER_FRAMES; // indexed by animation frame
     }
 
-    /* ---- paint state ---- */
-    let cells = new Uint8Array(COLS * ROWS);        // material index per cell
-    const waterCells = new Set();                    // indices of water cells
-    let groundCanvas, groundCtx, groundTexture, groundMesh;
+    /* =========================================================================
+       3. CHUNKED GROUND SYSTEM
+       ========================================================================= */
 
-    function initGround() {
-      groundCanvas = document.createElement('canvas');
-      groundCanvas.width = COLS * PX;
-      groundCanvas.height = ROWS * PX;
-      groundCtx = groundCanvas.getContext('2d');
-      groundCtx.imageSmoothingEnabled = false;
+    const G = {
+      size: 0, cols: 0, rows: 0, chunkN: 0,
+      group: null, chunks: [], chunkMeshes: [],
+      waterPerChunk: null, gridVisible: true,
+      gridMinor: null, gridMajor: null, bounds: null
+    };
+    let cells = new Uint8Array(0);
+    const waterCells = new Set();
+    let waterFrame = 0;
+    let minimapDirty = true;
+
+    function chunkOf(cx, cz) {
+      const ci = Math.min(G.chunkN - 1, cx >> 7);
+      const cj = Math.min(G.chunkN - 1, cz >> 7);
+      return G.chunks[cj * G.chunkN + ci];
     }
 
-    function drawCell(cx, cz) {
-      const i = cz * COLS + cx;
-      const m = cells[i];
-      if (m === MAT_INDEX.water) {
-        groundCtx.drawImage(WATER_FRAMES[waterFrame], cx * PX, cz * PX);
-      } else {
-        const variants = TILES[MATS[m].id];
-        groundCtx.drawImage(variants[cellHash(cx, cz) % 3], cx * PX, cz * PX);
+    function disposeGround() {
+      if (!G.group) return;
+      scene.remove(G.group);
+      G.group.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (o.material.map) o.material.map.dispose();
+          o.material.dispose();
+        }
+      });
+      G.chunks = []; G.chunkMeshes = [];
+      G.gridMinor = G.gridMajor = G.bounds = null;
+    }
+
+    function buildGround(size) {
+      disposeGround();
+      G.size = size; G.cols = size / CELL; G.rows = size / CELL;
+      G.chunkN = size / CHUNK_CELLS;
+      cells = new Uint8Array(G.cols * G.rows);
+      waterCells.clear();
+
+      G.group = new THREE.Group();
+      G.group.name = 'Ground';
+      scene.add(G.group);
+
+      const cw = CHUNK_CELLS * CELL;
+      G.waterPerChunk = new Int32Array(G.chunkN * G.chunkN);
+
+      for (let cj = 0; cj < G.chunkN; cj++) {
+        for (let ci = 0; ci < G.chunkN; ci++) {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = CHUNK_PX;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.magFilter = THREE.NearestFilter;
+          tex.minFilter = THREE.LinearMipMapLinearFilter;
+          const x0 = -size / 2 + ci * cw, z0 = -size / 2 + cj * cw;
+          const mesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(cw, cw),
+            new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 })
+          );
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.set(x0 + cw / 2, 0, z0 + cw / 2);
+          mesh.receiveShadow = true;
+          G.group.add(mesh);
+          G.chunks.push({ ci, cj, canvas, ctx, tex, mesh, x0, z0 });
+          G.chunkMeshes.push(mesh);
+        }
       }
+
+      G.gridMinor = new THREE.GridHelper(size, size / 8, 0x478cbf, 0x2c3340);
+      G.gridMinor.material.transparent = true;
+      G.gridMinor.material.opacity = 0.16;
+      G.gridMinor.position.y = 0.015;
+      G.gridMinor.visible = G.gridVisible;
+      G.group.add(G.gridMinor);
+      G.gridMajor = new THREE.GridHelper(size, size / 64, 0x478cbf, 0x3d4657);
+      G.gridMajor.material.transparent = true;
+      G.gridMajor.material.opacity = 0.45;
+      G.gridMajor.position.y = 0.02;
+      G.gridMajor.visible = G.gridVisible;
+      G.group.add(G.gridMajor);
+
+      const h = size / 2;
+      const pts = [
+        new THREE.Vector3(-h, 0.05, -h), new THREE.Vector3(h, 0.05, -h),
+        new THREE.Vector3(h, 0.05, h), new THREE.Vector3(-h, 0.05, h),
+        new THREE.Vector3(-h, 0.05, -h)
+      ];
+      G.bounds = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x478cbf })
+      );
+      G.group.add(G.bounds);
+
+      drawAllChunks();
+      updateFog();
+      minimapDirty = true;
+      const mmSize = document.getElementById('minimapSize');
+      if (mmSize) mmSize.textContent = size + ' m';
+      updateStatusBar();
+    }
+
+    function updateFog() {
+      scene.fog = new THREE.Fog(0x20242c, G.size * 0.9, G.size * 2.1);
+      camera.far = G.size * 4;
+      camera.updateProjectionMatrix();
+    }
+
+    function drawCellChunk(ch, cx, cz) {
+      const lx = (cx - ch.ci * CHUNK_CELLS) * PX;
+      const lz = (cz - ch.cj * CHUNK_CELLS) * PX;
+      const m = cells[cz * G.cols + cx];
+      if (m === MAT_INDEX.water) ch.ctx.drawImage(WATER_FRAMES[waterFrame], lx, lz);
+      else ch.ctx.drawImage(TILES[MATS[m].id][cellHash(cx, cz) % 3], lx, lz);
+    }
+
+    function drawAllChunks() {
+      for (const ch of G.chunks) {
+        const x1 = Math.min(G.cols, (ch.ci + 1) * CHUNK_CELLS);
+        const z1 = Math.min(G.rows, (ch.cj + 1) * CHUNK_CELLS);
+        for (let cz = ch.cj * CHUNK_CELLS; cz < z1; cz++)
+          for (let cx = ch.ci * CHUNK_CELLS; cx < x1; cx++) drawCellChunk(ch, cx, cz);
+        ch.tex.needsUpdate = true;
+      }
+      minimapDirty = true;
     }
 
     function paintCell(cx, cz, matId) {
-      if (cx < 0 || cz < 0 || cx >= COLS || cz >= ROWS) return;
-      const i = cz * COLS + cx;
+      if (cx < 0 || cz < 0 || cx >= G.cols || cz >= G.rows) return;
+      const i = cz * G.cols + cx;
       const m = MAT_INDEX[matId];
       const prev = cells[i];
       if (prev === m) return;
-      if (prev === MAT_INDEX.water) waterCells.delete(i);
-      cells[i] = m;
-      if (m === MAT_INDEX.water) waterCells.add(i);
-      drawCell(cx, cz);
-      if (groundTexture) groundTexture.needsUpdate = true;
-    }
-
-    let waterFrame = 0;
-    function tickWater() {
-      if (waterCells.size === 0) return;
-      waterFrame = (waterFrame + 1) % 8;
-      for (const i of waterCells) {
-        const cx = i % COLS, cz = (i / COLS) | 0;
-        groundCtx.drawImage(WATER_FRAMES[waterFrame], cx * PX, cz * PX);
+      const ch = chunkOf(cx, cz);
+      if (prev === MAT_INDEX.water) {
+        waterCells.delete(i);
+        G.waterPerChunk[ch.cj * G.chunkN + ch.ci]--;
       }
-      if (groundTexture) groundTexture.needsUpdate = true;
+      cells[i] = m;
+      if (m === MAT_INDEX.water) {
+        waterCells.add(i);
+        G.waterPerChunk[ch.cj * G.chunkN + ch.ci]++;
+      }
+      drawCellChunk(ch, cx, cz);
+      ch.tex.needsUpdate = true;
+      minimapDirty = true;
     }
 
-    /* world <-> cell helpers (ground spans -MAP_SIZE/2 .. +MAP_SIZE/2) */
+    let waterAnimOn = true;
+    function tickWater() {
+      if (!waterAnimOn || waterCells.size === 0) return;
+      waterFrame = (waterFrame + 1) % 8;
+      const touched = new Set();
+      for (const i of waterCells) {
+        const cx = i % G.cols, cz = (i / G.cols) | 0;
+        const ch = chunkOf(cx, cz);
+        drawCellChunk(ch, cx, cz);
+        touched.add(ch);
+      }
+      for (const ch of touched) ch.tex.needsUpdate = true;
+      minimapDirty = true;
+    }
+
     function worldToCell(x, z) {
       return {
-        cx: Math.floor((x + MAP_SIZE / 2) / CELL),
-        cz: Math.floor((z + MAP_SIZE / 2) / CELL)
+        cx: Math.floor((x + G.size / 2) / CELL),
+        cz: Math.floor((z + G.size / 2) / CELL)
       };
     }
+
     function stampBrush(wx, wz, matId, radius) {
       const { cx, cz } = worldToCell(wx, wz);
       const r = Math.ceil(radius / CELL);
       const r2 = (radius / CELL) * (radius / CELL);
-      for (let dz = -r; dz <= r; dz++) {
+      for (let dz = -r; dz <= r; dz++)
         for (let dx = -r; dx <= r; dx++) {
           if (dx * dx + dz * dz > r2) continue;
           paintCell(cx + dx, cz + dz, matId);
         }
-      }
     }
 
-    function drawAllCells() {
-      for (let cz = 0; cz < ROWS; cz++)
-        for (let cx = 0; cx < COLS; cx++) drawCell(cx, cz);
-      if (groundTexture) groundTexture.needsUpdate = true;
+    function fillRect(cx0, cz0, cx1, cz1, matId) {
+      const a = Math.min(cx0, cx1), b = Math.max(cx0, cx1);
+      const c = Math.min(cz0, cz1), d = Math.max(cz0, cz1);
+      for (let cz = c; cz <= d; cz++)
+        for (let cx = a; cx <= b; cx++) paintCell(cx, cz, matId);
     }
 
-    function clearCells(matId) {
+    function clearCellsAll(matId) {
       cells.fill(MAT_INDEX[matId || 'grass']);
       waterCells.clear();
-      for (let i = 0; i < cells.length; i++) {
-        if (cells[i] === MAT_INDEX.water) waterCells.add(i);
-      }
-      drawAllCells();
+      G.waterPerChunk.fill(0);
+      drawAllChunks();
     }
 
-    /* Run-length encode / decode the paint grid for JSON export. */
+    /* Run-length encode / decode for JSON export. */
     function encodeGround() {
+      if (!cells.length) return '0x0';
       let out = [], runVal = cells[0], runLen = 1;
       for (let i = 1; i < cells.length; i++) {
         if (cells[i] === runVal && runLen < 65535) runLen++;
@@ -725,6 +1106,8 @@
     }
     function decodeGround(rle) {
       waterCells.clear();
+      G.waterPerChunk.fill(0);
+      let groundIdx = 0;
       for (const part of String(rle).split(',')) {
         const mm = /^(\d+)x(\d+)$/.exec(part.trim());
         if (!mm) continue;
@@ -732,15 +1115,89 @@
         let n = parseInt(mm[2], 10);
         while (n-- > 0 && groundIdx < cells.length) {
           cells[groundIdx++] = v;
-          if (v === MAT_INDEX.water) waterCells.add(groundIdx - 1);
+          if (v === MAT_INDEX.water) {
+            waterCells.add(groundIdx - 1);
+            const cx = (groundIdx - 1) % G.cols, cz = ((groundIdx - 1) / G.cols) | 0;
+            G.waterPerChunk[(cz >> 7) * G.chunkN + (cx >> 7)]++;
+          }
         }
       }
-      drawAllCells();
+      drawAllChunks();
     }
-    let groundIdx = 0;
 
     /* =========================================================================
-       3a. PARAMETRIC PREFAB BUILDER (condensed from the building editor)
+       4. MINIMAP
+       ========================================================================= */
+
+    const mmCanvas = document.getElementById('minimapCanvas');
+    const mmCtx = mmCanvas.getContext('2d');
+    const MM = mmCanvas.width;
+    let mmTimer = 0;
+
+    function worldToMinimap(x, z) {
+      return {
+        x: (x + G.size / 2) / G.size * MM,
+        y: (z + G.size / 2) / G.size * MM
+      };
+    }
+
+    function drawMinimap() {
+      if (!G.chunks.length) return;
+      const cw = MM / G.chunkN;
+      mmCtx.fillStyle = '#14171c';
+      mmCtx.fillRect(0, 0, MM, MM);
+      for (const ch of G.chunks) {
+        mmCtx.drawImage(ch.canvas, ch.ci * cw, ch.cj * cw, cw, cw);
+      }
+      for (const o of objects) {
+        const p = worldToMinimap(o.x, o.z);
+        if (o.type === 'prefab') {
+          mmCtx.fillStyle = '#589dd1';
+          mmCtx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        } else if (o.type === 'npc') {
+          mmCtx.fillStyle = '#a3be8c';
+          mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 2, 0, 7); mmCtx.fill();
+        } else if (o.type === 'door') {
+          mmCtx.fillStyle = '#d08770';
+          mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 2, 0, 7); mmCtx.fill();
+        } else {
+          mmCtx.fillStyle = 'rgba(216,222,233,0.8)';
+          mmCtx.fillRect(p.x - 1, p.y - 1, 2, 2);
+        }
+      }
+      if (selectedId) {
+        const o = getObject(selectedId);
+        if (o) {
+          const p = worldToMinimap(o.x, o.z);
+          mmCtx.strokeStyle = '#ffffff';
+          mmCtx.lineWidth = 1;
+          mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 4.5, 0, 7); mmCtx.stroke();
+        }
+      }
+      const cp = worldToMinimap(camera.position.x, camera.position.z);
+      const tp = worldToMinimap(controls.target.x, controls.target.z);
+      mmCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+      mmCtx.lineWidth = 1;
+      mmCtx.beginPath(); mmCtx.moveTo(cp.x, cp.y); mmCtx.lineTo(tp.x, tp.y); mmCtx.stroke();
+      mmCtx.fillStyle = '#ffffff';
+      mmCtx.beginPath(); mmCtx.arc(tp.x, tp.y, 2.5, 0, 7); mmCtx.fill();
+      mmCtx.fillStyle = 'rgba(255,255,255,0.75)';
+      mmCtx.font = 'bold 9px monospace';
+      mmCtx.fillText('N', MM / 2 - 3, 9);
+    }
+
+    mmCanvas.addEventListener('pointerdown', (e) => {
+      const rect = mmCanvas.getBoundingClientRect();
+      const wx = (e.clientX - rect.left) / rect.width * G.size - G.size / 2;
+      const wz = (e.clientY - rect.top) / rect.height * G.size - G.size / 2;
+      const dx = wx - controls.target.x, dz = wz - controls.target.z;
+      controls.target.x += dx; controls.target.z += dz;
+      camera.position.x += dx; camera.position.z += dz;
+      controls.update();
+    });
+
+    /* =========================================================================
+       5. MODEL BUILDERS — prefabs, props, NPCs, doors
        ========================================================================= */
 
     function createPrefab(prefabName) {
@@ -771,11 +1228,9 @@
         emissiveIntensity: cfg.windowGlow ? 0.6 : 0
       });
 
-      // Foundation + main volume
       add(new THREE.BoxGeometry(w + 0.3, foundH, d + 0.3), foundMat, 0, foundH / 2, 0);
       add(new THREE.BoxGeometry(w, wallH, d), wallMat, 0, foundH + wallH / 2, 0);
 
-      // Corner trim pillars + floor bands
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
         add(new THREE.BoxGeometry(0.16, wallH + 0.04, 0.16), trimMat,
           sx * w / 2, foundH + wallH / 2, sz * d / 2);
@@ -784,12 +1239,10 @@
         add(new THREE.BoxGeometry(w + 0.14, 0.13, d + 0.14), trimMat, 0, foundH + f * fh, 0);
       }
 
-      // Front door (+Z face)
       const dw = 1.0, dh = 1.7, dz = d / 2 + 0.06;
       add(new THREE.BoxGeometry(dw + 0.2, dh + 0.12, 0.1), trimMat, 0, foundH + dh / 2 + 0.03, dz - 0.03);
       add(new THREE.BoxGeometry(dw, dh, 0.09), doorMat, 0, foundH + dh / 2, dz + 0.02);
 
-      // Windows — front (skip ground-floor centre), back, and sides
       function addWindow(x, y, z, rotY) {
         const wg = new THREE.Group();
         wg.position.set(x, y, z); wg.rotation.y = rotY;
@@ -815,7 +1268,6 @@
         addWindow(-w / 2 - 0.02, wy, 0, -Math.PI / 2);
       }
 
-      // Roof
       const ry = foundH + wallH, rh = cfg.roofHeight;
       if (cfg.roofStyle === 'gable') {
         const shape = new THREE.Shape();
@@ -846,7 +1298,6 @@
         add(new THREE.BoxGeometry(0.22, 0.22, d + 1.05), trimMat, 0, ry + rh + 0.1, 0);
       }
 
-      // Extras
       if (cfg.porch) {
         const pd = 1.0;
         add(new THREE.BoxGeometry(dw + 1.2, foundH, pd), foundMat, 0, foundH / 2, d / 2 + pd / 2 + 0.1);
@@ -884,15 +1335,11 @@
       return g;
     }
 
-    /* =========================================================================
-       3b. PROP / NPC / DOOR BUILDERS
-       ========================================================================= */
-
     function makeLabelSprite(text, color) {
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 64;
       const ctx = cv.getContext('2d');
-      ctx.fillStyle = 'rgba(24,27,33,0.78)';
+      ctx.fillStyle = 'rgba(20,23,28,0.82)';
       ctx.fillRect(30, 10, 196, 44);
       ctx.strokeStyle = color || '#478cbf';
       ctx.lineWidth = 3;
@@ -971,20 +1418,18 @@
     function buildNPC(props) {
       const g = new THREE.Group();
       const outfit = (props && props.color) || '#5e81ac';
-      const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign(
-        { color: c, flatShading: true, roughness: 0.85 }, o));
+      const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.85 });
       const add = (geo, m, x, y, z) => {
         const me = new THREE.Mesh(geo, m);
         me.position.set(x, y, z);
         me.castShadow = true;
         g.add(me); return me;
       };
-      add(new THREE.BoxGeometry(0.42, 0.62, 0.26), mat(outfit), 0, 0.75, 0);      // torso
-      add(new THREE.BoxGeometry(0.16, 0.44, 0.18), mat('#3b4252'), -0.11, 0.22, 0); // legs
+      add(new THREE.BoxGeometry(0.42, 0.62, 0.26), mat(outfit), 0, 0.75, 0);
+      add(new THREE.BoxGeometry(0.16, 0.44, 0.18), mat('#3b4252'), -0.11, 0.22, 0);
       add(new THREE.BoxGeometry(0.16, 0.44, 0.18), mat('#3b4252'), 0.11, 0.22, 0);
-      add(new THREE.SphereGeometry(0.16, 8, 6), mat('#e8c8a8'), 0, 1.24, 0);       // head
-      add(new THREE.BoxGeometry(0.34, 0.12, 0.34), mat('#2b2f38'), 0, 1.34, 0);    // hair
-      // spawn ring marker
+      add(new THREE.SphereGeometry(0.16, 8, 6), mat('#e8c8a8'), 0, 1.24, 0);
+      add(new THREE.BoxGeometry(0.34, 0.12, 0.34), mat('#2b2f38'), 0, 1.34, 0);
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.55, 0.72, 24),
         new THREE.MeshBasicMaterial({ color: 0xa3be8c, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
@@ -997,9 +1442,11 @@
         '#a3be8c');
       label.position.y = 2.0;
       g.add(label);
+      g.userData.labelSprite = label;
       return g;
     }
 
+    let doorPortalAnims = [];   // cached refs — no per-frame traverse
     function buildDoor(props) {
       const g = new THREE.Group();
       const frameMat = new THREE.MeshStandardMaterial({ color: '#4a3525', flatShading: true, roughness: 0.8 });
@@ -1012,7 +1459,6 @@
       add(new THREE.BoxGeometry(0.16, 2.3, 0.16), frameMat, -0.65, 1.15, 0);
       add(new THREE.BoxGeometry(0.16, 2.3, 0.16), frameMat, 0.65, 1.15, 0);
       add(new THREE.BoxGeometry(1.46, 0.16, 0.16), frameMat, 0, 2.32, 0);
-      // animated portal pane
       const portal = new THREE.Mesh(
         new THREE.PlaneGeometry(1.14, 2.1),
         new THREE.MeshBasicMaterial({
@@ -1021,9 +1467,7 @@
         })
       );
       portal.position.set(0, 1.1, 0);
-      portal.userData.isPortal = true;
       g.add(portal);
-      // trigger radius ring
       const r = Math.max(0.5, (props && props.radius) || 1.5);
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(r - 0.08, r, 32),
@@ -1035,24 +1479,34 @@
       const label = makeLabelSprite((props && props.label) || 'Door', '#d08770');
       label.position.y = 2.9;
       g.add(label);
+      g.userData.labelSprite = label;
+      g.userData.portalMat = portal.material;
       return g;
     }
 
+    function refreshDoorAnims() {
+      doorPortalAnims = [];
+      for (const o of objects) {
+        if (o.type === 'door' && o.node && o.node.userData.portalMat) {
+          doorPortalAnims.push({ mat: o.node.userData.portalMat, phase: o.x * 0.7 + o.z * 0.3 });
+        }
+      }
+    }
+
     /* =========================================================================
-       4. VIEWPORT SETUP
+       6. VIEWPORT
        ========================================================================= */
 
     const vpContainer = document.getElementById('viewport-canvas');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x20242c);
-    scene.fog = new THREE.Fog(0x20242c, 160, 340);
 
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
-    const CAM_HOME = { pos: new THREE.Vector3(28, 26, 34), target: new THREE.Vector3(0, 0, 0) };
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 4096);
+    const CAM_HOME = { pos: new THREE.Vector3(52, 44, 62), target: new THREE.Vector3(0, 0, 0) };
     camera.position.copy(CAM_HOME.pos);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     vpContainer.appendChild(renderer.domElement);
@@ -1062,72 +1516,29 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
-    controls.maxDistance = 220;
-    // LMB is reserved for editor tools: orbit on RMB, pan on MMB, wheel zoom.
-    controls.mouseButtons = {
-      LEFT: -1,
-      MIDDLE: THREE.MOUSE.PAN,
-      RIGHT: THREE.MOUSE.ROTATE
-    };
+    controls.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
     controls.update();
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.75));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
-    keyLight.position.set(60, 90, 40);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.left = -90;
-    keyLight.shadow.camera.right = 90;
-    keyLight.shadow.camera.top = 90;
-    keyLight.shadow.camera.bottom = -90;
-    keyLight.shadow.camera.far = 300;
+    keyLight.shadow.camera.left = -70;
+    keyLight.shadow.camera.right = 70;
+    keyLight.shadow.camera.top = 70;
+    keyLight.shadow.camera.bottom = -70;
+    keyLight.shadow.camera.far = 500;
+    const LIGHT_OFFSET = new THREE.Vector3(70, 110, 50);
     scene.add(keyLight);
+    scene.add(keyLight.target);
 
-    // Ground mesh with the painted canvas texture
     buildTiles();
-    initGround();
-    clearCells('grass');
-    groundTexture = new THREE.CanvasTexture(groundCanvas);
-    groundTexture.magFilter = THREE.NearestFilter;
-    groundTexture.minFilter = THREE.LinearMipMapLinearFilter;
-    groundMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
-      new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.95, metalness: 0 })
-    );
-    groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.receiveShadow = true;
-    groundMesh.name = 'Ground';
-    scene.add(groundMesh);
 
-    // Grids: 1 m minor + 10 m major
-    const gridMinor = new THREE.GridHelper(MAP_SIZE, MAP_SIZE, 0x478cbf, 0x2c3340);
-    gridMinor.material.transparent = true;
-    gridMinor.material.opacity = 0.22;
-    gridMinor.position.y = 0.015;
-    scene.add(gridMinor);
-    const gridMajor = new THREE.GridHelper(MAP_SIZE, MAP_SIZE / 10, 0x478cbf, 0x3d4657);
-    gridMajor.material.transparent = true;
-    gridMajor.material.opacity = 0.5;
-    gridMajor.position.y = 0.02;
-    scene.add(gridMajor);
-
-    // Map bounds outline
-    const boundsGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-MAP_SIZE / 2, 0.05, -MAP_SIZE / 2),
-      new THREE.Vector3(MAP_SIZE / 2, 0.05, -MAP_SIZE / 2),
-      new THREE.Vector3(MAP_SIZE / 2, 0.05, MAP_SIZE / 2),
-      new THREE.Vector3(-MAP_SIZE / 2, 0.05, MAP_SIZE / 2),
-      new THREE.Vector3(-MAP_SIZE / 2, 0.05, -MAP_SIZE / 2)
-    ]);
-    scene.add(new THREE.Line(boundsGeo, new THREE.LineBasicMaterial({ color: 0x478cbf })));
-
-    // Containers
     const objectGroup = new THREE.Group(); objectGroup.name = 'Objects'; scene.add(objectGroup);
     const linkGroup = new THREE.Group(); linkGroup.name = 'DoorLinks'; scene.add(linkGroup);
 
-    // Brush / placement cursor ring
     const cursorRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.9, 1.0, 32),
+      new THREE.RingGeometry(0.92, 1.0, 32),
       new THREE.MeshBasicMaterial({ color: 0x589dd1, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false })
     );
     cursorRing.rotation.x = -Math.PI / 2;
@@ -1136,7 +1547,15 @@
     cursorRing.renderOrder = 20;
     scene.add(cursorRing);
 
-    // Selection box helper
+    const fillPreview = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x589dd1, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })
+    );
+    fillPreview.rotation.x = -Math.PI / 2;
+    fillPreview.position.y = 0.07;
+    fillPreview.visible = false;
+    scene.add(fillPreview);
+
     let selBox = null;
     function setSelectionBox(node) {
       if (selBox) { scene.remove(selBox); selBox.geometry.dispose(); selBox.material.dispose(); selBox = null; }
@@ -1158,16 +1577,16 @@
     window.addEventListener('resize', resizeViewport);
 
     /* =========================================================================
-       5. SCENE OBJECT MODEL
+       7. SCENE OBJECT MODEL
        ========================================================================= */
 
-    /* object: { id, type: 'prefab'|'prop'|'npc'|'door', prefab?, kind?,
-                x, z, rotY, scale?, props{}, node } */
     let objects = [];
     let selectedId = null;
     let idCounter = 1;
 
     function newId(prefix) { return prefix + (idCounter++); }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function halfMap() { return G.size / 2; }
 
     function buildNode(obj) {
       let node;
@@ -1205,9 +1624,10 @@
       buildNode(obj);
       refreshOutliner();
       refreshLinks();
-      updateInfoPill();
+      refreshDoorAnims();
+      markDirty();
+      updateStatusBar();
       if (select !== false) selectObject(obj.id);
-      scheduleAutosave();
       return obj;
     }
 
@@ -1219,8 +1639,9 @@
       if (selectedId === id) selectObject(null);
       refreshOutliner();
       refreshLinks();
-      updateInfoPill();
-      scheduleAutosave();
+      refreshDoorAnims();
+      markDirty();
+      updateStatusBar();
     }
 
     function getObject(id) { return objects.find(o => o.id === id) || null; }
@@ -1233,17 +1654,26 @@
       return o.id;
     }
 
-    /* ---- selection ---- */
     function selectObject(id) {
       selectedId = id;
       const obj = id ? getObject(id) : null;
       setSelectionBox(obj ? obj.node : null);
       refreshOutliner();
       rebuildInspector();
-      updateInfoPill();
+      updateStatusBar();
+      minimapDirty = true;
     }
 
-    /* ---- door link visualisation ---- */
+    function frameObject(obj) {
+      const box = new THREE.Box3().setFromObject(obj.node);
+      const center = box.getCenter(new THREE.Vector3());
+      const radius = Math.max(2, box.getSize(new THREE.Vector3()).length() / 2);
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      controls.target.copy(center);
+      camera.position.copy(center).addScaledVector(dir, radius * 3.2);
+      controls.update();
+    }
+
     function refreshLinks() {
       while (linkGroup.children.length) {
         const c = linkGroup.children.pop();
@@ -1256,26 +1686,26 @@
         const a = new THREE.Vector3(o.x, 0.4, o.z);
         const b = new THREE.Vector3(t.x, 0.4, t.z);
         const mid = a.clone().add(b).multiplyScalar(0.5);
-        mid.y = Math.min(24, a.distanceTo(b) * 0.25 + 1.5);
+        mid.y = Math.min(30, a.distanceTo(b) * 0.25 + 1.5);
         const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
         const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
         const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
-          color: 0xd08770, dashSize: 0.8, gapSize: 0.5, transparent: true, opacity: 0.85
+          color: 0xd08770, dashSize: 0.9, gapSize: 0.55, transparent: true, opacity: 0.85
         }));
         line.computeLineDistances();
         linkGroup.add(line);
       }
-    }
-
-    /* =========================================================================
-       6. TOOLS & POINTER INTERACTION
+      minimapDirty = true;
+    }    /* =========================================================================
+       8. TOOLS & POINTER INTERACTION
        ========================================================================= */
 
-    let tool = 'select';           // 'select' | 'paint' | 'place'
+    let tool = 'select';
     let snapMode = 1;
     let brushMat = 'grass';
     let brushRadius = 3;
     let placeItem = 'prefab:house_1f_american';
+    let labelsOn = true;
 
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
@@ -1288,7 +1718,7 @@
     function rayGround(e) {
       setNdc(e);
       raycaster.setFromCamera(ndc, camera);
-      const hits = raycaster.intersectObject(groundMesh);
+      const hits = raycaster.intersectObjects(G.chunkMeshes, false);
       return hits.length ? hits[0].point : null;
     }
     function rayObject(e) {
@@ -1304,21 +1734,21 @@
       return snapMode > 0 ? Math.round(v / snapMode) * snapMode : v;
     }
 
-    /* ---- tool buttons ---- */
-    const toolBtns = { select: toolSelect, paint: toolPaint, place: toolPlace };
+    const toolBtns = { select: toolSelect, paint: toolPaint, fill: toolFill, place: toolPlace };
     function setTool(t) {
       tool = t;
       Object.entries(toolBtns).forEach(([k, b]) => b.classList.toggle('active', k === t));
-      brushGroup.classList.toggle('dimmed', t !== 'paint');
+      brushGroup.classList.toggle('dimmed', t !== 'paint' && t !== 'fill');
       placeGroup.classList.toggle('dimmed', t !== 'place');
       cursorRing.visible = false;
-      updateInfoPill();
+      fillPreview.visible = false;
+      updateStatusBar();
     }
     toolSelect.addEventListener('click', () => setTool('select'));
     toolPaint.addEventListener('click', () => setTool('paint'));
+    toolFill.addEventListener('click', () => setTool('fill'));
     toolPlace.addEventListener('click', () => setTool('place'));
 
-    /* ---- brush palette ---- */
     const matSwatches = document.getElementById('matSwatches');
     MATS.forEach(m => {
       const b = document.createElement('button');
@@ -1330,17 +1760,15 @@
         brushMat = m.id;
         matSwatches.querySelectorAll('.mat-swatch').forEach(s =>
           s.classList.toggle('active', s.dataset.mat === m.id));
-        updateInfoPill();
+        updateStatusBar();
       });
       matSwatches.appendChild(b);
     });
     brushSize.addEventListener('input', () => {
       brushRadius = parseFloat(brushSize.value);
       brushSizeVal.textContent = brushRadius + 'm';
-      updateCursorScale();
     });
 
-    /* ---- place item dropdown ---- */
     const placeItemSel = document.getElementById('placeItem');
     function buildPlaceMenu() {
       let html = '<optgroup label="Building prefabs">';
@@ -1356,43 +1784,60 @@
     buildPlaceMenu();
     placeItemSel.addEventListener('change', () => { placeItem = placeItemSel.value; });
 
-    /* ---- snap & grid ---- */
     snapSelect.addEventListener('change', () => {
       snapMode = parseFloat(snapSelect.value);
-      updateInfoPill();
+      updateStatusBar();
     });
-    btnGrid.addEventListener('click', () => {
-      const on = !gridMinor.visible;
-      gridMinor.visible = gridMajor.visible = on;
+
+    function setGrid(on) {
+      G.gridVisible = on;
+      if (G.gridMinor) G.gridMinor.visible = on;
+      if (G.gridMajor) G.gridMajor.visible = on;
       btnGrid.classList.toggle('active', on);
-    });
+    }
+    btnGrid.addEventListener('click', () => setGrid(!G.gridVisible));
     btnResetCam.addEventListener('click', () => {
       camera.position.copy(CAM_HOME.pos);
       controls.target.copy(CAM_HOME.target);
       controls.update();
     });
 
+    /* panel collapse */
+    document.querySelectorAll('.panel-collapse').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dock = document.getElementById(btn.dataset.dock);
+        dock.classList.toggle('collapsed');
+        const collapsed = dock.classList.contains('collapsed');
+        btn.textContent = collapsed
+          ? (btn.dataset.dock === 'outlinerDock' ? '▶' : '◀')
+          : (btn.dataset.dock === 'outlinerDock' ? '◀' : '▶');
+        resizeViewport();
+      });
+    });
+
     /* ---- pointer state ---- */
     let painting = false;
     let lastPaintPt = null;
-    let dragging = null;          // { id, offset: {dx,dz}, moved }
-    let pointerOnCanvas = false;
-
-    function updateCursorScale() {
-      const s = Math.max(brushRadius, 0.8);
-      cursorRing.scale.set(s, s, 1);
-      cursorRing.geometry.dispose();
-      cursorRing.geometry = new THREE.RingGeometry(0.92, 1.0, 32);
-    }
+    let dragging = null;
+    let fillStart = null;
+    let lastGroundPt = null;
 
     renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 
-    renderer.domElement.addEventListener('pointermove', (e) => {
-      pointerOnCanvas = true;
-      const gp = rayGround(e);
+    renderer.domElement.addEventListener('dblclick', (e) => {
+      const node = rayObject(e);
+      if (node) {
+        const obj = getObject(node.userData.objectId);
+        if (obj) { selectObject(obj.id); frameObject(obj); }
+      }
+    });
 
-      // brush cursor
-      if (gp && (tool === 'paint' || tool === 'place')) {
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const gp = rayGround(e);
+      lastGroundPt = gp;
+      if (gp) updateStatusBar();
+
+      if (gp && (tool === 'paint' || tool === 'place' || tool === 'fill')) {
         cursorRing.visible = true;
         cursorRing.position.set(gp.x, 0.06, gp.z);
         if (tool === 'paint') {
@@ -1407,26 +1852,40 @@
         cursorRing.visible = false;
       }
 
-      // drag-move
       if (dragging && gp) {
         const obj = getObject(dragging.id);
         if (obj) {
           const nx = snap(gp.x + dragging.offset.dx);
           const nz = snap(gp.z + dragging.offset.dz);
           if (nx !== obj.x || nz !== obj.z) {
-            obj.x = clamp(nx, -MAP_SIZE / 2, MAP_SIZE / 2);
-            obj.z = clamp(nz, -MAP_SIZE / 2, MAP_SIZE / 2);
+            obj.x = clamp(nx, -halfMap(), halfMap());
+            obj.z = clamp(nz, -halfMap(), halfMap());
             obj.node.position.set(obj.x, 0, obj.z);
             dragging.moved = true;
             if (selBox) selBox.update();
             refreshLinks();
+            refreshDoorAnims();
             updateInspectorTransform(obj);
+            minimapDirty = true;
           }
         }
         return;
       }
 
-      // paint stroke
+      if (fillStart && gp && tool === 'fill') {
+        const a = worldToCell(fillStart.x, fillStart.z);
+        const b = worldToCell(gp.x, gp.z);
+        const x0 = -halfMap() + Math.min(a.cx, b.cx) * CELL;
+        const x1 = -halfMap() + (Math.max(a.cx, b.cx) + 1) * CELL;
+        const z0 = -halfMap() + Math.min(a.cz, b.cz) * CELL;
+        const z1 = -halfMap() + (Math.max(a.cz, b.cz) + 1) * CELL;
+        fillPreview.visible = true;
+        fillPreview.scale.set(x1 - x0, z1 - z0, 1);
+        fillPreview.position.set((x0 + x1) / 2, 0.07, (z0 + z1) / 2);
+        fillPreview.material.color.set(MATS[MAT_INDEX[brushMat]].css);
+        return;
+      }
+
       if (painting && gp) {
         if (lastPaintPt) {
           const dist = Math.hypot(gp.x - lastPaintPt.x, gp.z - lastPaintPt.z);
@@ -1441,7 +1900,6 @@
           stampBrush(gp.x, gp.z, brushMat, brushRadius);
         }
         lastPaintPt = { x: gp.x, z: gp.z };
-        scheduleAutosave();
       }
     });
 
@@ -1453,6 +1911,12 @@
         pushUndo();
         painting = true;
         lastPaintPt = null;
+        renderer.domElement.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      if (tool === 'fill' && gp) {
+        fillStart = { x: gp.x, z: gp.z };
         renderer.domElement.setPointerCapture(e.pointerId);
         return;
       }
@@ -1487,13 +1951,25 @@
       if (painting) {
         painting = false;
         lastPaintPt = null;
-        scheduleAutosave();
+        markDirty();
+      }
+      if (fillStart && tool === 'fill') {
+        const gp = rayGround(e);
+        if (gp) {
+          const a = worldToCell(fillStart.x, fillStart.z);
+          const b = worldToCell(gp.x, gp.z);
+          pushUndo();
+          fillRect(a.cx, a.cz, b.cx, b.cz, brushMat);
+          markDirty();
+        }
+        fillStart = null;
+        fillPreview.visible = false;
       }
       if (dragging) {
         if (dragging.moved) {
           undoStack.push(dragging.snapshot);
           redoStack.length = 0;
-          scheduleAutosave();
+          markDirty();
           refreshOutliner();
         }
         dragging = null;
@@ -1501,22 +1977,18 @@
     });
     renderer.domElement.addEventListener('pointerleave', () => {
       cursorRing.visible = false;
-      pointerOnCanvas = false;
     });
 
-    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
     function placeAt(gp) {
-      const x = clamp(snap(gp.x), -MAP_SIZE / 2, MAP_SIZE / 2);
-      const z = clamp(snap(gp.z), -MAP_SIZE / 2, MAP_SIZE / 2);
+      const x = clamp(snap(gp.x), -halfMap(), halfMap());
+      const z = clamp(snap(gp.z), -halfMap(), halfMap());
       const [kind, key] = placeItem.split(':');
       if (kind === 'prefab') {
         addObject({ type: 'prefab', prefab: key, x, z });
       } else if (kind === 'prop') {
         const props = {};
         if (key === 'vending') props.color = '#8f3a3a';
-        if (key === 'tree') props.color = null;
-        addObject({ type: 'prop', kind: key, x, z, props: cleanProps(props) });
+        addObject({ type: 'prop', kind: key, x, z, props });
       } else if (kind === 'npc') {
         addObject({
           type: 'npc', x, z,
@@ -1528,46 +2000,87 @@
           props: { label: 'Door ' + idCounter, link: '', radius: 1.5, destName: 'town', spawnX: 0, spawnZ: 0, spawnRot: 0 }
         });
       }
-      showToast('Placed ' + (selectedId ? objLabel(getObject(selectedId)) : ''));
-    }
-    function cleanProps(p) {
-      for (const k in p) if (p[k] === null || p[k] === undefined) delete p[k];
-      return p;
     }
 
     /* =========================================================================
-       7. KEYBOARD
+       9. FLY CAMERA (WASD / QE / RF) + KEYBOARD
        ========================================================================= */
+
+    const keysDown = new Set();
+    const FLY_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', 'r', 'f',
+      'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
     window.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      const k = e.key.toLowerCase();
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo(); else undo();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveLocal(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === 'e') { e.preventDefault(); openExport(); return; }
 
-      switch (e.key) {
-        case 'v': case 'V': setTool('select'); break;
-        case 'p': case 'P': setTool('paint'); break;
-        case 'b': case 'B': setTool('place'); break;
-        case 'Escape':
+      if (FLY_KEYS.has(k)) { keysDown.add(k); return; }
+
+      switch (k) {
+        case 'v': setTool('select'); break;
+        case 'p': setTool('paint'); break;
+        case 'g': setTool('fill'); break;
+        case 'b': setTool('place'); break;
+        case 'f1': e.preventDefault(); openModal('helpModal'); break;
+        case 'escape':
+          closeMenus();
           closeModals();
           if (tool !== 'select') setTool('select');
           selectObject(null);
           break;
-        case 'Delete': case 'Backspace':
+        case 'delete': case 'backspace':
           if (selectedId) { pushUndo(); removeObject(selectedId); showToast('Deleted'); }
           break;
         case '[': rotateSelected(-15); break;
         case ']': rotateSelected(15); break;
-        case 'g': case 'G': btnGrid.click(); break;
       }
     });
+    window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => keysDown.clear());
+
+    function flyCamera(dt) {
+      if (!keysDown.size) return;
+      const dist = camera.position.distanceTo(controls.target);
+      const speed = Math.max(8, dist * 0.9) * dt * (keysDown.has('shift') ? 3 : 1);
+      const fwd = new THREE.Vector3();
+      camera.getWorldDirection(fwd);
+      fwd.y = 0;
+      if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+      fwd.normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
+      const move = new THREE.Vector3();
+      if (keysDown.has('w') || keysDown.has('arrowup')) move.addScaledVector(fwd, speed);
+      if (keysDown.has('s') || keysDown.has('arrowdown')) move.addScaledVector(fwd, -speed);
+      if (keysDown.has('a') || keysDown.has('arrowleft')) move.addScaledVector(right, -speed);
+      if (keysDown.has('d') || keysDown.has('arrowright')) move.addScaledVector(right, speed);
+      if (keysDown.has('r')) move.y += speed;
+      if (keysDown.has('f')) move.y -= speed;
+      if (move.lengthSq() > 0) {
+        camera.position.add(move);
+        controls.target.add(move);
+        controls.target.y = Math.max(0, controls.target.y);
+      }
+      if (keysDown.has('q') || keysDown.has('e')) {
+        const ang = (keysDown.has('q') ? 1 : -1) * dt * 1.6;
+        const off = camera.position.clone().sub(controls.target);
+        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+        camera.position.copy(controls.target).add(off);
+      }
+    }
 
     function rotateSelected(deg) {
       const obj = selectedId && getObject(selectedId);
@@ -1576,7 +2089,7 @@
       obj.rotY = ((obj.rotY + deg * Math.PI / 180) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       obj.node.rotation.y = obj.rotY;
       rebuildInspector();
-      scheduleAutosave();
+      markDirty();
     }
 
     function duplicateSelected() {
@@ -1585,7 +2098,7 @@
       pushUndo();
       const copy = JSON.parse(JSON.stringify({
         type: obj.type, prefab: obj.prefab, kind: obj.kind,
-        x: clamp(obj.x + 2, -MAP_SIZE / 2, MAP_SIZE / 2), z: obj.z,
+        x: clamp(obj.x + 2, -halfMap(), halfMap()), z: obj.z,
         rotY: obj.rotY, scale: obj.scale, props: obj.props
       }));
       copy.id = undefined;
@@ -1595,7 +2108,117 @@
     }
 
     /* =========================================================================
-       8. OUTLINER
+       10. MENUS & MODALS
+       ========================================================================= */
+
+    const modals = ['exportModal', 'importModal', 'newModal', 'helpModal', 'aboutModal'];
+    function openModal(id) { closeModals(); document.getElementById(id).classList.add('open'); }
+    function closeModals() { modals.forEach(id => document.getElementById(id).classList.remove('open')); }
+    function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); }
+
+    document.querySelectorAll('.menu-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const menu = btn.parentElement;
+        const wasOpen = menu.classList.contains('open');
+        closeMenus();
+        if (!wasOpen) {
+          if (menu.id === 'menuView') refreshMenuChecks();
+          menu.classList.add('open');
+        }
+      });
+    });
+    document.addEventListener('click', closeMenus);
+
+    document.querySelectorAll('.menu-item').forEach(item => {
+      item.addEventListener('click', () => {
+        closeMenus();
+        runMenuAction(item.dataset.act);
+      });
+    });
+
+    function refreshMenuChecks() {
+      const set = (key, on) => {
+        const el = document.querySelector(`.mi-check[data-check="${key}"]`);
+        if (el) el.textContent = on ? '✓' : '';
+      };
+      set('grid', G.gridVisible);
+      set('minimap', !document.getElementById('minimapPanel').classList.contains('hidden'));
+      set('labels', labelsOn);
+      set('water', waterAnimOn);
+    }
+
+    function runMenuAction(act) {
+      switch (act) {
+        case 'new': openModal('newModal'); break;
+        case 'open': document.getElementById('importJsonArea').value = ''; openModal('importModal'); break;
+        case 'save': saveLocal(); break;
+        case 'load': loadLocal(); break;
+        case 'export': openExport(); break;
+        case 'undo': undo(); break;
+        case 'redo': redo(); break;
+        case 'duplicate': duplicateSelected(); break;
+        case 'delete':
+          if (selectedId) { pushUndo(); removeObject(selectedId); showToast('Deleted'); }
+          break;
+        case 'grid': setGrid(!G.gridVisible); break;
+        case 'minimap': {
+          const p = document.getElementById('minimapPanel');
+          p.classList.toggle('hidden');
+          if (!p.classList.contains('hidden')) { minimapDirty = true; }
+          break;
+        }
+        case 'labels': labelsOn = !labelsOn; break;
+        case 'water': waterAnimOn = !waterAnimOn; break;
+        case 'resetcam':
+          camera.position.copy(CAM_HOME.pos);
+          controls.target.copy(CAM_HOME.target);
+          controls.update();
+          break;
+        case 'frame': {
+          const obj = selectedId && getObject(selectedId);
+          if (obj) frameObject(obj); else showToast('Nothing selected');
+          break;
+        }
+        case 'help': openModal('helpModal'); break;
+        case 'about': openModal('aboutModal'); break;
+      }
+    }
+
+    /* modal close buttons */
+    btnCloseExport.addEventListener('click', closeModals);
+    btnCloseImport.addEventListener('click', closeModals);
+    btnCloseNew.addEventListener('click', closeModals);
+    btnCloseHelp.addEventListener('click', closeModals);
+    btnCloseHelp2.addEventListener('click', closeModals);
+    btnCloseAbout.addEventListener('click', closeModals);
+    btnCloseAbout2.addEventListener('click', closeModals);
+    modals.forEach(id => {
+      const m = document.getElementById(id);
+      m.addEventListener('click', (e) => { if (e.target === m) closeModals(); });
+    });
+
+    btnCreateNew.addEventListener('click', () => {
+      const size = parseInt(document.querySelector('input[name="newsize"]:checked').value, 10);
+      pushUndo();
+      newMap(size);
+      closeModals();
+      showToast(`New ${size} × ${size} m map (Ctrl+Z to undo)`);
+    });
+
+    function newMap(size) {
+      for (const o of objects) disposeNode(o.node);
+      objects = [];
+      selectObject(null);
+      idCounter = 1;
+      buildGround(size);
+      refreshOutliner();
+      refreshLinks();
+      refreshDoorAnims();
+      updateStatusBar();
+      markDirty();
+    }    /* =========================================================================
+       11. OUTLINER
        ========================================================================= */
 
     const sceneTree = document.getElementById('sceneTree');
@@ -1633,16 +2256,17 @@
           name.className = 'tree-name';
           name.textContent = objLabel(o);
           item.append(badge, name);
-          item.title = o.id;
+          item.title = o.id + ' — double-click to frame';
           item.addEventListener('click', () => selectObject(o.id));
+          item.addEventListener('dblclick', () => { selectObject(o.id); frameObject(o); });
           sceneTree.appendChild(item);
         }
       }
-      document.getElementById('outlinerCount').textContent = total + ' objects';
+      document.getElementById('outlinerCount').textContent = total;
     }
 
     /* =========================================================================
-       9. INSPECTOR
+       12. INSPECTOR
        ========================================================================= */
 
     const inspectorContent = document.getElementById('inspectorContent');
@@ -1761,149 +2385,12 @@
       cb.type = 'checkbox';
       cb.checked = !!checked;
       cb.addEventListener('change', () => onCommit(cb.checked));
-      lbl.append(cb, document.createTextNode(label === '' ? '' : ''));
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(' ' + label));
       wrap.appendChild(lbl);
       row.append(lab, wrap);
       parent.appendChild(row);
       return cb;
-    }
-
-    function rebuildInspector() {
-      inspectorContent.innerHTML = '';
-      const obj = selectedId && getObject(selectedId);
-      if (!obj) {
-        inspectorContent.innerHTML = `
-          <div class="inspector-empty">
-            Nothing selected.<br><br>
-            <b>V</b> select — click objects, drag to move<br>
-            <b>P</b> paint — procedural ground textures<br>
-            <b>B</b> place — prefabs, props, NPC spawns &amp; teleport doors<br><br>
-            Export the scene as <b>JSON</b> and import it back at any time.
-          </div>`;
-        return;
-      }
-
-      /* --- Transform --- */
-      const tb = createSection('Transform', true);
-      addNumberRow(tb, 'X', obj.x, -MAP_SIZE / 2, MAP_SIZE / 2, snapMode || 0.5, v => {
-        pushUndo();
-        obj.x = clamp(snap(v), -MAP_SIZE / 2, MAP_SIZE / 2);
-        obj.node.position.x = obj.x;
-        if (selBox) selBox.update();
-        refreshLinks(); scheduleAutosave();
-      });
-      addNumberRow(tb, 'Z', obj.z, -MAP_SIZE / 2, MAP_SIZE / 2, snapMode || 0.5, v => {
-        pushUndo();
-        obj.z = clamp(snap(v), -MAP_SIZE / 2, MAP_SIZE / 2);
-        obj.node.position.z = obj.z;
-        if (selBox) selBox.update();
-        refreshLinks(); scheduleAutosave();
-      });
-      const rotDeg = Math.round((obj.rotY || 0) * 180 / Math.PI);
-      addSliderRow(tb, 'Rotation', ((rotDeg % 360) + 360) % 360, 0, 360, 5, v => v + '°', (v, commit) => {
-        if (commit) pushUndo();
-        obj.rotY = v * Math.PI / 180;
-        obj.node.rotation.y = obj.rotY;
-        if (commit) scheduleAutosave();
-      });
-      if (obj.type === 'prefab') {
-        addSliderRow(tb, 'Scale', obj.scale || 1, 0.5, 3, 0.05, v => v.toFixed(2) + '×', (v, commit) => {
-          if (commit) pushUndo();
-          obj.scale = v;
-          obj.node.scale.setScalar(v);
-          if (selBox) selBox.update();
-          if (commit) scheduleAutosave();
-        });
-      }
-
-      /* --- Object-specific --- */
-      if (obj.type === 'prefab') {
-        const b = createSection('Prefab', true);
-        addSelectRow(b, 'Type', Object.keys(PREFABS).map(k => [k, PREFABS[k].label]), obj.prefab, v => {
-          pushUndo();
-          obj.prefab = v;
-          disposeNode(obj.node);
-          buildNode(obj);
-          setSelectionBox(obj.node);
-          refreshOutliner(); rebuildInspector(); scheduleAutosave();
-        });
-      } else if (obj.type === 'prop') {
-        const b = createSection('Prop', true);
-        addSelectRow(b, 'Type', Object.keys(PROPS).map(k => [k, PROPS[k].label]), obj.kind, v => {
-          pushUndo();
-          obj.kind = v;
-          disposeNode(obj.node);
-          buildNode(obj);
-          setSelectionBox(obj.node);
-          refreshOutliner(); rebuildInspector(); scheduleAutosave();
-        });
-        if (obj.kind === 'vending') {
-          addColorRow(b, 'Body colour', obj.props.color || '#8f3a3a', v => { obj.props.color = v; rebuildNode(obj); });
-        } else if (obj.kind === 'bench' || obj.kind === 'trashbin' || obj.kind === 'crate' || obj.kind === 'sign') {
-          addColorRow(b, 'Colour', obj.props.color || '#8a6a48', v => { obj.props.color = v; rebuildNode(obj); });
-        }
-      } else if (obj.type === 'npc') {
-        const b = createSection('NPC Spawn', true);
-        addTextRow(b, 'Name', obj.props.name, v => { obj.props.name = v; rebuildNode(obj); refreshOutliner(); });
-        addColorRow(b, 'Outfit', obj.props.color || '#5e81ac', v => { obj.props.color = v; rebuildNode(obj); });
-        addCheckRow(b, 'Quest giver', obj.props.questGiver, v => { obj.props.questGiver = v; rebuildNode(obj); refreshOutliner(); });
-        const hint = document.createElement('div');
-        hint.className = 'modal-hint';
-        hint.textContent = 'Marks where an NPC stands when the scene loads. Quest givers show a ★ in game.';
-        b.appendChild(hint);
-      } else if (obj.type === 'door') {
-        const b = createSection('Teleport Door', true);
-        addTextRow(b, 'Label', obj.props.label, v => { obj.props.label = v; rebuildNode(obj); refreshOutliner(); });
-        addSliderRow(b, 'Trigger radius', obj.props.radius || 1.5, 0.5, 6, 0.1, v => v.toFixed(1) + 'm', (v, commit) => {
-          obj.props.radius = v;
-          if (commit) { pushUndo(); rebuildNode(obj); scheduleAutosave(); }
-          else rebuildNode(obj);
-        });
-        const otherDoors = objects.filter(o => o.type === 'door' && o.id !== obj.id);
-        const linkOpts = [['', '— free point —'], ...otherDoors.map(d => [d.id, '⇄ ' + (d.props.label || d.id)])];
-        addSelectRow(b, 'Links to', linkOpts, obj.props.link || '', v => {
-          pushUndo();
-          obj.props.link = v;
-          refreshLinks(); rebuildInspector(); scheduleAutosave();
-        });
-        const hint = document.createElement('div');
-        hint.className = 'modal-hint';
-        if (obj.props.link) {
-          const t = getObject(obj.props.link);
-          hint.textContent = t
-            ? `Teleports the player to this door's position & facing (exported as sx/sz/sr).`
-            : 'Link target missing — pick another door.';
-        } else {
-          hint.textContent = 'Free-point mode: teleport to the spawn offset below (exported as dest/sx/sz/sr).';
-        }
-        b.appendChild(hint);
-        if (!obj.props.link) {
-          addTextRow(b, 'Dest name', obj.props.destName || 'town', v => { obj.props.destName = v || 'town'; });
-          addNumberRow(b, 'Spawn X', obj.props.spawnX || 0, -MAP_SIZE / 2, MAP_SIZE / 2, 0.5, v => { obj.props.spawnX = v; });
-          addNumberRow(b, 'Spawn Z', obj.props.spawnZ || 0, -MAP_SIZE / 2, MAP_SIZE / 2, 0.5, v => { obj.props.spawnZ = v; });
-          addSliderRow(b, 'Spawn facing', Math.round((obj.props.spawnRot || 0) * 180 / Math.PI), -180, 360, 5, v => v + '°', (v) => { obj.props.spawnRot = v * Math.PI / 180; });
-        }
-      }
-
-      /* --- Actions --- */
-      const ab = createSection('Actions', true);
-      const btnRow = document.createElement('div');
-      btnRow.style.display = 'flex';
-      btnRow.style.gap = '6px';
-      const dupBtn = document.createElement('button');
-      dupBtn.className = 'btn';
-      dupBtn.textContent = 'Duplicate (Ctrl+D)';
-      dupBtn.addEventListener('click', duplicateSelected);
-      const delBtn = document.createElement('button');
-      delBtn.className = 'btn btn-danger';
-      delBtn.textContent = 'Delete';
-      delBtn.addEventListener('click', () => { pushUndo(); removeObject(obj.id); showToast('Deleted'); });
-      btnRow.append(dupBtn, delBtn);
-      ab.appendChild(btnRow);
-      const idNote = document.createElement('div');
-      idNote.className = 'modal-hint';
-      idNote.innerHTML = `id: <code>${obj.id}</code>`;
-      ab.appendChild(idNote);
     }
 
     function addColorRow(parent, label, value, onCommit) {
@@ -1917,7 +2404,7 @@
       inp.className = 'prop-color';
       inp.value = value;
       inp.addEventListener('input', () => onCommit(inp.value));
-      inp.addEventListener('change', () => { pushUndo(); onCommit(inp.value); scheduleAutosave(); });
+      inp.addEventListener('change', () => { pushUndo(); onCommit(inp.value); markDirty(); });
       row.append(lab, inp);
       parent.appendChild(row);
     }
@@ -1927,10 +2414,142 @@
       buildNode(obj);
       setSelectionBox(obj.node);
       refreshLinks();
+      refreshDoorAnims();
+    }
+
+    function rebuildInspector() {
+      inspectorContent.innerHTML = '';
+      const obj = selectedId && getObject(selectedId);
+      if (!obj) {
+        inspectorContent.innerHTML = `
+          <div class="inspector-empty">
+            Nothing selected.<br><br>
+            <b>V</b> select — click objects, drag to move<br>
+            <b>P</b> paint — procedural ground textures<br>
+            <b>G</b> fill — rectangle fill with the brush material<br>
+            <b>B</b> place — prefabs, props, NPC spawns &amp; teleport doors<br><br>
+            Double-click an object to frame it. Export the scene as
+            <b>JSON</b> and import it back at any time.
+          </div>`;
+        return;
+      }
+
+      const tb = createSection('Transform', true);
+      addNumberRow(tb, 'X', obj.x, -halfMap(), halfMap(), snapMode || 0.5, v => {
+        pushUndo();
+        obj.x = clamp(snap(v), -halfMap(), halfMap());
+        obj.node.position.x = obj.x;
+        if (selBox) selBox.update();
+        refreshLinks(); refreshDoorAnims(); markDirty(); minimapDirty = true;
+      });
+      addNumberRow(tb, 'Z', obj.z, -halfMap(), halfMap(), snapMode || 0.5, v => {
+        pushUndo();
+        obj.z = clamp(snap(v), -halfMap(), halfMap());
+        obj.node.position.z = obj.z;
+        if (selBox) selBox.update();
+        refreshLinks(); refreshDoorAnims(); markDirty(); minimapDirty = true;
+      });
+      const rotDeg = Math.round((obj.rotY || 0) * 180 / Math.PI);
+      addSliderRow(tb, 'Rotation', ((rotDeg % 360) + 360) % 360, 0, 360, 5, v => v + '°', (v, commit) => {
+        if (commit) pushUndo();
+        obj.rotY = v * Math.PI / 180;
+        obj.node.rotation.y = obj.rotY;
+        if (commit) markDirty();
+      });
+      if (obj.type === 'prefab') {
+        addSliderRow(tb, 'Scale', obj.scale || 1, 0.5, 3, 0.05, v => v.toFixed(2) + '×', (v, commit) => {
+          if (commit) pushUndo();
+          obj.scale = v;
+          obj.node.scale.setScalar(v);
+          if (selBox) selBox.update();
+          if (commit) markDirty();
+        });
+      }
+
+      if (obj.type === 'prefab') {
+        const b = createSection('Prefab', true);
+        addSelectRow(b, 'Type', Object.keys(PREFABS).map(k => [k, PREFABS[k].label]), obj.prefab, v => {
+          pushUndo();
+          obj.prefab = v;
+          rebuildNode(obj);
+          refreshOutliner(); rebuildInspector(); markDirty();
+        });
+      } else if (obj.type === 'prop') {
+        const b = createSection('Prop', true);
+        addSelectRow(b, 'Type', Object.keys(PROPS).map(k => [k, PROPS[k].label]), obj.kind, v => {
+          pushUndo();
+          obj.kind = v;
+          rebuildNode(obj);
+          refreshOutliner(); rebuildInspector(); markDirty();
+        });
+        if (obj.kind === 'vending') {
+          addColorRow(b, 'Body colour', obj.props.color || '#8f3a3a', v => { obj.props.color = v; rebuildNode(obj); });
+        } else if (['bench', 'trashbin', 'crate', 'sign'].includes(obj.kind)) {
+          addColorRow(b, 'Colour', obj.props.color || '#8a6a48', v => { obj.props.color = v; rebuildNode(obj); });
+        }
+      } else if (obj.type === 'npc') {
+        const b = createSection('NPC Spawn', true);
+        addTextRow(b, 'Name', obj.props.name, v => { obj.props.name = v; rebuildNode(obj); refreshOutliner(); markDirty(); });
+        addColorRow(b, 'Outfit', obj.props.color || '#5e81ac', v => { obj.props.color = v; rebuildNode(obj); });
+        addCheckRow(b, 'Quest giver', obj.props.questGiver, v => { obj.props.questGiver = v; rebuildNode(obj); refreshOutliner(); markDirty(); });
+        const hint = document.createElement('div');
+        hint.className = 'modal-hint';
+        hint.textContent = 'Marks where an NPC stands when the scene loads. Quest givers show a ★ in game.';
+        b.appendChild(hint);
+      } else if (obj.type === 'door') {
+        const b = createSection('Teleport Door', true);
+        addTextRow(b, 'Label', obj.props.label, v => { obj.props.label = v; rebuildNode(obj); refreshOutliner(); markDirty(); });
+        addSliderRow(b, 'Trigger radius', obj.props.radius || 1.5, 0.5, 6, 0.1, v => v.toFixed(1) + 'm', (v, commit) => {
+          obj.props.radius = v;
+          if (commit) { pushUndo(); markDirty(); }
+          rebuildNode(obj);
+        });
+        const otherDoors = objects.filter(o => o.type === 'door' && o.id !== obj.id);
+        const linkOpts = [['', '— free point —'], ...otherDoors.map(d => [d.id, '⇄ ' + (d.props.label || d.id)])];
+        addSelectRow(b, 'Links to', linkOpts, obj.props.link || '', v => {
+          pushUndo();
+          obj.props.link = v;
+          refreshLinks(); rebuildInspector(); markDirty();
+        });
+        const hint = document.createElement('div');
+        hint.className = 'modal-hint';
+        hint.textContent = obj.props.link
+          ? "Teleports the player to this door's position & facing (exported as sx/sz/sr)."
+          : 'Free-point mode: teleport to the spawn offset below (exported as dest/sx/sz/sr).';
+        b.appendChild(hint);
+        if (!obj.props.link) {
+          addTextRow(b, 'Dest name', obj.props.destName || 'town', v => { obj.props.destName = v || 'town'; });
+          addNumberRow(b, 'Spawn X', obj.props.spawnX || 0, -halfMap(), halfMap(), 0.5, v => { obj.props.spawnX = v; });
+          addNumberRow(b, 'Spawn Z', obj.props.spawnZ || 0, -halfMap(), halfMap(), 0.5, v => { obj.props.spawnZ = v; });
+          addSliderRow(b, 'Spawn facing', Math.round((obj.props.spawnRot || 0) * 180 / Math.PI), -180, 360, 5, v => v + '°', (v) => { obj.props.spawnRot = v * Math.PI / 180; });
+        }
+      }
+
+      const ab = createSection('Actions', true);
+      const btnRow = document.createElement('div');
+      btnRow.style.display = 'flex';
+      btnRow.style.gap = '6px';
+      const frameBtn = document.createElement('button');
+      frameBtn.className = 'btn';
+      frameBtn.textContent = 'Frame';
+      frameBtn.addEventListener('click', () => frameObject(obj));
+      const dupBtn = document.createElement('button');
+      dupBtn.className = 'btn';
+      dupBtn.textContent = 'Duplicate';
+      dupBtn.addEventListener('click', duplicateSelected);
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-danger';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => { pushUndo(); removeObject(obj.id); showToast('Deleted'); });
+      btnRow.append(frameBtn, dupBtn, delBtn);
+      ab.appendChild(btnRow);
+      const idNote = document.createElement('div');
+      idNote.className = 'modal-hint';
+      idNote.innerHTML = `id: <code>${obj.id}</code>`;
+      ab.appendChild(idNote);
     }
 
     function updateInspectorTransform(obj) {
-      // live-drag: keep inspector numbers in sync without a full rebuild
       const nums = inspectorContent.querySelectorAll('input.prop-number');
       if (nums.length >= 2 && document.activeElement !== nums[0] && document.activeElement !== nums[1]) {
         nums[0].value = Math.round(obj.x * 100) / 100;
@@ -1939,15 +2558,16 @@
     }
 
     /* =========================================================================
-       10. UNDO / REDO
+       13. UNDO / REDO
        ========================================================================= */
 
     const undoStack = [];
     const redoStack = [];
-    const UNDO_CAP = 40;
+    const UNDO_CAP = 30;
 
     function captureState() {
       return {
+        size: G.size,
         objects: objects.map(o => ({
           id: o.id, type: o.type, prefab: o.prefab, kind: o.kind,
           x: o.x, z: o.z, rotY: o.rotY, scale: o.scale,
@@ -1965,7 +2585,7 @@
     }
 
     function restoreState(state) {
-      // remove all object nodes
+      if (state.size !== G.size) buildGround(state.size);
       for (const o of objects) disposeNode(o.node);
       objects = [];
       selectObject(null);
@@ -1975,12 +2595,12 @@
         buildNode(obj);
       }
       idCounter = Math.max(idCounter, state.idCounter || 1);
-      groundIdx = 0;
       decodeGround(state.groundRle);
       refreshOutliner();
       refreshLinks();
-      updateInfoPill();
-      scheduleAutosave();
+      refreshDoorAnims();
+      updateStatusBar();
+      markDirty();
     }
 
     function undo() {
@@ -1999,8 +2619,11 @@
     btnRedo.addEventListener('click', redo);
 
     /* =========================================================================
-       11. EXPORT / IMPORT / SAVE / LOAD  (kissa-map JSON)
+       14. EXPORT / IMPORT / SAVE / LOAD  (kissa-map JSON)
        ========================================================================= */
+
+    function round2(v) { return Math.round(v * 100) / 100; }
+    function round3(v) { return Math.round(v * 1000) / 1000; }
 
     function mapToJSON(pretty) {
       const doc = {
@@ -2010,13 +2633,13 @@
           name: 'Yamabuki-cho',
           generator: 'kissa-map-editor',
           exportedAt: new Date().toISOString(),
-          gridSize: MAP_SIZE,
+          gridSize: G.size,
           snap: snapMode
         },
         ground: {
           cell: CELL,
-          cols: COLS,
-          rows: ROWS,
+          cols: G.cols,
+          rows: G.rows,
           default: 'grass',
           rle: encodeGround()
         },
@@ -2031,9 +2654,7 @@
           if (o.props && Object.keys(o.props).length) rec.props = JSON.parse(JSON.stringify(o.props));
           return rec;
         }),
-        /* Game-ready door triggers, matching World.doors in index.html:
-           linked doors resolve to the target's transform; free doors use
-           their spawn offset. */
+        /* Game-ready door triggers matching World.doors in index.html. */
         doors: objects.filter(o => o.type === 'door').map(o => {
           const link = o.props.link ? getObject(o.props.link) : null;
           return {
@@ -2049,14 +2670,11 @@
       };
       return pretty ? JSON.stringify(doc, null, 2) : JSON.stringify(doc);
     }
-    function round2(v) { return Math.round(v * 100) / 100; }
-    function round3(v) { return Math.round(v * 1000) / 1000; }
 
     function jsonToMap(doc) {
       if (!doc || doc.format !== 'kissa-map') {
         throw new Error('Not a kissa-map document (missing "format": "kissa-map")');
       }
-      // objects
       for (const o of objects) disposeNode(o.node);
       objects = [];
       selectObject(null);
@@ -2067,8 +2685,7 @@
           type: rec.type,
           prefab: rec.prefab,
           kind: rec.kind,
-          x: clamp(rec.x || 0, -MAP_SIZE / 2, MAP_SIZE / 2),
-          z: clamp(rec.z || 0, -MAP_SIZE / 2, MAP_SIZE / 2),
+          x: rec.x || 0, z: rec.z || 0,
           rotY: rec.rotY || 0,
           scale: rec.scale || 1,
           props: rec.props ? JSON.parse(JSON.stringify(rec.props)) : {}
@@ -2082,42 +2699,38 @@
           if (!isNaN(num)) idCounter = Math.max(idCounter, num + 1);
         }
         objects.push(obj);
+      }
+      // ground (may rebuild for a different map size)
+      const wantSize = (doc.ground && doc.ground.cols * (doc.ground.cell || 1)) || G.size;
+      if (MAP_SIZES.includes(wantSize) && wantSize !== G.size) buildGround(wantSize);
+      for (const obj of objects) {
+        obj.x = clamp(obj.x, -halfMap(), halfMap());
+        obj.z = clamp(obj.z, -halfMap(), halfMap());
         buildNode(obj);
       }
-      // ground
-      groundIdx = 0;
       if (doc.ground && doc.ground.rle) {
         cells.fill(MAT_INDEX[doc.ground.default] || 0);
         decodeGround(doc.ground.rle);
       } else {
-        clearCells('grass');
+        clearCellsAll('grass');
       }
       refreshOutliner();
       refreshLinks();
-      updateInfoPill();
-      scheduleAutosave();
+      refreshDoorAnims();
+      updateStatusBar();
+      markDirty();
     }
 
     /* ---- export modal ---- */
-    const exportModal = document.getElementById('exportModal');
-    const importModal = document.getElementById('importModal');
-    function closeModals() {
-      exportModal.classList.remove('open');
-      importModal.classList.remove('open');
-    }
-    btnOpenExport.addEventListener('click', () => {
+    function openExport() {
       document.getElementById('exportCodeArea').value = mapToJSON(true);
-      exportModal.classList.add('open');
-    });
-    btnCloseExport.addEventListener('click', closeModals);
+      openModal('exportModal');
+    }
+    btnOpenExport.addEventListener('click', openExport);
     btnOpenImport.addEventListener('click', () => {
       document.getElementById('importJsonArea').value = '';
-      importModal.classList.add('open');
+      openModal('importModal');
     });
-    btnCloseImport.addEventListener('click', closeModals);
-    [exportModal, importModal].forEach(m => m.addEventListener('click', (e) => {
-      if (e.target === m) closeModals();
-    }));
 
     btnCopyJson.addEventListener('click', () => {
       const area = document.getElementById('exportCodeArea');
@@ -2134,7 +2747,7 @@
       const blob = new Blob([mapToJSON(true)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = (document.getElementById('exportCodeArea').value.length ? 'yamabuki-cho' : 'yamabuki-cho') + '-map.json';
+      a.download = 'yamabuki-cho-map.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       showToast('Downloaded map JSON');
@@ -2166,30 +2779,35 @@
       importFileInput.value = '';
     });
 
-    /* ---- New / Save / Load (localStorage) ---- */
-    btnNew.addEventListener('click', () => {
-      pushUndo();
-      jsonToMap({ format: 'kissa-map', version: 1, ground: { rle: null, default: 'grass' }, objects: [] });
-      showToast('New empty map (Ctrl+Z to undo)');
-    });
-
+    /* ---- Save / Load (localStorage) + autosave ---- */
+    const saveDot = document.getElementById('saveDot');
+    const saveText = document.getElementById('saveText');
     let autosaveTimer = null;
-    function scheduleAutosave() {
+
+    function markDirty() {
+      saveDot.classList.add('dirty');
+      saveText.textContent = 'unsaved changes';
       clearTimeout(autosaveTimer);
       autosaveTimer = setTimeout(() => {
-        try { localStorage.setItem(LS_KEY, mapToJSON(false)); } catch (e) { /* quota */ }
+        try {
+          localStorage.setItem(LS_KEY, mapToJSON(false));
+          saveDot.classList.remove('dirty');
+          saveText.textContent = 'autosaved ' + new Date().toTimeString().slice(0, 5);
+        } catch (e) { /* quota */ }
       }, 800);
     }
 
-    btnSave.addEventListener('click', () => {
+    function saveLocal() {
       try {
         localStorage.setItem(LS_KEY, mapToJSON(false));
+        saveDot.classList.remove('dirty');
+        saveText.textContent = 'saved ' + new Date().toTimeString().slice(0, 5);
         showToast('Saved to browser storage');
       } catch (e) {
         showToast('Save failed: ' + e.message);
       }
-    });
-    btnLoad.addEventListener('click', () => {
+    }
+    function loadLocal() {
       const raw = localStorage.getItem(LS_KEY);
       if (!raw) { showToast('No saved map found'); return; }
       try {
@@ -2199,17 +2817,40 @@
       } catch (err) {
         showToast('Load failed: ' + err.message);
       }
-    });
+    }
 
     /* =========================================================================
-       12. INFO PILL, TOAST, ANIMATE LOOP, BOOT
+       15. STATUS BAR, TOAST, ANIMATE LOOP, BOOT
        ========================================================================= */
 
     const vpInfo = document.getElementById('vpInfo');
-    function updateInfoPill() {
-      const toolName = { select: 'Select', paint: 'Paint · ' + brushMat, place: 'Place' }[tool];
-      const sel = selectedId ? ' | sel: ' + selectedId : '';
-      vpInfo.textContent = `${toolName} | snap ${snapMode > 0 ? snapMode + 'm' : 'off'} | ${objects.length} objects${sel}`;
+    const stCursor = document.getElementById('stCursor');
+    const stTool = document.getElementById('stTool');
+    const stSel = document.getElementById('stSel');
+    const stWater = document.getElementById('stWater');
+    const stObjects = document.getElementById('stObjects');
+    const stMap = document.getElementById('stMap');
+    const stFps = document.getElementById('stFps');
+
+    function updateStatusBar() {
+      const toolName = {
+        select: 'Select',
+        paint: 'Paint · ' + brushMat + ' · ' + brushRadius + 'm',
+        fill: 'Fill · ' + brushMat,
+        place: 'Place'
+      }[tool];
+      stTool.textContent = toolName;
+      stSel.textContent = selectedId
+        ? 'sel: ' + selectedId + ' (' + objLabel(getObject(selectedId)) + ')'
+        : 'no selection';
+      stWater.textContent = 'water ' + waterCells.size;
+      stObjects.textContent = 'objects ' + objects.length;
+      stMap.textContent = 'map ' + G.size + '×' + G.size + ' m · snap ' + (snapMode > 0 ? snapMode + 'm' : 'off');
+      vpInfo.innerHTML = `<b>${toolName.split(' ·')[0]}</b> | snap ${snapMode > 0 ? snapMode + 'm' : 'off'}` +
+        (selectedId ? ` | sel ${selectedId}` : '');
+      if (lastGroundPt) {
+        stCursor.textContent = 'x ' + lastGroundPt.x.toFixed(1) + ' · z ' + lastGroundPt.z.toFixed(1);
+      }
     }
 
     function showToast(msg) {
@@ -2220,40 +2861,74 @@
       el._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    /* FPS + throttled systems */
+    let fpsFrames = 0, fpsTime = 0;
+    let waterTimer = 0, labelTimer = 0;
+
+    function updateLabels() {
+      if (!labelsOn) return;
+      for (const o of objects) {
+        const sp = o.node && o.node.userData.labelSprite;
+        if (!sp) continue;
+        const dx = o.x - camera.position.x, dz = o.z - camera.position.z;
+        sp.visible = (dx * dx + dz * dz) < 110 * 110 || o.id === selectedId;
+      }
+    }
+
     const clock = new THREE.Clock();
-    let waterTimer = 0;
     function animate() {
       requestAnimationFrame(animate);
-      const dt = clock.getDelta();
+      const dt = Math.min(0.1, clock.getDelta());
       const t = clock.elapsedTime;
 
+      flyCamera(dt);
       controls.update();
+
+      // shadow frustum follows the look-at point
+      keyLight.position.copy(controls.target).add(LIGHT_OFFSET);
+      keyLight.target.position.copy(controls.target);
 
       // animated water (~7 fps cycle)
       waterTimer += dt;
       if (waterTimer > 0.14) { waterTimer = 0; tickWater(); }
 
-      // portal pulse + brush-cursor idle spin
-      for (const o of objects) {
-        if (o.type !== 'door' || !o.node) continue;
-        o.node.traverse(n => {
-          if (n.userData.isPortal) {
-            n.material.opacity = 0.32 + 0.16 * Math.sin(t * 2.4 + o.x * 0.7);
-          }
-        });
+      // door portal pulse (cached refs)
+      for (const d of doorPortalAnims) {
+        d.mat.opacity = 0.32 + 0.16 * Math.sin(t * 2.4 + d.phase);
+      }
+
+      // label distance culling (throttled)
+      labelTimer += dt;
+      if (labelTimer > 0.3) { labelTimer = 0; updateLabels(); }
+
+      // minimap (throttled, dirty-driven)
+      mmTimer += dt;
+      if (mmTimer > 0.2) {
+        mmTimer = 0;
+        if (minimapDirty || waterCells.size) {
+          if (!document.getElementById('minimapPanel').classList.contains('hidden')) drawMinimap();
+          minimapDirty = false;
+        }
       }
 
       renderer.render(scene, camera);
+
+      fpsFrames++;
+      fpsTime += dt;
+      if (fpsTime >= 1) {
+        stFps.textContent = Math.round(fpsFrames / fpsTime) + ' fps';
+        fpsFrames = 0; fpsTime = 0;
+      }
     }
 
     function boot() {
       resizeViewport();
+      buildGround(512);
       refreshOutliner();
-      updateInfoPill();
+      updateStatusBar();
       setTool('select');
       animate();
 
-      // Restore the autosaved scene if present, else seed a small demo area
       const raw = localStorage.getItem(LS_KEY);
       if (raw) {
         try {
@@ -2265,47 +2940,57 @@
       seedDemoScene();
     }
 
-    /* A tiny starter layout so the editor never opens empty: two roads
-       crossing, a river with animated water, a couple of houses, props,
-       an NPC spawn and a pair of linked teleport doors. */
+    /* A starter layout so the editor never opens empty: crossing roads, a
+       river with animated water, a plaza, houses, props, NPC spawns and a
+       pair of linked teleport doors. */
     function seedDemoScene() {
-      // river: a diagonal band of water
-      for (let cz = 0; cz < ROWS; cz++) {
-        for (let cx = 0; cx < COLS; cx++) {
-          const wx = cx - COLS / 2 + 0.5, wz = cz - ROWS / 2 + 0.5;
-          const d = Math.abs(wx - (wz * 0.6 + 34));
+      const H = G.size / 2;
+      // river: a diagonal band of water with sandy banks
+      for (let cz = 0; cz < G.rows; cz++) {
+        for (let cx = 0; cx < G.cols; cx++) {
+          const wx = cx - G.cols / 2 + 0.5, wz = cz - G.rows / 2 + 0.5;
+          const d = Math.abs(wx - (wz * 0.6 + H * 0.34));
           if (d < 3.2) paintCell(cx, cz, 'water');
           else if (d < 4.6) paintCell(cx, cz, 'sand');
         }
       }
-      // roads
-      for (let i = -MAP_SIZE / 2; i < MAP_SIZE / 2; i++) {
+      // roads: east-west + north-south through the centre, plus sidewalks
+      for (let i = -H; i < H; i++) {
         for (let w = -3; w <= 3; w++) {
-          paintCell(...rev(worldToCell(i, -8 + w)), 'road');
-          paintCell(...rev(worldToCell(-12 + w, i)), 'road');
+          paintCell(...cellPair(i, -8 + w), 'road');
+          paintCell(...cellPair(-12 + w, i), 'road');
         }
+        paintCell(...cellPair(i, -12), 'sidewalk');
+        paintCell(...cellPair(i, -4), 'sidewalk');
+        paintCell(...cellPair(-16, i), 'sidewalk');
+        paintCell(...cellPair(-8, i), 'sidewalk');
       }
-      function rev(p) { return [p.cx, p.cz]; }
-      // sidewalks along the east-west road
-      for (let i = -MAP_SIZE / 2; i < MAP_SIZE / 2; i++) {
-        paintCell(...rev(worldToCell(i, -12)), 'sidewalk');
-        paintCell(...rev(worldToCell(i, -4)), 'sidewalk');
+      function cellPair(x, z) {
+        const c = worldToCell(x, z);
+        return [c.cx, c.cz];
       }
+      // plaza at the crossroads
+      fillRect(...cellPair(2, -2), ...cellPair(20, 16), 'plaza');
 
       addObject({ type: 'prefab', prefab: 'house_1f_american', x: -22, z: -20, rotY: 0 }, false);
       addObject({ type: 'prefab', prefab: 'house_2f_japanese', x: -4, z: -22, rotY: Math.PI }, false);
       addObject({ type: 'prefab', prefab: 'shop_mart', x: 14, z: 6, rotY: -Math.PI / 2 }, false);
+      addObject({ type: 'prefab', prefab: 'school_hall', x: -30, z: 22, rotY: Math.PI / 2 }, false);
       addObject({ type: 'prop', kind: 'vending', x: 9.5, z: 6, rotY: -Math.PI / 2, props: { color: '#8f3a3a' } }, false);
       addObject({ type: 'prop', kind: 'bench', x: -16, z: -13.5, rotY: Math.PI, props: {} }, false);
       addObject({ type: 'prop', kind: 'streetlamp', x: -8, z: -13, rotY: 0, props: {} }, false);
+      addObject({ type: 'prop', kind: 'streetlamp', x: 4, z: -13, rotY: 0, props: {} }, false);
       addObject({ type: 'prop', kind: 'tree', x: -28, z: -14, rotY: 0, props: {} }, false);
       addObject({ type: 'prop', kind: 'tree', x: 24, z: -16, rotY: 1.2, props: {} }, false);
-      const npc = addObject({ type: 'npc', x: -10, z: -10, rotY: 0, props: { name: 'Keiko', color: '#bf616a', questGiver: true } }, false);
+      addObject({ type: 'prop', kind: 'tree', x: 26, z: 20, rotY: 2.1, props: {} }, false);
+      addObject({ type: 'npc', x: -10, z: -10, rotY: 0, props: { name: 'Keiko', color: '#bf616a', questGiver: true } }, false);
+      addObject({ type: 'npc', x: 10, z: 8, rotY: -1.5, props: { name: 'Sota', color: '#5e81ac', questGiver: false } }, false);
       const d1 = addObject({ type: 'door', x: -18, z: 4, rotY: 0, props: { label: 'Shrine Gate', link: '', radius: 1.5, destName: 'shrine', spawnX: 40, spawnZ: 30, spawnRot: 3.14 } }, false);
       const d2 = addObject({ type: 'door', x: 30, z: 24, rotY: -1.05, props: { label: 'Town Square', link: d1.id, radius: 1.5 } }, false);
       refreshLinks();
+      refreshDoorAnims();
       selectObject(null);
-      scheduleAutosave();
+      markDirty();
     }
 
     boot();

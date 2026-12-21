@@ -17,3 +17,11 @@ packaging/export/
 neutralinojs.log
 # dev QA renders (generated)
 screenshot/
+
+# --- Map editor Neutralino packaging (generated / vendored, not source) ---
+packaging-editor/node_modules/
+packaging-editor/bin/
+packaging-editor/app/
+packaging-editor/build/
+packaging-editor/dist/
+packaging-editor/export/

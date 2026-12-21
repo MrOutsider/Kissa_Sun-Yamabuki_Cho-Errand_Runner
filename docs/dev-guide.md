@@ -193,15 +193,25 @@ When generating the final `index.html`, structure the file cleanly using this ex
 * **Zero Soft-Locks:** Include an "Unstuck / Return to Cafe" option in the pause menu and clear minimap waypoint arrows pointing toward the current quest objective.
 ---
 
-## 8. Map Editor (`editors/map_editor.html`)
+## 8. Map Editor (`editors/map_editor.html`) — standalone software v2
 
-A self-contained, Quake-style level editor for authoring town scenes, styled
-after the building/NPC editors (same dark dock layout). It exports the whole
-scene as a `kissa-map` JSON document that imports back losslessly.
+A self-contained, Quake-style level editor for authoring **large town maps**,
+styled after the building/NPC editors and shipped as its own application:
+menu bar (File/Edit/View/Help), tool ribbon, collapsible Scene & Inspector
+docks, a live **minimap** (click to jump the camera) and a status bar with
+cursor coordinates, FPS and autosave state. It exports the whole scene as a
+`kissa-map` JSON document that imports back losslessly.
 
-* **Tools** — `V` select (click to select, drag to move with grid snap),
-  `P` paint (procedural ground textures: grass, dirt, sand, road, sidewalk,
-  plaza and **animated water**), `B` place. RMB orbit / MMB pan / wheel zoom.
+* **Map sizes** — 256 / 512 / 1024 m squares (File ▸ New Map); importing a
+  JSON of a different size rebuilds the ground automatically.
+* **Chunked ground rendering** — the map is split into 128 m chunks, each a
+  512 px canvas texture; painting re-uploads only the touched chunk(s) and
+  the water animation only redraws chunks containing water, so 1024 m maps
+  stay smooth. Shadows follow the camera; labels are distance-culled.
+* **Tools** — `V` select (drag-move with grid snap), `P` paint brush
+  (grass, dirt, sand, road, sidewalk, plaza, **animated water**), `G` fill
+  rectangle, `B` place. Camera: RMB orbit / MMB pan / wheel zoom plus a
+  `WASD`/`QE`/`RF` fly mode; double-click frames an object.
 * **Prefabs** — parametric building presets (American/Japanese 1F/2F houses,
   Yamabuki Mart shop, school hall) built by the same style of config-driven
   generator as the building editor.
@@ -211,7 +221,12 @@ scene as a `kissa-map` JSON document that imports back losslessly.
   (dashed arc visualised in the viewport) or a free spawn point.
 * **Persistence** — Export/Import JSON modals, Download `.json`, plus
   Save/Load to `localStorage` (autosaved on every change, restored on boot).
-  Undo/redo (Ctrl+Z/Y, 40 steps) covers objects *and* terrain paint.
+  Undo/redo (Ctrl+Z/Y, 30 steps) covers objects, terrain paint and map size.
+* **Desktop builds** — `node tools/build_editor_binary.mjs` packages the
+  editor as its own Neutralino application (`packaging-editor/`, binary
+  `KissaMapEditor`); the CDN `<script>` tags are patched to vendored local
+  Three.js r128 files so the binary runs fully offline. Output lands in
+  `packaging-editor/export/` (linux-x64, mac-universal, win-x64).
 
 ### `kissa-map` JSON schema (v1)
 
@@ -247,4 +262,5 @@ scene as a `kissa-map` JSON document that imports back losslessly.
   (`{x, z, r, label, dest, sx, sz, sr}`) — linked doors resolve to their
   target door's transform, free doors use their spawn offset.
 * Smoke test: `tests/map_editor_smoke.cjs` (headless Playwright — boot,
-  export/import round-trip, paint/place/drag interactions, undo).
+  export/import round-trip, fill/paint/place/drag interactions, undo,
+  fly camera, map resize on new/import, minimap render).

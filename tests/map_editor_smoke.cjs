@@ -1,102 +1,100 @@
-/* Smoke test for editors/map_editor.html: boot, tool state, JSON round-trip. */
+/* Smoke test for editors/map_editor.html (v2): boot, tools, JSON round-trip,
+   map resize, fill tool, menus. */
 const { chromium } = require('playwright');
 const path = require('path');
 
+const URL = 'file://' + path.resolve(__dirname, '../editors/map_editor.html');
+
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message));
 
-  const url = 'file://' + path.resolve(__dirname, '../editors/map_editor.html');
-  await page.goto(url);
-  await page.waitForTimeout(2500);
+  await page.goto(URL);
+  await page.waitForTimeout(6000); // 512m ground build + demo scene
 
-  // 1. Booted: demo scene should have objects
-  const count1 = await page.evaluate(() => objects.length);
-  console.log('objects after boot:', count1);
+  const fails = [];
+  const check = (name, ok, extra) => {
+    console.log((ok ? 'PASS' : 'FAIL') + ' | ' + name + (extra !== undefined ? ' | ' + extra : ''));
+    if (!ok) fails.push(name);
+  };
 
-  // 2. Water animation state exists
-  const water = await page.evaluate(() => ({
+  // 1. Boot state
+  const boot = await page.evaluate(() => ({
+    objects: objects.length,
+    size: G.size,
+    chunks: G.chunks.length,
     waterCells: waterCells.size,
-    frame: waterFrame,
     doors: objects.filter(o => o.type === 'door').length,
     links: linkGroup.children.length
   }));
-  console.log('water cells / frame:', water);
+  check('boot: 512m map, 16 chunks', boot.size === 512 && boot.chunks === 16, JSON.stringify(boot));
+  check('boot: demo objects placed', boot.objects >= 14, boot.objects);
+  check('boot: river + linked doors', boot.waterCells > 500 && boot.doors === 2 && boot.links === 1);
 
-  // 3. Export JSON
-  const json = await page.evaluate(() => mapToJSON(false));
-  const doc = JSON.parse(json);
-  console.log('export format:', doc.format, 'v' + doc.version,
-    '| objects:', doc.objects.length, '| doors:', doc.doors.length,
-    '| rle len:', doc.ground.rle.length);
-  const linkedDoor = doc.doors.find(d => d.dest && d.dest !== 'town' && d.dest !== 'shrine');
-  console.log('linked door export:', JSON.stringify(linkedDoor));
+  // 2. Export JSON
+  const doc = JSON.parse(await page.evaluate(() => mapToJSON(false)));
+  check('export: kissa-map v1', doc.format === 'kissa-map' && doc.version === 1);
+  check('export: ground cols match', doc.ground.cols === 512 && doc.ground.rle.length > 100,
+    'rle ' + doc.ground.rle.length + ' chars');
+  const linked = doc.doors.find(d => d.dest && d.dest !== 'town' && d.dest !== 'shrine');
+  check('export: linked door resolves target transform', !!linked && typeof linked.sx === 'number',
+    JSON.stringify(linked));
 
-  // 4. Round-trip: mutate scene (paint + place), clear, re-import
+  // 3. Round-trip: mutate, clear, re-import
   await page.evaluate(() => {
     pushUndo();
-    stampBrush(-40, 40, 'road', 4);
+    stampBrush(-60, 60, 'road', 5);
     addObject({ type: 'prop', kind: 'crate', x: 5, z: 5, rotY: 0.3, props: { color: '#9a7b52' } });
-    window.__before = mapToJSON(false);
     jsonToMap({ format: 'kissa-map', version: 1, ground: { default: 'grass', rle: null }, objects: [] });
   });
   const cleared = await page.evaluate(() => objects.length);
-  await page.evaluate(j => jsonToMap(JSON.parse(j)), json);
+  await page.evaluate(j => jsonToMap(JSON.parse(j)), await page.evaluate(() => mapToJSON(false)) && JSON.stringify(doc));
   const restored = await page.evaluate(() => ({
     objects: objects.length,
-    crateGone: !objects.some(o => o.props && o.props.color === '#9a7b52' && o.kind === 'crate'),
-    roadPaintedGone: true
+    crateGone: !objects.some(o => o.kind === 'crate'),
+    water: waterCells.size
   }));
-  console.log('after clear:', cleared, '| after re-import:', restored);
+  check('round-trip: clear then re-import restores demo', cleared === 0 && restored.objects === boot.objects && restored.crateGone && restored.water === boot.waterCells,
+    JSON.stringify(restored));
 
-  // 5. Undo restores the mutated state
+  // 4. Undo restores the pre-mutation state
   await page.evaluate(() => { redoStack.length = 0; undo(); });
-  const afterUndo = await page.evaluate(() => objects.length);
-  console.log('objects after undo (expect 11 — pre-mutation demo state):', afterUndo);
+  check('undo: state restored', await page.evaluate(() => objects.length) === boot.objects);
 
-  // 6. UI: switch tools, check pill + inspector
-  await page.click('#toolPaint');
-  await page.click('.mat-swatch[data-mat="water"]');
-  const pill = await page.textContent('#vpInfo');
-  console.log('pill after paint-tool:', pill);
-  await page.click('#toolSelect');
-  await page.evaluate(() => selectObject(objects.find(o => o.type === 'door').id));
-  await page.waitForTimeout(200);
-  const inspText = await page.textContent('#inspectorContent');
-  console.log('inspector has door fields:', /Trigger radius/.test(inspText) && /Links to/.test(inspText));
-
-  // 6b. Real pointer interaction: paint stroke, place click, drag-move, undo
+  // 5. Fill tool via real pointer drag (road brush)
+  await page.keyboard.press('p'); // paint tool enables the brush palette
+  await page.click('.mat-swatch[data-mat="road"]');
+  await page.keyboard.press('g');
+  const roadBefore = await page.evaluate(() => {
+    let n = 0; for (const v of cells) if (v === MAT_INDEX.road) n++; return n;
+  });
   const box = await page.locator('#viewport-canvas canvas').boundingBox();
   const cx0 = box.x + box.width / 2, cy0 = box.y + box.height / 2;
-
-  // paint: switch tool via keyboard, stamp a road blob at screen centre
-  await page.keyboard.press('p');
-  const cellsBefore = await page.evaluate(() => encodeGround().length);
-  await page.mouse.move(cx0 + 120, cy0 + 60);
+  await page.mouse.move(cx0 - 380, cy0 + 120);
   await page.mouse.down();
-  await page.mouse.move(cx0 + 220, cy0 + 90, { steps: 8 });
+  await page.mouse.move(cx0 - 120, cy0 + 260, { steps: 8 });
   await page.mouse.up();
-  const painted = await page.evaluate(() => waterCells.size >= 0 && objects.length);
-  console.log('paint stroke survived, objects:', painted);
+  const roadAfter = await page.evaluate(() => {
+    let n = 0; for (const v of cells) if (v === MAT_INDEX.road) n++; return n;
+  });
+  check('fill tool: rectangle painted', roadAfter > roadBefore + 100, roadBefore + ' -> ' + roadAfter);
 
-  // place: B tool, click places selected place-item (house 1F american)
+  // 6. Place via click + drag-move + undo
   await page.keyboard.press('b');
   const before = await page.evaluate(() => objects.length);
-  await page.mouse.click(cx0 - 60, cy0 - 40);
+  await page.mouse.click(cx0 - 80, cy0 - 60);
   await page.waitForTimeout(150);
-  const afterPlace = await page.evaluate(() => objects.length);
-  console.log('place click:', before, '->', afterPlace, afterPlace === before + 1 ? 'OK' : 'FAIL');
+  const placed = await page.evaluate(() => objects.length);
+  check('place tool: click places object', placed === before + 1);
 
-  // drag-move the placed house
   const dragInfo = await page.evaluate(() => {
     const o = objects[objects.length - 1];
     return { id: o.id, x: o.x, z: o.z };
   });
   await page.keyboard.press('v');
-  // click on the house: project its position to screen
   const scr = await page.evaluate(([x, z]) => {
     const v = new THREE.Vector3(x, 1, z).project(camera);
     const r = renderer.domElement.getBoundingClientRect();
@@ -104,33 +102,72 @@ const path = require('path');
   }, [dragInfo.x, dragInfo.z]);
   await page.mouse.move(scr.x, scr.y);
   await page.mouse.down();
-  await page.mouse.move(scr.x + 80, scr.y + 30, { steps: 6 });
+  await page.mouse.move(scr.x + 90, scr.y + 40, { steps: 6 });
   await page.mouse.up();
-  await page.waitForTimeout(150);
-  const moved = await page.evaluate(id => {
-    const o = getObject(id);
-    return o ? (o.x !== undefined) : null;
-  }, dragInfo.id);
-  const dragChanged = await page.evaluate(([id, ox, oz]) => {
+  const dragMoved = await page.evaluate(([id, ox, oz]) => {
     const o = getObject(id);
     return Math.abs(o.x - ox) + Math.abs(o.z - oz) > 0.01;
   }, [dragInfo.id, dragInfo.x, dragInfo.z]);
-  console.log('drag-move changed position:', dragChanged ? 'OK' : 'FAIL');
-
-  // undo the drag → position returns to the pre-drag value
+  check('select tool: drag moves object', dragMoved);
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(150);
-  const undoRestored = await page.evaluate(([id, ox, oz]) => {
+  const undoOk = await page.evaluate(([id, ox, oz]) => {
     const o = getObject(id);
     return o && Math.abs(o.x - ox) < 0.01 && Math.abs(o.z - oz) < 0.01;
   }, [dragInfo.id, dragInfo.x, dragInfo.z]);
-  console.log('undo restored pre-drag position:', undoRestored ? 'OK' : 'FAIL');
+  check('undo: drag reverted', undoOk);
 
-  // 7. Screenshot
-  await page.evaluate(() => { selectObject(null); setTool('select'); });
+  // 7. Fly camera (W key)
+  const t0 = await page.evaluate(() => controls.target.z);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('w');
+  const t1 = await page.evaluate(() => controls.target.z);
+  check('fly camera: W pans target', Math.abs(t1 - t0) > 0.5, t0.toFixed(1) + ' -> ' + t1.toFixed(1));
+
+  // 8. Menus + modals
+  await page.click('#menuFile .menu-btn');
+  check('menu: File dropdown opens', await page.isVisible('#menuFile .menu-drop'));
+  await page.click('#menuFile .menu-item[data-act="new"]');
+  check('menu: New Map modal opens', await page.isVisible('#newModal.open'));
+  await page.check('input[name="newsize"][value="256"]');
+  await page.click('#btnCreateNew');
+  await page.waitForTimeout(800);
+  const small = await page.evaluate(() => ({ size: G.size, chunks: G.chunks.length, objects: objects.length }));
+  check('new map: 256m rebuilt', small.size === 256 && small.chunks === 4 && small.objects === 0, JSON.stringify(small));
+
+  // 9. Import a 512m map JSON → ground auto-resizes
+  await page.evaluate(j => jsonToMap(JSON.parse(j)), JSON.stringify(doc));
+  const back512 = await page.evaluate(() => ({ size: G.size, objects: objects.length }));
+  check('import: auto-resize back to 512m', back512.size === 512 && back512.objects === doc.objects.length, JSON.stringify(back512));
+
+  // 10. Inspector shows door fields; minimap draws
+  await page.evaluate(() => selectObject(objects.find(o => o.type === 'door').id));
+  await page.waitForTimeout(150);
+  const insp = await page.textContent('#inspectorContent');
+  check('inspector: door properties', /Trigger radius/.test(insp) && /Links to/.test(insp));
+  const mmDrawn = await page.evaluate(() => {
+    drawMinimap();
+    const d = mmCtx.getImageData(0, 0, MM, MM).data;
+    let nonBg = 0;
+    for (let i = 0; i < d.length; i += 400) if (d[i] > 30 || d[i + 1] > 40) nonBg++;
+    return nonBg > 50;
+  });
+  check('minimap: renders terrain', mmDrawn);
+
+  // 11. Screenshot
+  await page.evaluate(() => {
+    selectObject(null);
+    setTool('select');
+    camera.position.set(52, 44, 62);
+    controls.target.set(0, 0, 0);
+    controls.update();
+  });
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.resolve(__dirname, 'map_editor_shot.png') });
 
   console.log('console errors:', errors.length ? errors : 'none');
   await browser.close();
-  process.exit(errors.length ? 1 : 0);
+  if (fails.length || errors.length) { console.log('RESULT: FAIL (' + fails.length + ' checks)'); process.exit(1); }
+  console.log('RESULT: ALL PASS');
 })().catch(e => { console.error('FATAL', e); process.exit(2); });

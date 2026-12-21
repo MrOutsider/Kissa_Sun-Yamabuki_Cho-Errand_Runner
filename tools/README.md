@@ -82,3 +82,20 @@ Output lands in `screenshot/*.png` (per-building QA renders in `screenshot/tmp/`
 - The renderer flips texture V to match three.js `flipY` semantics.
 - Large planes (>24 m) are tessellated before rendering so per-triangle fog
   and near-plane clipping interpolate smoothly.
+## Packaging: map editor binary (Neutralino)
+
+The map editor is its own standalone application with its own packaging
+project (`packaging-editor/`):
+
+```sh
+node tools/build_editor_binary.mjs
+# -> packaging-editor/export/KissaMapEditor-linux-x64
+# -> packaging-editor/export/KissaMapEditor-mac-universal
+# -> packaging-editor/export/KissaMapEditor-win-x64.exe
+```
+
+Same approach as the game build: `editors/map_editor.html` is never modified —
+the script copies it to `packaging-editor/app/index.html` and patches that copy
+so the Three.js r128 + OrbitControls CDN `<script>` tags resolve to vendored
+local files (`app/resources/js/`), making the binary fully offline. Runtime
+notes are the same as the game build above.

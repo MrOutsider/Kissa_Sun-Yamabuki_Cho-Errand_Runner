@@ -1,0 +1,14 @@
+{
+  "name": "map-editor",
+  "version": "1.0.0",
+  "description": "Standalone desktop build of the Yamabuki-cho Map Editor (editors/map_editor.html) — a Quake-style level editor for large town maps: prefab housing, props, NPC spawns, linked teleport doors and paintable procedural terrain.",
+  "type": "module",
+  "main": "index.html",
+  "scripts": {
+    "build": "node ../tools/build_editor_binary.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.8.0"
+  }
+}
