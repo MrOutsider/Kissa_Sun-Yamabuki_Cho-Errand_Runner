@@ -4102,10 +4102,9 @@ function updateFocus() {
   focus = best;
 }
 
-// interactive objects (vending machine, sleep futon, counters, etc.)
-World.scenes.town.scene.userData.interactiveObjects = [
-  { x: World.scenes.town.scene.userData.vendingMachine.x, z: World.scenes.town.scene.userData.vendingMachine.z, label: 'USE VENDING MACHINE', id: 'vending' },
-];
+// interactive objects (sleep futon, counters, etc.)
+// the town vending machines are scenery now — they deliberately do nothing
+World.scenes.town.scene.userData.interactiveObjects = [];
 World.scenes.cafe1f.scene.userData.interactiveObjects = [
   { ...World.scenes.cafe1f.scene.userData.coffeeCounter, label: 'PICK UP COFFEE', id: 'coffeeCounter' },
 ];
@@ -4787,15 +4786,6 @@ function talkCommuter() {
 /* ---- interactive object handlers ---- */
 function interactObject(id) {
   switch (id) {
-    case 'vending': {
-      if (GameState.money < 120) { UI.Dialogue.start('', ['The vending machine hums cheerfully. You need ¥120...']); break; }
-      GameState.money -= 120;
-      AudioSynth.pickup();
-      UI.toast('-¥120 | Cold corn soup! Warm and soothing.', 'reward');
-      UI.updateStatus();
-      GameState.flags.vendingDrinks = (GameState.flags.vendingDrinks || 0) + 1;
-      break;
-    }
     case 'coffeeCounter': {
       if (qActive('coffee') && !hasItem('coffee')) {
         if (addItem('coffee')) {

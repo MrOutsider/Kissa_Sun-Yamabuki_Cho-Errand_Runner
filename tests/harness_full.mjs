@@ -105,12 +105,17 @@ T('map angle 2 set', () => assert.strictEqual(UI.Map.angle, 1));
 press('KeyM');
 T('map closes', () => assert.strictEqual(UI.Map.open, false));
 
-console.log('== vending machine ==');
+console.log('== vending machine does nothing ==');
 const vm = World.scenes.town.scene.userData.vendingMachine;
 Player.mesh.position.set(vm.x, 0, vm.z + 0.6); step(3);
 const m2 = GameState.money;
-press('KeyE');
-T('vending purchase works', () => { assert.strictEqual(GameState.money, m2 - 120); });
+T('no USE prompt at the machine any more', () =>
+  assert.ok(!focus || focus.ref.id !== 'vending', 'focus: ' + (focus && focus.label)));
+press('KeyE'); step(2);
+T('E at the machine does nothing — no charge, no dialogue', () => {
+  assert.strictEqual(GameState.money, m2);
+  assert.strictEqual(UI.Dialogue.active, false);
+});
 
 console.log('== sleep offers choices, "until tomorrow" advances day ==');
 const dayBefore = GameState.day;
