@@ -159,7 +159,8 @@
   /* centered pop-up: main view (Options button for now) + options view
      (audio volume, mouse sensitivity + key rebinding); #menu-scroll
      scrolls as it grows */
-  #menu-modal { position:absolute; inset:0; z-index:85; display:flex;
+  #menu-modal { position:absolute; width:1280px; height:720px; transform-origin:0 0;
+    z-index:85; display:flex;
     align-items:center; justify-content:center; background:rgba(6,8,14,0.5); }
   #menu-box { width:560px; max-width:92%; color:#e8e0cc; padding:18px 22px;
     background:linear-gradient(rgba(16,18,30,0.97), rgba(10,11,20,0.97));
@@ -209,7 +210,8 @@
 
   /* ============ 3b. DEBUG MENU (~) ============ */
   /* centered box over the game; the inner container scrolls as sections accrue */
-  #debug-modal { position:absolute; inset:0; z-index:80; display:flex;
+  #debug-modal { position:absolute; width:1280px; height:720px; transform-origin:0 0;
+    z-index:80; display:flex;
     align-items:center; justify-content:center; background:rgba(6,8,14,0.5); }
   #debug-box { width:620px; max-width:92%; color:#e8e0cc; padding:18px 22px;
     background:linear-gradient(rgba(16,18,30,0.97), rgba(10,11,20,0.97));
@@ -1005,31 +1007,35 @@ const TextureFactory = {
 /* =====================================================================
    2b. RENDERER & CAMERA — low internal res, upscaled with pixelation
    ===================================================================== */
+// Internal render resolution: 480p (480-line) buffer in a 19:9 aspect —
+// 1013 x 480 (480 * 19/9 rounded), upscaled with object-fit:contain.
+const RES_W = 1013, RES_H = 480;
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-renderer.setSize(480, 270, false);
+renderer.setSize(RES_W, RES_H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(60, RES_W / RES_H, 0.1, 400);
 camera.position.set(0, 10, 20);
 
-/* The canvas is 480x270 upscaled with object-fit:contain, so the rendered
-   game image is letterboxed inside the window. Anchor the HUD, dialogue and
-   map modal to that box so UI never sits on the black bars. */
+/* The canvas is RES_W x RES_H upscaled with object-fit:contain, so the
+   rendered game image is letterboxed inside the window. Anchor the HUD,
+   dialogue and map modal to that box so UI never sits on the black bars. */
 function layoutHud() {
   const ww = window.innerWidth || 1280, wh = window.innerHeight || 720;
-  const s = Math.min(ww / 480, wh / 270);
-  const w = 480 * s, h = 270 * s;
+  const s = Math.min(ww / RES_W, wh / RES_H);
+  const w = RES_W * s, h = RES_H * s;
   const left = (ww - w) / 2, top = (wh - h) / 2;
-  // scale the 1280x720 HUD design surface to the game box (same 16:9 aspect,
-  // so one uniform scale factor fits both axes); the larger design surface
-  // makes every element render 25% smaller on screen
-  const k = w / 1280;
+  // The UI design surface is 1280x720 (16:9) but the game box is 19:9, so
+  // one uniform factor can no longer fit both axes: scale by whichever
+  // binds (the height) and centre the surface inside the game box.
+  const k = Math.min(w / 1280, h / 720);
+  const ul = left + (w - 1280 * k) / 2, ut = top + (h - 720 * k) / 2;
   for (const id of ['hud', 'town-map-modal', 'debug-modal', 'menu-modal']) {
     const el = document.getElementById(id);
-    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.left = ul + 'px'; el.style.top = ut + 'px';
     el.style.transform = 'scale(' + k + ')';
   }
 }
