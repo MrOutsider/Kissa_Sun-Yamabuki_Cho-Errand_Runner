@@ -310,7 +310,7 @@
     <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
     <div class="press-start">— CLICK TO START —</div>
     <div class="controls">
-      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Bike (toggle) &nbsp;•&nbsp; E: Interact<br/>
+      WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Sprint &nbsp;•&nbsp; SPACE: Bike (toggle) &nbsp;•&nbsp; E: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
       M: Town Map &nbsp;•&nbsp; TAB: Menu (Options: sensitivity + key rebinding)<br/>
       ~: Debug menu<br/>
@@ -3452,7 +3452,7 @@ const Player = {
   stepDist: 0,
   speed: 0,
   onBike: false,     // true while the bike is toggled on and spawned
-  shiftHeld: false,  // edge detector: shift TOGGLES the bike, holds don't spam it
+  bikeHeld: false,   // edge detector: SPACE TOGGLES the bike, holds don't spam it
   facing: Math.PI, // radians, model faces +Z at 0 — start facing the cafe
 };
 Player.mesh.position.set(-12, 0, -4);
@@ -3934,16 +3934,18 @@ function updatePlayer(dt) {
   if (down('right') || Keys['ArrowRight']) ix += 1;
   const hasInput = (ix !== 0 || iz !== 0);
 
-  // bike: SHIFT TOGGLES it on/off (rising edge only — holding the key
+  // bike: SPACE TOGGLES it on/off (rising edge only — holding the key
   // down never spam-mounts). No stamina bar — the bike has no limits.
-  const wantBike = !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
-  if (wantBike && !Player.shiftHeld) {
+  const wantBike = !!Keys['Space'];
+  if (wantBike && !Player.bikeHeld) {
     if (Player.onBike) dismountBike(); else mountBike();
   }
-  Player.shiftHeld = wantBike;
+  Player.bikeHeld = wantBike;
 
-  // riding tops out 50% above the old 7.0 cruise
-  const maxSpeed = Player.onBike ? 10.5 : 3.1;
+  // SHIFT sprints at 25% over the walk — and no stamina system gates it.
+  // The 10.5 bike cruise tops both.
+  const sprinting = !Player.onBike && !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
+  const maxSpeed = Player.onBike ? 10.5 : (sprinting ? 3.1 * 1.25 : 3.1);
 
   if (Player.onBike) {
     // TANK CONTROLS + momentum: A/D swing the heading; W winds the speed

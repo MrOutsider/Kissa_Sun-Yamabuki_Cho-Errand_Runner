@@ -43,9 +43,13 @@ T('player moved toward cafe door', () => {
   console.log('     pos:', p.x.toFixed(1), p.z.toFixed(1), 'focus:', focus && focus.label);
   assert.ok(focus && focus.type === 'door', 'expected door focus, got ' + (focus && focus.label));
 });
-press('Space'); step(2);
-T('SPACE does nothing — the door stays un-entered', () =>
-  assert.strictEqual(currentSceneName, 'town'));
+key('Space'); step(3); // held across frames so the rising edge registers
+T('SPACE toggles the bike on at the door', () => assert.strictEqual(Player.onBike, true));
+T('...but does not enter the door', () => assert.strictEqual(currentSceneName, 'town'));
+rel('Space'); step(2);
+key('Space'); step(3);
+T('SPACE toggles the bike back off', () => assert.strictEqual(Player.onBike, false));
+rel('Space'); step(2);
 press('KeyE');
 T('E enters, entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
 T('player mesh re-parented into interior scene', () => assert.strictEqual(Player.mesh.parent, World.scenes.cafe1f.scene));
@@ -150,14 +154,14 @@ T('same day, now 18:00', () => {
   assert.strictEqual(GameState.timeMin, 18 * 60);
 });
 
-console.log('== bike: shift toggles it on/off ==');
+console.log('== bike: space toggles it on/off ==');
 switchScene('town', -12, -2, 0); step(2);
 T('no stamina/energy system left', () => {
   assert.strictEqual(Player.energy, undefined);
   assert.strictEqual(Player.running, undefined);
 });
-key('ShiftLeft'); step(3);
-T('pressing shift mounts the bike', () => assert.strictEqual(Player.onBike, true));
+key('Space'); step(3);
+T('pressing SPACE mounts the bike', () => assert.strictEqual(Player.onBike, true));
 T('bike spawns into the current scene', () => assert.ok(Bike.mesh && Bike.mesh.parent === World.scenes.town.scene));
 T('smoke pool spawns with the bike', () => assert.ok(BikeSmoke.pts && BikeSmoke.pts.parent === World.scenes.town.scene));
 T('pedaling pose: legs pitched forward, arms on the bars', () => {
@@ -165,13 +169,13 @@ T('pedaling pose: legs pitched forward, arms on the bars', () => {
   assert.ok(legs[0].rotation.x < -0.1 && legs[1].rotation.x < -0.1, 'legs not pedaling: ' + legs[0].rotation.x + '/' + legs[1].rotation.x);
   assert.ok(Math.abs(arms[0].rotation.x + 1.05) < 1e-6, 'arms not on the bars');
 });
-step(20); // keep shift held: the toggle must NOT flip back while held
-T('holding shift keeps you mounted (it is a toggle, not a hold)', () =>
+step(20); // keep space held: the toggle must NOT flip back while held
+T('holding SPACE keeps you mounted (it is a toggle, not a hold)', () =>
   assert.strictEqual(Player.onBike, true));
-rel('ShiftLeft'); step(3);
-T('releasing shift keeps you mounted too', () => assert.strictEqual(Player.onBike, true));
-key('ShiftLeft'); step(3);
-T('pressing shift again toggles the bike off', () => assert.strictEqual(Player.onBike, false));
+rel('Space'); step(3);
+T('releasing SPACE keeps you mounted too', () => assert.strictEqual(Player.onBike, true));
+key('Space'); step(3);
+T('pressing SPACE again toggles the bike off', () => assert.strictEqual(Player.onBike, false));
 T('bike despawns from the scene graph', () => assert.ok(!Bike.mesh.parent));
 T('smoke pool leaves the scene on dismount', () => assert.ok(!BikeSmoke.pts.parent));
 T('limbs return to neutral', () => {
@@ -179,9 +183,25 @@ T('limbs return to neutral', () => {
   assert.ok(Math.abs(arms[0].rotation.x) < 1e-9 && Math.abs(legs[0].rotation.x) < 1e-9);
 });
 
+console.log('== sprint: shift runs 25% over the walk ==');
+switchScene('town', -12, -2, 0); step(2);
+key('KeyW'); step(6);
+T('walking speed is 3.1', () => assert.ok(Math.abs(Player.speed - 3.1) < 1e-9, 'speed=' + Player.speed));
+key('ShiftLeft'); step(6);
+T('SHIFT sprints 25% faster than the walk', () =>
+  assert.ok(Math.abs(Player.speed - 3.875) < 1e-9, 'speed=' + Player.speed));
+rel('ShiftLeft'); step(6);
+T('releasing shift drops back to the walk', () =>
+  assert.ok(Math.abs(Player.speed - 3.1) < 1e-9, 'speed=' + Player.speed));
+rel('KeyW'); step(2);
+T('no stamina system gates any of it', () => {
+  assert.strictEqual(Player.energy, undefined);
+  assert.strictEqual(Player.stamina, undefined);
+});
+
 console.log('== bike: tank controls, momentum & skid smoke ==');
-rel('ShiftLeft'); step(2); // clear the held state from the toggle-off above
-key('ShiftLeft'); step(2); rel('ShiftLeft'); step(2);
+rel('Space'); step(2); // clear the held state from the toggle-off above
+key('Space'); step(2); rel('Space'); step(2);
 T('shift toggles back on', () => assert.strictEqual(Player.onBike, true));
 T('tank controls: A/D steer the heading instead of strafing', () => {
   Player.facing = 0;
@@ -231,7 +251,7 @@ T('no smoke once stopped', () => {
 switchScene('town', -12, -2, 0); step(2); // simulate a scene switch mid-ride
 T('bike + smoke re-home into the scene after a switch', () =>
   assert.ok(Bike.mesh.parent === World.scenes.town.scene && BikeSmoke.pts.parent === World.scenes.town.scene));
-key('ShiftLeft'); step(2); rel('ShiftLeft'); step(2);
+key('Space'); step(2); rel('Space'); step(2);
 T('final toggle dismounts', () => assert.strictEqual(Player.onBike, false));
 
 console.log('== handkerchief quest ==');

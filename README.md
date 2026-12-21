@@ -15,7 +15,7 @@ via an import map.
 Or open `index.html` in any modern browser (or serve the folder — e.g.
 `python3 -m http.server` / `npx serve`). Click once to insert the coin and start.
 
-- **WASD / arrows** — move, **SHIFT** — toggle the bike on/off (tank controls with momentum: W accelerates, S brakes/reverses, A/D steer, let off to coast — the tires smoke when you slide)
+- **WASD / arrows** — move, **SHIFT** — sprint (+25% speed, no stamina system), **SPACE** — toggle the bike on/off (tank controls with momentum: W accelerates, S brakes/reverses, A/D steer, let off to coast — the tires smoke when you slide)
 - **E** — interact, talk, pick up (SPACE deliberately does nothing)
 - **~** — debug menu (centered box, scrollable): set the time of day; the town clock pauses while it's open
 - **mouse drag / click** — look around (optional pointer lock), **wheel** — zoom
