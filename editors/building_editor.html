@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LowPolyBuilding — Home Customizer V2</title>
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg-darkest: #181b21;
+      --bg-panel: #1d2129;
+      --bg-control: #252a34;
+      --bg-hover: #2f3643;
+      --border: #323846;
+      --accent: #478cbf; /* Godot Blue */
+      --accent-hover: #589dd1;
+      --text-main: #d8dee9;
+      --text-muted: #8b94a5;
+      --text-bright: #ffffff;
+      --radius: 2px;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-darkest);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 12px;
+    }
+
+    /* App Shell Layout */
+    .editor-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Top Compact Toolbar */
+    .toolbar {
+      height: 36px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      gap: 6px;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+    .toolbar::-webkit-scrollbar { height: 0; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--text-bright);
+      padding-right: 10px;
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 1px;
+    }
+
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding-right: 6px;
+      border-right: 1px solid var(--border);
+    }
+    .tb-group:last-child {
+      border-right: none;
+      margin-left: auto;
+      padding-right: 0;
+    }
+
+    .btn {
+      background: var(--bg-control);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-bright);
+    }
+    .btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--text-bright);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--text-bright);
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    select.tb-select {
+      background: var(--bg-darkest);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px 6px;
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Main Workspace (3-Column Dock) */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Left Dock: Scene / Outliner */
+    .outliner {
+      width: 210px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .panel-header {
+      height: 26px;
+      background: var(--bg-darkest);
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tree-view {
+      padding: 6px 4px;
+      overflow-y: auto;
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .tree-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 6px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: var(--text-main);
+    }
+    .tree-item:hover {
+      background: var(--bg-hover);
+    }
+    .tree-item.selected {
+      background: rgba(71, 140, 191, 0.25);
+      border: 1px solid rgba(71, 140, 191, 0.5);
+      color: var(--text-bright);
+    }
+    .tree-indent-1 { padding-left: 18px; }
+    .tree-indent-2 { padding-left: 32px; }
+    .node-badge {
+      font-size: 9px;
+      padding: 0 3px;
+      border-radius: 1px;
+      background: var(--bg-control);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    /* Center Dock: 3D Viewport */
+    .viewport-wrap {
+      flex: 1;
+      position: relative;
+      background: var(--bg-darkest);
+      overflow: hidden;
+      min-width: 0;
+    }
+    #viewport-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .viewport-overlay {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: flex;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .vp-pill {
+      pointer-events: auto;
+      background: rgba(24, 27, 33, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px 7px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .viewport-controls {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      gap: 4px;
+    }
+
+    /* Right Dock: Inspector Panel */
+    .inspector {
+      width: 280px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .inspector-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 16px;
+    }
+    .inspector-scroll::-webkit-scrollbar { width: 6px; }
+    .inspector-scroll::-webkit-scrollbar-thumb { background: var(--border); }
+
+    /* Collapsible Property Sections */
+    .prop-section {
+      border-bottom: 1px solid var(--border);
+    }
+    .prop-section-header {
+      background: var(--bg-control);
+      padding: 5px 8px;
+      font-weight: 600;
+      font-size: 11px;
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid transparent;
+    }
+    .prop-section-header:hover {
+      background: var(--bg-hover);
+    }
+    .prop-section.open .prop-section-header {
+      border-bottom-color: var(--border);
+    }
+    .prop-section-body {
+      display: none;
+      padding: 8px;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--bg-panel);
+    }
+    .prop-section.open .prop-section-body {
+      display: flex;
+    }
+
+    /* Boxy Property Row */
+    .prop-row {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .prop-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .prop-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    select.prop-select {
+      width: 100%;
+      background: var(--bg-darkest);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px 5px;
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+    }
+    select.prop-select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"].prop-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: var(--bg-darkest);
+      border: 1px solid var(--border);
+      border-radius: 1px;
+      outline: none;
+      min-width: 40px;
+    }
+    input[type="range"].prop-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 14px;
+      background: var(--accent);
+      border: 1px solid var(--text-bright);
+      border-radius: 1px;
+      cursor: pointer;
+    }
+    .val-readout {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-main);
+      width: 34px;
+      text-align: right;
+    }
+
+    /* Color Swatches & Picker */
+    .swatch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      align-items: center;
+    }
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--border);
+      border-radius: 1px;
+      cursor: pointer;
+    }
+    .swatch.active {
+      border: 1.5px solid var(--accent);
+      outline: 1px solid var(--text-bright);
+    }
+    input[type="color"].prop-color {
+      width: 24px;
+      height: 18px;
+      border: 1px solid var(--border);
+      border-radius: 1px;
+      background: var(--bg-darkest);
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--text-main);
+      font-size: 11px;
+    }
+    .checkbox-label input {
+      accent-color: var(--accent);
+    }
+
+    /* Boxy Modal (Export / Import) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 16, 0.72);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 660px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      background: var(--bg-darkest);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      color: var(--text-bright);
+    }
+    .modal-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .modal-hint {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    textarea.code-box {
+      width: 100%;
+      height: 290px;
+      background: var(--bg-darkest);
+      color: #a3be8c;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+    .modal-footer {
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      background: var(--bg-darkest);
+    }
+
+    /* Status Toast */
+    .status-toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-darkest);
+      border: 1px solid var(--accent);
+      color: var(--text-bright);
+      padding: 5px 12px;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 200;
+    }
+    .status-toast.show {
+      opacity: 1;
+    }
+
+    /* Mobile Fallback */
+    @media (max-width: 820px) {
+      .outliner { display: none; }
+      .workspace { flex-direction: column; }
+      .viewport-wrap { height: 48vh; }
+      .inspector { width: 100%; height: 48vh; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="editor-shell">
+    <!-- Top Compact Toolbar -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span>LowPolyBuilding Editor V2</span>
+      </div>
+
+      <div class="tb-group" role="group" aria-label="Architectural Style">
+        <button class="btn active" data-style="american">American</button>
+        <button class="btn" data-style="japanese">Japanese</button>
+      </div>
+
+      <div class="tb-group">
+        <button class="btn" id="btnRandomize">Randomize</button>
+        <button class="btn" id="btnReset">Reset</button>
+      </div>
+
+      <div class="tb-group">
+        <select class="tb-select" id="slotSelect">
+          <option value="slot1">Slot 1</option>
+          <option value="slot2">Slot 2</option>
+          <option value="slot3">Slot 3</option>
+        </select>
+        <button class="btn" id="btnSaveSlot">Save</button>
+        <button class="btn" id="btnLoadSlot">Load</button>
+      </div>
+
+      <div class="tb-group">
+        <button class="btn" id="btnOpenImport">Import JSON</button>
+        <button class="btn btn-primary" id="btnOpenExport">Export HTML</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Editor Workspace -->
+    <main class="workspace">
+      <!-- Left Dock: Scene / Outliner -->
+      <aside class="outliner">
+        <div class="panel-header">
+          <span>Scene</span>
+          <span style="font-size:10px; opacity:0.7;">Hierarchy</span>
+        </div>
+        <div class="tree-view" id="sceneTree">
+          <div class="tree-item selected" data-section="sec-style">
+            <span class="node-badge">3D</span><span>Building_Root</span>
+          </div>
+          <div class="tree-item tree-indent-1" data-section="sec-walls">
+            <span class="node-badge">M</span><span>Foundation</span>
+          </div>
+          <div class="tree-item tree-indent-1" data-section="sec-walls">
+            <span class="node-badge">M</span><span>Walls</span>
+          </div>
+          <div class="tree-item tree-indent-2" data-section="sec-windows">
+            <span class="node-badge">M</span><span>Windows</span>
+          </div>
+          <div class="tree-item tree-indent-2" data-section="sec-door">
+            <span class="node-badge">M</span><span>Door</span>
+          </div>
+          <div class="tree-item tree-indent-1" data-section="sec-roof">
+            <span class="node-badge">M</span><span>Roof</span>
+          </div>
+          <div class="tree-item tree-indent-1" data-section="sec-extras">
+            <span class="node-badge">M</span><span>Exterior Details & Landscaping</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Dock: 3D Viewport -->
+      <section class="viewport-wrap">
+        <div id="viewport-canvas"></div>
+        <div class="viewport-overlay">
+          <div class="vp-pill" id="vpInfo">Perspective | Style: American</div>
+        </div>
+        <div class="viewport-controls">
+          <button class="btn" id="btnTurntable">Auto-Rotate: OFF</button>
+          <button class="btn" id="btnResetCam">Reset Cam</button>
+          <button class="btn" id="btnBgToggle">BG: Dark</button>
+        </div>
+      </section>
+
+      <!-- Right Dock: Inspector Panel -->
+      <aside class="inspector">
+        <div class="panel-header">
+          <span>Inspector</span>
+          <span style="font-size:10px; opacity:0.7;">buildingConfig</span>
+        </div>
+        <div class="inspector-scroll" id="inspectorContent">
+          <!-- Populated by JS -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Export HTML Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Export Inline Building HTML Snippet</span>
+        <button class="btn" id="btnCloseExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          Copy the self-contained block between <code>&lt;!-- COPY START: BUILDING MODEL --&gt;</code> and <code>&lt;!-- COPY END: BUILDING MODEL --&gt;</code> directly into your single-file Three.js game, or download a standalone preview <code>.html</code> file.
+        </div>
+        <textarea class="code-box" id="exportCodeArea" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnDownloadHtml">Download .html File</button>
+        <button class="btn btn-primary" id="btnCopyCode">Copy Code</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>Import buildingConfig JSON</span>
+        <button class="btn" id="btnCloseImport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-hint">
+          Paste a previously exported <code>buildingConfig</code> JSON object below (with or without <code>const buildingConfig =</code>) to load it back into the editor.
+        </div>
+        <textarea class="code-box" id="importJsonArea" placeholder='{ "style": "japanese", "floors": 2, ... }'></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnApplyImport">Load Config</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Toast -->
+  <div class="status-toast" id="toast"></div>
+
+  <script>
+    /* =========================================================================
+       1. CONFIGURATION, PRESETS & PALETTES
+       ========================================================================= */
+    const STYLE_PRESETS = {
+      american: {
+        style: 'american',
+        width: 4.8,
+        depth: 4.0,
+        floors: 2,
+        floorHeight: 2.2,
+        wallStyle: 'siding',       // siding | brick | plaster | wood
+        wallColor: '#d8dee9',
+        trimColor: '#eceff4',
+        foundationColor: '#5c6472',
+        windowStyle: 'colonial',   // colonial | modern | shoji | round
+        windowCount: 2,
+        windowColor: '#72a8d8',
+        windowFrameColor: '#eceff4',
+        windowGlow: false,
+        doorStyle: 'panel',        // panel | double | sliding | arch
+        doorColor: '#8f3a3a',
+        roofStyle: 'gable',        // gable | hip | flat | pagoda | irimoya
+        roofColor: '#434c5e',
+        roofHeight: 1.5,
+        chimney: true,
+        porch: true,
+        lanterns: false
+      },
+      japanese: {
+        style: 'japanese',
+        width: 5.0,
+        depth: 4.2,
+        floors: 2,
+        floorHeight: 2.1,
+        wallStyle: 'plaster',      // siding | brick | plaster | wood
+        wallColor: '#e5dfd3',
+        trimColor: '#4a3525',
+        foundationColor: '#4f545e',
+        windowStyle: 'shoji',      // colonial | modern | shoji | round
+        windowCount: 2,
+        windowColor: '#f2e8c9',
+        windowFrameColor: '#3e2b1d',
+        windowGlow: true,
+        doorStyle: 'sliding',      // panel | double | sliding | arch
+        doorColor: '#5c402c',
+        roofStyle: 'irimoya',      // gable | hip | flat | pagoda | irimoya
+        roofColor: '#2d3540',
+        roofHeight: 1.6,
+        chimney: false,
+        porch: true,
+        lanterns: true
+      }
+    };
+
+    const FEATURE_DEFAULTS = {
+      steps: true, shutters: false, flowerBoxes: true, balcony: false,
+      dormer: false, roofTiles: false, gutters: false, mailbox: true,
+      addressSign: true, exteriorLights: true, planters: true,
+      gardenPath: false, fence: false, bench: false, tree: false,
+      solarPanels: false, skylight: false, garage: false, awning: false,
+      flag: false, downspouts: false, porchRail: true
+    };
+    let buildingConfig = { ...STYLE_PRESETS.american, ...FEATURE_DEFAULTS };
+    let autoRotate = false;
+    let bgMode = 0; // 0: Dark, 1: Slate, 2: Light
+    const BG_MODES = [
+      { label: 'BG: Dark', hex: 0x181b21, gridA: 0x478cbf, gridB: 0x262c36 },
+      { label: 'BG: Slate', hex: 0x2e3440, gridA: 0x88c0d0, gridB: 0x3b4252 },
+      { label: 'BG: Light', hex: 0xd8dee9, gridA: 0x478cbf, gridB: 0xbac2cf }
+    ];
+
+    const PALETTES = {
+      wall: ['#d8dee9', '#e5dfd3', '#b86b52', '#8fa3ad', '#d4b483', '#6e523a', '#4c566a', '#c46f62'],
+      trim: ['#eceff4', '#4a3525', '#2e3440', '#d8dee9', '#8b94a5', '#3e2b1d', '#bf616a'],
+      roof: ['#2d3540', '#434c5e', '#7d3a32', '#3a5a40', '#5c4033', '#232830', '#478cbf'],
+      door: ['#8f3a3a', '#5c402c', '#2e3440', '#3a5a40', '#478cbf', '#d08770', '#6e3232'],
+      glass: ['#72a8d8', '#a8d8ff', '#f2e8c9', '#ffd166', '#2b3a4a', '#88c0d0']
+    };
+
+    /* =========================================================================
+       2. PROCEDURAL 3D BUILDING BUILDER (Exported verbatim to game)
+       ========================================================================= */
+    function createBuilding(config, THREE) {
+      const c = Object.assign({
+        steps: true, shutters: false, flowerBoxes: true, balcony: false,
+        dormer: false, roofTiles: false, gutters: false, mailbox: true,
+        addressSign: true, exteriorLights: true, planters: true,
+        gardenPath: false, fence: false, bench: false, tree: false,
+        solarPanels: false, skylight: false, garage: false,
+        awning: false, flag: false, downspouts: false,
+        porchRail: true, porchStyle: 'classic', doorInset: 0.035
+      }, config);
+      const root = new THREE.Group();
+      root.name = 'Building_Root';
+
+      const makeMat = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({
+        color: color,
+        flatShading: true,
+        roughness: 0.82,
+        metalness: 0.05
+      }, opts));
+
+      const addMesh = (parent, geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x || 0, y || 0, z || 0);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      };
+
+      const wallMat = makeMat(c.wallColor);
+      const trimMat = makeMat(c.trimColor);
+      const foundMat = makeMat(c.foundationColor || '#5c6472', { roughness: 0.92 });
+      const roofMat = makeMat(c.roofColor, { roughness: 0.72 });
+      const doorMat = makeMat(c.doorColor);
+      const frameMat = makeMat(c.windowFrameColor || c.trimColor);
+      const glassMat = makeMat(c.windowColor, {
+        roughness: c.windowGlow ? 0.5 : 0.18,
+        metalness: c.windowGlow ? 0.0 : 0.25,
+        emissive: c.windowGlow ? new THREE.Color(c.windowColor) : new THREE.Color(0x000000),
+        emissiveIntensity: c.windowGlow ? 0.6 : 0.0
+      });
+
+      const w = c.width || 4.8;
+      const d = c.depth || 4.0;
+      const floors = Math.max(1, Math.min(3, Math.round(c.floors || 1)));
+      const fh = c.floorHeight || 2.1;
+      const foundH = 0.35;
+      const wallH = floors * fh;
+
+      // 1. Foundation
+      const foundGroup = new THREE.Group();
+      foundGroup.name = 'Foundation';
+      root.add(foundGroup);
+      addMesh(foundGroup, new THREE.BoxGeometry(w + 0.3, foundH, d + 0.3), foundMat, 0, foundH / 2, 0);
+
+      // 2. Main Walls & Trim
+      const wallsGroup = new THREE.Group();
+      wallsGroup.name = 'Walls';
+      root.add(wallsGroup);
+      addMesh(wallsGroup, new THREE.BoxGeometry(w, wallH, d), wallMat, 0, foundH + wallH / 2, 0);
+
+      // Corner Pillars / Trim
+      const pSize = (c.style === 'japanese' || c.wallStyle === 'plaster') ? 0.18 : 0.14;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        addMesh(wallsGroup, new THREE.BoxGeometry(pSize, wallH + 0.04, pSize), trimMat, sx * (w / 2), foundH + wallH / 2, sz * (d / 2));
+      });
+
+      // Horizontal floor divider bands
+      for (let f = 1; f < floors; f++) {
+        addMesh(wallsGroup, new THREE.BoxGeometry(w + 0.16, 0.14, d + 0.16), trimMat, 0, foundH + f * fh, 0);
+      }
+
+      // Subtle Wall Style details
+      if (c.wallStyle === 'siding') {
+        const lines = Math.floor(wallH / 0.42);
+        for (let i = 1; i < lines; i++) {
+          const ly = foundH + i * 0.42;
+          addMesh(wallsGroup, new THREE.BoxGeometry(w + 0.03, 0.03, d + 0.03), trimMat, 0, ly, 0);
+        }
+      } else if (c.wallStyle === 'brick') {
+        const brickAccent = makeMat(c.trimColor, { opacity: 0.3 });
+        addMesh(wallsGroup, new THREE.BoxGeometry(w + 0.04, 0.25, d + 0.04), foundMat, 0, foundH + 0.125, 0);
+        for (let f = 0; f < floors; f++) {
+          addMesh(wallsGroup, new THREE.BoxGeometry(w + 0.05, 0.06, d + 0.05), brickAccent, 0, foundH + f * fh + 0.9, 0);
+        }
+      } else if (c.wallStyle === 'wood') {
+        const slats = Math.floor(w / 0.65);
+        for (let i = 1; i < slats; i++) {
+          const sx = -w / 2 + i * (w / slats);
+          addMesh(wallsGroup, new THREE.BoxGeometry(0.06, wallH, d + 0.04), trimMat, sx, foundH + wallH / 2, 0);
+        }
+      } else if (c.wallStyle === 'plaster' && c.style === 'japanese') {
+        // Traditional dark timber beams
+        for (let f = 0; f < floors; f++) {
+          addMesh(wallsGroup, new THREE.BoxGeometry(w + 0.05, 0.1, d + 0.05), trimMat, 0, foundH + f * fh + 1.1, 0);
+        }
+      }
+
+      // 3. Door (Front wall, +Z)
+      const doorGroup = new THREE.Group();
+      doorGroup.name = 'Door';
+      root.add(doorGroup);
+      const dw = (c.doorStyle === 'double' || c.doorStyle === 'sliding') ? 1.35 : 0.9;
+      const dh = 1.65;
+      const dy = foundH + dh / 2;
+      // All front-door layers sit outside the wall with distinct depth offsets.
+      // This avoids coplanar faces (and the flicker they cause) at grazing angles.
+      const dz = d / 2 + 0.105;
+
+      // Door frame
+      addMesh(doorGroup, new THREE.BoxGeometry(dw + 0.2, dh + 0.12, 0.12), frameMat, 0, dy + 0.03, dz - 0.035);
+
+      if (c.doorStyle === 'sliding') {
+        // Japanese sliding shoji/wood door
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.02, dh, 0.08), doorMat, -dw / 4, dy, dz + 0.035);
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.02, dh, 0.08), doorMat, dw / 4, dy, dz + 0.015);
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.14, dh * 0.62, 0.1), glassMat, -dw / 4, dy + 0.1, dz + 0.035);
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.14, dh * 0.62, 0.1), glassMat, dw / 4, dy + 0.1, dz + 0.015);
+      } else if (c.doorStyle === 'double') {
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.03, dh, 0.1), doorMat, -dw / 4, dy, dz + 0.045);
+        addMesh(doorGroup, new THREE.BoxGeometry(dw / 2 - 0.03, dh, 0.1), doorMat, dw / 4, dy, dz + 0.045);
+        addMesh(doorGroup, new THREE.BoxGeometry(0.06, 0.12, 0.06), makeMat('#ebcb8b', { metalness: 0.6 }), -0.1, dy - 0.05, dz + 0.105);
+        addMesh(doorGroup, new THREE.BoxGeometry(0.06, 0.12, 0.06), makeMat('#ebcb8b', { metalness: 0.6 }), 0.1, dy - 0.05, dz + 0.105);
+      } else if (c.doorStyle === 'arch') {
+        addMesh(doorGroup, new THREE.BoxGeometry(dw, dh * 0.72, 0.1), doorMat, 0, foundH + dh * 0.36, dz + 0.045);
+        const arch = addMesh(doorGroup, new THREE.CylinderGeometry(dw / 2, dw / 2, 0.1, 8), doorMat, 0, foundH + dh * 0.72, dz + 0.045);
+        arch.rotation.x = Math.PI / 2;
+      } else {
+        // Classic panel door
+        addMesh(doorGroup, new THREE.BoxGeometry(dw, dh, 0.1), doorMat, 0, dy, dz + 0.045);
+        addMesh(doorGroup, new THREE.BoxGeometry(0.08, 0.08, 0.06), makeMat('#ebcb8b', { metalness: 0.6 }), dw / 2 - 0.18, dy - 0.08, dz + 0.105);
+        addMesh(doorGroup, new THREE.BoxGeometry(dw * 0.55, 0.36, 0.11), glassMat, 0, dy + 0.36, dz + 0.045);
+      }
+
+      // 4. Windows helper
+      const winGroup = new THREE.Group();
+      winGroup.name = 'Windows';
+      root.add(winGroup);
+
+      function addWindow(x, y, z, rotY) {
+        const wg = new THREE.Group();
+        wg.position.set(x, y, z);
+        wg.rotation.y = rotY;
+        const ww = 0.76, wh = 0.78;
+        if (c.windowStyle === 'round') {
+          const fr = addMesh(wg, new THREE.CylinderGeometry(ww * 0.56, ww * 0.56, 0.1, 10), frameMat, 0, 0, 0);
+          fr.rotation.x = Math.PI / 2;
+          const gl = addMesh(wg, new THREE.CylinderGeometry(ww * 0.44, ww * 0.44, 0.12, 10), glassMat, 0, 0, 0);
+          gl.rotation.x = Math.PI / 2;
+        } else {
+          addMesh(wg, new THREE.BoxGeometry(ww + 0.14, wh + 0.14, 0.1), frameMat, 0, 0, 0);
+          addMesh(wg, new THREE.BoxGeometry(ww, wh, 0.11), glassMat, 0, 0, 0.01);
+          if (c.windowStyle === 'colonial') {
+            addMesh(wg, new THREE.BoxGeometry(ww + 0.06, 0.05, 0.14), frameMat, 0, 0, 0.02);
+            addMesh(wg, new THREE.BoxGeometry(0.05, wh + 0.06, 0.14), frameMat, 0, 0, 0.02);
+            addMesh(wg, new THREE.BoxGeometry(ww + 0.24, 0.08, 0.2), frameMat, 0, -wh / 2 - 0.06, 0.05);
+          } else if (c.windowStyle === 'shoji') {
+            addMesh(wg, new THREE.BoxGeometry(ww + 0.04, 0.04, 0.14), frameMat, 0, 0.16, 0.02);
+            addMesh(wg, new THREE.BoxGeometry(ww + 0.04, 0.04, 0.14), frameMat, 0, -0.16, 0.02);
+            addMesh(wg, new THREE.BoxGeometry(0.04, wh + 0.04, 0.14), frameMat, -0.16, 0, 0.02);
+            addMesh(wg, new THREE.BoxGeometry(0.04, wh + 0.04, 0.14), frameMat, 0.16, 0, 0.02);
+          }
+        }
+        winGroup.add(wg);
+      }
+
+      const wCount = Math.max(0, Math.min(3, Math.round(c.windowCount || 2)));
+      for (let f = 0; f < floors; f++) {
+        const wy = foundH + f * fh + fh * 0.54;
+        // Front wall (+Z): skip center on ground floor for door
+        if (f === 0) {
+          if (wCount >= 1) {
+            const ox = Math.min(w / 2 - 0.75, dw / 2 + 0.85);
+            if (ox > dw / 2 + 0.45) {
+              addWindow(-ox, wy, d / 2 + 0.085, 0);
+              addWindow(ox, wy, d / 2 + 0.085, 0);
+            }
+          }
+        } else {
+          for (let i = 0; i < wCount; i++) {
+            const frac = (wCount === 1) ? 0 : (i / (wCount - 1) - 0.5);
+            addWindow(frac * (w - 1.6), wy, d / 2 + 0.085, 0);
+          }
+        }
+        // Back wall (-Z)
+        for (let i = 0; i < wCount; i++) {
+          const frac = (wCount === 1) ? 0 : (i / (wCount - 1) - 0.5);
+          addWindow(frac * (w - 1.6), wy, -d / 2 - 0.02, Math.PI);
+        }
+        // Side walls (+X / -X)
+        const sCount = Math.max(1, Math.min(2, wCount));
+        for (let i = 0; i < sCount; i++) {
+          const frac = (sCount === 1) ? 0 : (i / (sCount - 1) - 0.5);
+          addWindow(w / 2 + 0.02, wy, frac * (d - 1.6), Math.PI / 2);
+          addWindow(-w / 2 - 0.02, wy, frac * (d - 1.6), -Math.PI / 2);
+        }
+      }
+
+      // 5. Roof
+      const roofGroup = new THREE.Group();
+      roofGroup.name = 'Roof';
+      root.add(roofGroup);
+      const ry = foundH + wallH;
+      const rh = c.roofHeight || 1.5;
+
+      if (c.roofStyle === 'gable') {
+        const shape = new THREE.Shape();
+        shape.moveTo(-(w / 2 + 0.35), 0);
+        shape.lineTo(w / 2 + 0.35, 0);
+        shape.lineTo(0, rh);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: d + 0.7, bevelEnabled: false });
+        geo.translate(0, 0, -(d + 0.7) / 2);
+        addMesh(roofGroup, geo, roofMat, 0, ry, 0);
+        // Fascia trim at eaves
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 0.76, 0.12, d + 0.76), trimMat, 0, ry, 0);
+      } else if (c.roofStyle === 'hip') {
+        const hipGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.82, rh, 4);
+        hipGeo.rotateY(Math.PI / 4);
+        hipGeo.scale(w / Math.max(w, d) * 1.15, 1, d / Math.max(w, d) * 1.15);
+        addMesh(roofGroup, hipGeo, roofMat, 0, ry + rh / 2, 0);
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 0.55, 0.12, d + 0.55), trimMat, 0, ry, 0);
+      } else if (c.roofStyle === 'flat') {
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 0.35, 0.28, d + 0.35), roofMat, 0, ry + 0.14, 0);
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 0.45, 0.08, d + 0.45), trimMat, 0, ry + 0.28, 0);
+      } else if (c.roofStyle === 'pagoda') {
+        // Multi-tiered flared Japanese pagoda roof
+        const tiers = floors >= 2 ? 2 : 1;
+        for (let t = 0; t < tiers; t++) {
+          const ty = foundH + (t + 1) * fh;
+          const sc = t === tiers - 1 ? 1.0 : 1.08;
+          const eave = new THREE.BoxGeometry((w + 1.1) * sc, 0.14, (d + 1.1) * sc);
+          addMesh(roofGroup, eave, roofMat, 0, ty, 0);
+          if (t === tiers - 1) {
+            const topGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.82, rh * 1.1, 4);
+            topGeo.rotateY(Math.PI / 4);
+            addMesh(roofGroup, topGeo, roofMat, 0, ty + rh * 0.55, 0);
+            // Ridge finial
+            addMesh(roofGroup, new THREE.CylinderGeometry(0.06, 0.12, 0.55, 6), makeMat('#d4a359', { metalness: 0.5 }), 0, ty + rh * 1.18, 0);
+          }
+        }
+      } else if (c.roofStyle === 'irimoya') {
+        // Curved/layered traditional Japanese hip-and-gable roof
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 1.25, 0.14, d + 1.25), roofMat, 0, ry + 0.04, 0);
+        addMesh(roofGroup, new THREE.BoxGeometry(w + 1.32, 0.07, d + 1.32), trimMat, 0, ry - 0.04, 0);
+        const shape = new THREE.Shape();
+        shape.moveTo(-(w / 2 + 0.25), 0);
+        shape.lineTo(w / 2 + 0.25, 0);
+        shape.lineTo(0, rh);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: d + 0.85, bevelEnabled: false });
+        geo.translate(0, 0, -(d + 0.85) / 2);
+        addMesh(roofGroup, geo, roofMat, 0, ry + 0.1, 0);
+        // Decorative ridge beam (mune)
+        addMesh(roofGroup, new THREE.BoxGeometry(0.22, 0.22, d + 1.1), trimMat, 0, ry + rh + 0.1, 0);
+      }
+
+      // 6. Extras (Porch, Chimney, Lanterns)
+      const extrasGroup = new THREE.Group();
+      extrasGroup.name = 'Extras';
+      root.add(extrasGroup);
+
+      if (c.porch) {
+        const pd = 1.05;
+        addMesh(extrasGroup, new THREE.BoxGeometry(dw + 1.3, foundH, pd), foundMat, 0, foundH / 2, d / 2 + pd / 2 + 0.1);
+        const awY = foundH + dh + 0.22;
+        const aw = addMesh(extrasGroup, new THREE.BoxGeometry(dw + 1.4, 0.1, pd + 0.2), roofMat, 0, awY, d / 2 + pd / 2 + 0.08);
+        aw.rotation.x = 0.18;
+        // Support posts
+        [-1, 1].forEach(side => {
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.11, awY - foundH, 0.11), trimMat, side * (dw / 2 + 0.55), foundH + (awY - foundH) / 2, d / 2 + pd - 0.05);
+        });
+      }
+
+      if (c.chimney) {
+        const chH = rh * 0.9 + 0.5;
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.55, chH, 0.55), makeMat('#7d3a32'), w * 0.28, ry + chH * 0.45, -d * 0.2);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.66, 0.12, 0.66), foundMat, w * 0.28, ry + chH * 0.9, -d * 0.2);
+      }
+
+      if (c.lanterns) {
+        const lMat = makeMat('#bf616a', { emissive: new THREE.Color('#ff8c66'), emissiveIntensity: 0.7 });
+        [-1, 1].forEach(side => {
+          const lx = side * (dw / 2 + 0.38);
+          const ly = foundH + dh * 0.78;
+          const lz = d / 2 + 0.35;
+          addMesh(extrasGroup, new THREE.CylinderGeometry(0.11, 0.11, 0.26, 8), lMat, lx, ly, lz);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.14, 0.04, 0.14), trimMat, lx, ly + 0.15, lz);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.14, 0.04, 0.14), trimMat, lx, ly - 0.15, lz);
+        });
+      }
+
+      // 7. Architectural details and home-customization accessories
+      const detailMat = makeMat(c.trimColor);
+      const darkMat = makeMat('#303846');
+      const metalMat = makeMat('#697586', { metalness: 0.55, roughness: 0.42 });
+      const woodMat = makeMat(c.doorColor);
+      const frontZ = d / 2;
+
+      if (c.steps) {
+        addMesh(extrasGroup, new THREE.BoxGeometry(dw + 0.55, 0.13, 0.34), foundMat, 0, 0.065, frontZ + 0.30);
+        addMesh(extrasGroup, new THREE.BoxGeometry(dw + 0.28, 0.12, 0.26), foundMat, 0, 0.19, frontZ + 0.13);
+      }
+      if (c.shutters) {
+        const count = Math.max(1, Math.min(3, Math.round(c.windowCount || 2)));
+        for (let f = 0; f < floors; f++) {
+          const wy = foundH + f * fh + fh * 0.54;
+          const xs = f === 0 ? [-Math.min(w / 2 - 0.75, dw / 2 + 0.85), Math.min(w / 2 - 0.75, dw / 2 + 0.85)] :
+            Array.from({length: count}, (_, i) => (count === 1 ? 0 : (i / (count - 1) - 0.5) * (w - 1.6)));
+          xs.forEach(x => [-1, 1].forEach(side => {
+            addMesh(extrasGroup, new THREE.BoxGeometry(0.16, 0.9, 0.09), woodMat, x + side * 0.52, wy, frontZ + 0.12);
+          }));
+        }
+      }
+      if (c.flowerBoxes) {
+        [-1, 1].forEach(side => {
+          const x = side * Math.min(w * 0.29, 1.25);
+          const y = foundH + fh * 0.54 - 0.58;
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.9, 0.16, 0.24), woodMat, x, y, frontZ + 0.17);
+          for (let i = 0; i < 5; i++) {
+            const flowerMat = makeMat(['#bf616a','#ebcb8b','#a3be8c'][i % 3]);
+            addMesh(extrasGroup, new THREE.IcosahedronGeometry(0.075, 0), flowerMat, x - 0.32 + i * 0.16, y + 0.13, frontZ + 0.18);
+          }
+        });
+      }
+      if (c.balcony && floors > 1) {
+        const by = foundH + fh + 0.02;
+        addMesh(extrasGroup, new THREE.BoxGeometry(w * 0.72, 0.14, 0.82), foundMat, 0, by, frontZ + 0.40);
+        addMesh(extrasGroup, new THREE.BoxGeometry(w * 0.72, 0.07, 0.07), detailMat, 0, by + 0.52, frontZ + 0.78);
+        for (let i = 0; i < 7; i++) addMesh(extrasGroup, new THREE.BoxGeometry(0.055, 0.48, 0.055), detailMat, -w * 0.34 + i * w * 0.68 / 6, by + 0.28, frontZ + 0.78);
+        [-1,1].forEach(side => addMesh(extrasGroup, new THREE.BoxGeometry(0.07, 0.5, 0.72), detailMat, side * w * 0.36, by + 0.27, frontZ + 0.42));
+      }
+      if (c.dormer && (c.roofStyle === 'gable' || c.roofStyle === 'hip' || c.roofStyle === 'irimoya')) {
+        const dormerMat = makeMat(c.wallColor);
+        [-1, 1].forEach(side => {
+          const x = side * w * 0.22;
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.9, 0.72, 0.65), dormerMat, x, ry + rh * 0.48, frontZ * 0.45);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.48, 0.42, 0.08), glassMat, x, ry + rh * 0.48, frontZ * 0.45 + 0.36);
+          const cap = addMesh(extrasGroup, new THREE.ConeGeometry(0.72, 0.48, 4), roofMat, x, ry + rh * 0.95, frontZ * 0.45);
+          cap.rotation.y = Math.PI / 4;
+        });
+      }
+      if (c.roofTiles) {
+        for (let z = -d * 0.42; z <= d * 0.42; z += 0.38) {
+          addMesh(extrasGroup, new THREE.BoxGeometry(w + 0.58, 0.025, 0.025), detailMat, 0, ry + 0.08, z);
+        }
+      }
+      if (c.gutters) {
+        const gy = ry + 0.03;
+        [-1, 1].forEach(side => {
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.08, 0.10, d + 0.72), metalMat, side * (w / 2 + 0.34), gy, 0);
+          if (c.downspouts) addMesh(extrasGroup, new THREE.BoxGeometry(0.07, wallH, 0.07), metalMat, side * (w / 2 + 0.34), foundH + wallH / 2, frontZ - 0.18);
+        });
+      }
+      if (c.mailbox) {
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.34, 0.28, 0.24), metalMat, -w * 0.40, 0.78, frontZ + 0.55);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.07, 0.55, 0.07), woodMat, -w * 0.40, 0.38, frontZ + 0.55);
+      }
+      if (c.addressSign) {
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.48, 0.22, 0.045), darkMat, dw / 2 + 0.28, foundH + 1.35, frontZ + 0.17);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.35, 0.025, 0.012), makeMat('#ebcb8b'), dw / 2 + 0.28, foundH + 1.35, frontZ + 0.20);
+      }
+      if (c.exteriorLights) {
+        [-1,1].forEach(side => {
+          const lx = side * (dw / 2 + 0.48);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.13, 0.22, 0.12), darkMat, lx, foundH + 1.48, frontZ + 0.17);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.17, 0.045, 0.17), makeMat('#f5d78e', { emissive: new THREE.Color('#f5c56b'), emissiveIntensity: 0.65 }), lx, foundH + 1.36, frontZ + 0.19);
+        });
+      }
+      if (c.planters) {
+        [-1,1].forEach(side => {
+          const x = side * (w / 2 + 0.42);
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.42, 0.36, 0.42), woodMat, x, 0.18, frontZ + 0.45);
+          addMesh(extrasGroup, new THREE.IcosahedronGeometry(0.28, 0), makeMat('#527b4c'), x, 0.52, frontZ + 0.45);
+        });
+      }
+      if (c.gardenPath) {
+        for (let i = 0; i < 5; i++) addMesh(extrasGroup, new THREE.BoxGeometry(0.62, 0.07, 0.48), foundMat, 0, 0.035, frontZ + 0.75 + i * 0.55);
+      }
+      if (c.fence) {
+        const fx = w / 2 + 1.45, fz = frontZ + 1.15;
+        [-1,1].forEach(side => {
+          addMesh(extrasGroup, new THREE.BoxGeometry(0.08, 0.65, 2.4), detailMat, side * fx, 0.33, fz + 0.5);
+          for (let j = 0; j < 7; j++) addMesh(extrasGroup, new THREE.BoxGeometry(0.07, 0.52, 0.07), detailMat, side * fx, 0.26, fz - 0.55 + j * 0.35);
+        });
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.08, 0.07, 2.5), detailMat, fx, 0.60, fz + 0.5);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.08, 0.07, 2.5), detailMat, -fx, 0.60, fz + 0.5);
+      }
+      if (c.bench) {
+        const bx = w / 2 + 1.05, bz = frontZ + 1.5;
+        addMesh(extrasGroup, new THREE.BoxGeometry(1.1, 0.12, 0.38), woodMat, bx, 0.48, bz);
+        addMesh(extrasGroup, new THREE.BoxGeometry(1.1, 0.42, 0.10), woodMat, bx, 0.78, bz - 0.14);
+        [-0.4,0.4].forEach(dx => addMesh(extrasGroup, new THREE.BoxGeometry(0.08, 0.48, 0.08), metalMat, bx + dx, 0.24, bz));
+      }
+      if (c.tree) {
+        const tx = -w / 2 - 1.55, tz = frontZ + 1.0;
+        addMesh(extrasGroup, new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6), woodMat, tx, 0.6, tz);
+        addMesh(extrasGroup, new THREE.IcosahedronGeometry(0.78, 1), makeMat('#527b4c'), tx, 1.55, tz);
+        addMesh(extrasGroup, new THREE.IcosahedronGeometry(0.55, 1), makeMat('#668d58'), tx + 0.28, 1.9, tz + 0.08);
+      }
+      if (c.solarPanels) {
+        [-0.55, 0.55].forEach(x => {
+          const panel = addMesh(extrasGroup, new THREE.BoxGeometry(0.82, 0.045, 1.0), makeMat('#263e59', { metalness: 0.5, roughness: 0.35 }), x, ry + 0.20, -0.25);
+          panel.rotation.x = -0.25;
+          for (let i = -1; i <= 1; i++) addMesh(extrasGroup, new THREE.BoxGeometry(0.012, 0.012, 0.96), metalMat, x + i * 0.25, ry + 0.23, -0.25);
+        });
+      }
+      if (c.skylight) {
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.8, 0.10, 0.7), frameMat, 0, ry + 0.22, -0.55);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.68, 0.06, 0.58), glassMat, 0, ry + 0.28, -0.55);
+      }
+      if (c.garage) {
+        const gx = w / 2 + 0.95;
+        addMesh(extrasGroup, new THREE.BoxGeometry(1.8, 1.35, 1.55), foundMat, gx, 0.68, -0.25);
+        addMesh(extrasGroup, new THREE.BoxGeometry(1.62, 1.08, 0.07), woodMat, gx, 0.70, 0.56);
+        for (let i = 0; i < 4; i++) addMesh(extrasGroup, new THREE.BoxGeometry(1.58, 0.025, 0.02), detailMat, gx, 0.28 + i * 0.28, 0.61);
+        addMesh(extrasGroup, new THREE.BoxGeometry(1.95, 0.12, 1.68), roofMat, gx, 1.40, -0.25);
+      }
+      if (c.awning) {
+        const aw = addMesh(extrasGroup, new THREE.BoxGeometry(dw + 0.65, 0.10, 0.62), roofMat, 0, foundH + dh + 0.20, frontZ + 0.30);
+        aw.rotation.x = 0.16;
+        for (let i = 0; i < 5; i++) addMesh(extrasGroup, new THREE.BoxGeometry(0.025, 0.02, 0.55), detailMat, -dw * 0.48 + i * dw * 0.24, foundH + dh + 0.22, frontZ + 0.31);
+      }
+      if (c.flag) {
+        addMesh(extrasGroup, new THREE.CylinderGeometry(0.025, 0.025, 1.15, 6), metalMat, w / 2 + 0.18, foundH + 1.8, frontZ + 0.08);
+        addMesh(extrasGroup, new THREE.BoxGeometry(0.48, 0.28, 0.025), makeMat('#bf616a'), w / 2 + 0.43, foundH + 2.12, frontZ + 0.08);
+      }
+      if (c.porchRail && c.porch) {
+        const railZ = frontZ + 1.02;
+        addMesh(extrasGroup, new THREE.BoxGeometry(dw + 1.2, 0.07, 0.07), detailMat, 0, 0.72, railZ);
+        [-1,1].forEach(side => {
+          for (let i = 0; i < 3; i++) addMesh(extrasGroup, new THREE.BoxGeometry(0.055, 0.42, 0.055), detailMat, side * (dw / 2 + 0.55), 0.42, railZ - 0.35 + i * 0.35);
+        });
+      }
+
+      return root;
+    }
+
+    /* =========================================================================
+       3. THREE.JS VIEWPORT SETUP
+       ========================================================================= */
+    const vpContainer = document.getElementById('viewport-canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(BG_MODES[0].hex);
+
+    const camera = new THREE.PerspectiveCamera(40, vpContainer.clientWidth / vpContainer.clientHeight, 0.1, 150);
+    camera.position.set(7.5, 6.2, 9.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.sortObjects = true;
+    vpContainer.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 2.2, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 3.0;
+    controls.maxDistance = 30;
+    controls.update();
+
+    // Lighting
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.8));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.92);
+    keyLight.position.set(8, 14, 10);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -10;
+    keyLight.shadow.camera.right = 10;
+    keyLight.shadow.camera.top = 10;
+    keyLight.shadow.camera.bottom = -10;
+    scene.add(keyLight);
+
+    // Reference Grid & Shadow Floor
+    let gridHelper = new THREE.GridHelper(24, 24, BG_MODES[0].gridA, BG_MODES[0].gridB);
+    scene.add(gridHelper);
+
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24),
+      new THREE.ShadowMaterial({ opacity: 0.28 })
+    );
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    let buildingMesh = null;
+    function rebuildBuilding() {
+      if (buildingMesh) {
+        scene.remove(buildingMesh);
+        buildingMesh.traverse(obj => {
+          if (obj.isMesh) {
+            obj.geometry.dispose();
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else if (obj.material) obj.material.dispose();
+          }
+        });
+      }
+      buildingMesh = createBuilding(buildingConfig, THREE);
+      scene.add(buildingMesh);
+      const label = buildingConfig.style === 'japanese' ? 'Japanese' : 'American';
+      document.getElementById('vpInfo').textContent = `Perspective | Style: ${label}`;
+      document.querySelectorAll('[data-style]').forEach(b => {
+        b.classList.toggle('active', b.dataset.style === buildingConfig.style);
+      });
+    }
+
+    function resizeViewport() {
+      const w = vpContainer.clientWidth;
+      const h = vpContainer.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', resizeViewport);
+
+    /* =========================================================================
+       4. INSPECTOR UI BUILDER
+       ========================================================================= */
+    const inspectorContent = document.getElementById('inspectorContent');
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function createSection(id, title, isOpen = true) {
+      const sec = document.createElement('div');
+      sec.className = 'prop-section' + (isOpen ? ' open' : '');
+      sec.id = id;
+      const hdr = document.createElement('div');
+      hdr.className = 'prop-section-header';
+      hdr.innerHTML = `<span>${title}</span><span>${isOpen ? '▾' : '▸'}</span>`;
+      hdr.addEventListener('click', () => {
+        const open = sec.classList.toggle('open');
+        hdr.lastChild.textContent = open ? '▾' : '▸';
+      });
+      const body = document.createElement('div');
+      body.className = 'prop-section-body';
+      sec.appendChild(hdr);
+      sec.appendChild(body);
+      return { sec, body };
+    }
+
+    function addSelectRow(parent, label, key, options, onChangeExtra) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      row.innerHTML = `<span class="prop-label">${label}</span>`;
+      const sel = document.createElement('select');
+      sel.className = 'prop-select';
+      options.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.value;
+        opt.textContent = o.label;
+        if (String(buildingConfig[key]) === String(o.value)) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', (e) => {
+        buildingConfig[key] = e.target.value;
+        if (onChangeExtra) onChangeExtra(e.target.value);
+        rebuildBuilding();
+      });
+      row.appendChild(sel);
+      parent.appendChild(row);
+    }
+
+    function addSliderRow(parent, label, key, min, max, step, fmt = v => Number(v).toFixed(2)) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      row.innerHTML = `<span class="prop-label">${label}</span>`;
+      const wrap = document.createElement('div');
+      wrap.className = 'prop-input-wrap';
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.className = 'prop-slider';
+      slider.min = min; slider.max = max; slider.step = step; slider.value = buildingConfig[key];
+      const readout = document.createElement('span');
+      readout.className = 'val-readout';
+      readout.textContent = fmt(buildingConfig[key]);
+      slider.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        buildingConfig[key] = v;
+        readout.textContent = fmt(v);
+        rebuildBuilding();
+      });
+      wrap.append(slider, readout);
+      row.appendChild(wrap);
+      parent.appendChild(row);
+    }
+
+    function addColorRow(parent, label, key, palette) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      row.innerHTML = `<span class="prop-label">${label}</span>`;
+      const grid = document.createElement('div');
+      grid.className = 'swatch-grid';
+
+      palette.forEach(hex => {
+        const sw = document.createElement('div');
+        sw.className = 'swatch' + ((buildingConfig[key] || '').toLowerCase() === hex.toLowerCase() ? ' active' : '');
+        sw.style.background = hex;
+        sw.title = hex;
+        sw.addEventListener('click', () => {
+          buildingConfig[key] = hex;
+          rebuildBuilding();
+          renderInspector();
+        });
+        grid.appendChild(sw);
+      });
+
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.className = 'prop-color';
+      picker.value = buildingConfig[key];
+      picker.addEventListener('input', (e) => {
+        buildingConfig[key] = e.target.value;
+        rebuildBuilding();
+      });
+      grid.appendChild(picker);
+      row.appendChild(grid);
+      parent.appendChild(row);
+    }
+
+    function addCheckboxRow(parent, label, key) {
+      const row = document.createElement('div');
+      row.className = 'prop-row';
+      row.innerHTML = `<span class="prop-label">${label}</span>`;
+      const lbl = document.createElement('label');
+      lbl.className = 'checkbox-label';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!buildingConfig[key];
+      cb.addEventListener('change', (e) => {
+        buildingConfig[key] = e.target.checked;
+        lbl.lastChild.nodeValue = cb.checked ? 'Enabled' : 'Disabled';
+        rebuildBuilding();
+      });
+      lbl.append(cb, document.createTextNode(cb.checked ? 'Enabled' : 'Disabled'));
+      row.appendChild(lbl);
+      parent.appendChild(row);
+    }
+
+    function renderInspector() {
+      inspectorContent.innerHTML = '';
+
+      // 1. Style & Structure
+      const sStyle = createSection('sec-style', 'Style & Dimensions', true);
+      addSelectRow(sStyle.body, 'Architecture', 'style', [
+        { value: 'american', label: 'American' },
+        { value: 'japanese', label: 'Japanese' }
+      ], (val) => {
+        buildingConfig = { ...STYLE_PRESETS[val], ...FEATURE_DEFAULTS };
+        renderInspector();
+      });
+      addSliderRow(sStyle.body, 'Floors', 'floors', 1, 3, 1, v => Math.round(v) + 'F');
+      addSliderRow(sStyle.body, 'Width (X)', 'width', 3.4, 7.2, 0.2);
+      addSliderRow(sStyle.body, 'Depth (Z)', 'depth', 3.0, 6.2, 0.2);
+      addSliderRow(sStyle.body, 'Floor Height', 'floorHeight', 1.8, 2.8, 0.1);
+      inspectorContent.appendChild(sStyle.sec);
+
+      // 2. Walls
+      const sWalls = createSection('sec-walls', 'Walls', true);
+      addSelectRow(sWalls.body, 'Wall Style', 'wallStyle', [
+        { value: 'siding', label: 'Siding (US)' },
+        { value: 'brick', label: 'Brick' },
+        { value: 'plaster', label: 'Plaster (JP)' },
+        { value: 'wood', label: 'Wood Timber' }
+      ]);
+      addColorRow(sWalls.body, 'Wall Color', 'wallColor', PALETTES.wall);
+      addColorRow(sWalls.body, 'Trim Color', 'trimColor', PALETTES.trim);
+      addColorRow(sWalls.body, 'Foundation', 'foundationColor', PALETTES.trim);
+      inspectorContent.appendChild(sWalls.sec);
+
+      // 3. Windows
+      const sWin = createSection('sec-windows', 'Windows', true);
+      addSelectRow(sWin.body, 'Window Style', 'windowStyle', [
+        { value: 'colonial', label: 'Colonial (US)' },
+        { value: 'modern', label: 'Modern' },
+        { value: 'shoji', label: 'Shoji Lattice (JP)' },
+        { value: 'round', label: 'Round' }
+      ]);
+      addSliderRow(sWin.body, 'Per Wall', 'windowCount', 0, 3, 1, v => Math.round(v));
+      addColorRow(sWin.body, 'Glass Color', 'windowColor', PALETTES.glass);
+      addColorRow(sWin.body, 'Frame Color', 'windowFrameColor', PALETTES.trim);
+      addCheckboxRow(sWin.body, 'Warm Glow', 'windowGlow');
+      inspectorContent.appendChild(sWin.sec);
+
+      // 4. Door
+      const sDoor = createSection('sec-door', 'Door', false);
+      addSelectRow(sDoor.body, 'Door Style', 'doorStyle', [
+        { value: 'panel', label: 'Panel (US)' },
+        { value: 'double', label: 'Double Door' },
+        { value: 'sliding', label: 'Sliding Shoji (JP)' },
+        { value: 'arch', label: 'Arched' }
+      ]);
+      addColorRow(sDoor.body, 'Door Color', 'doorColor', PALETTES.door);
+      inspectorContent.appendChild(sDoor.sec);
+
+      // 5. Roof
+      const sRoof = createSection('sec-roof', 'Roof', true);
+      addSelectRow(sRoof.body, 'Roof Style', 'roofStyle', [
+        { value: 'gable', label: 'Gable (US)' },
+        { value: 'hip', label: 'Hip' },
+        { value: 'flat', label: 'Flat' },
+        { value: 'irimoya', label: 'Irimoya (JP)' },
+        { value: 'pagoda', label: 'Pagoda (JP)' }
+      ]);
+      addSliderRow(sRoof.body, 'Roof Height', 'roofHeight', 0.8, 2.6, 0.1);
+      addColorRow(sRoof.body, 'Roof Color', 'roofColor', PALETTES.roof);
+      inspectorContent.appendChild(sRoof.sec);
+
+      // 6. Extras
+      const sExtras = createSection('sec-extras', 'Extras', false);
+      addCheckboxRow(sExtras.body, 'Front Porch', 'porch');
+      addCheckboxRow(sExtras.body, 'Chimney', 'chimney');
+      addCheckboxRow(sExtras.body, 'Paper Lanterns', 'lanterns');
+      addCheckboxRow(sExtras.body, 'Entry Steps', 'steps');
+      addCheckboxRow(sExtras.body, 'Porch Railing', 'porchRail');
+      addCheckboxRow(sExtras.body, 'Window Shutters', 'shutters');
+      addCheckboxRow(sExtras.body, 'Flower Boxes', 'flowerBoxes');
+      addCheckboxRow(sExtras.body, 'Second-Floor Balcony', 'balcony');
+      addCheckboxRow(sExtras.body, 'Roof Dormers', 'dormer');
+      addCheckboxRow(sExtras.body, 'Roof Tile Detail', 'roofTiles');
+      addCheckboxRow(sExtras.body, 'Gutters', 'gutters');
+      addCheckboxRow(sExtras.body, 'Downspouts', 'downspouts');
+      addCheckboxRow(sExtras.body, 'Mailbox', 'mailbox');
+      addCheckboxRow(sExtras.body, 'Address Plaque', 'addressSign');
+      addCheckboxRow(sExtras.body, 'Exterior Lights', 'exteriorLights');
+      addCheckboxRow(sExtras.body, 'Planters', 'planters');
+      addCheckboxRow(sExtras.body, 'Garden Stepping Stones', 'gardenPath');
+      addCheckboxRow(sExtras.body, 'Side Fence', 'fence');
+      addCheckboxRow(sExtras.body, 'Garden Bench', 'bench');
+      addCheckboxRow(sExtras.body, 'Tree', 'tree');
+      addCheckboxRow(sExtras.body, 'Solar Panels', 'solarPanels');
+      addCheckboxRow(sExtras.body, 'Roof Skylight', 'skylight');
+      addCheckboxRow(sExtras.body, 'Attached Garage', 'garage');
+      addCheckboxRow(sExtras.body, 'Entry Awning', 'awning');
+      addCheckboxRow(sExtras.body, 'Flag Pole', 'flag');
+      inspectorContent.appendChild(sExtras.sec);
+    }
+
+    // Scene tree click highlights & opens corresponding Inspector section
+    document.querySelectorAll('.tree-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('selected'));
+        item.classList.add('selected');
+        const sec = document.getElementById(item.dataset.section);
+        if (sec) {
+          sec.classList.add('open');
+          sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    });
+
+    /* =========================================================================
+       5. TOOLBAR, VIEWPORT & EXPORT / IMPORT LOGIC
+       ========================================================================= */
+    document.querySelectorAll('[data-style]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = btn.dataset.style;
+        buildingConfig = { ...STYLE_PRESETS[s], ...FEATURE_DEFAULTS };
+        renderInspector();
+        rebuildBuilding();
+        showToast('Switched to ' + (s === 'japanese' ? 'Japanese' : 'American') + ' style preset');
+      });
+    });
+
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    document.getElementById('btnRandomize').addEventListener('click', () => {
+      const style = pick(['american', 'japanese']);
+      const isJP = style === 'japanese';
+      buildingConfig = {
+        style,
+        width: +(3.8 + Math.random() * 2.6).toFixed(1),
+        depth: +(3.4 + Math.random() * 2.2).toFixed(1),
+        floors: pick([1, 2, 2, 3]),
+        floorHeight: +(1.9 + Math.random() * 0.5).toFixed(1),
+        wallStyle: isJP ? pick(['plaster', 'wood']) : pick(['siding', 'brick']),
+        wallColor: pick(PALETTES.wall),
+        trimColor: pick(PALETTES.trim),
+        foundationColor: pick(['#4f545e', '#5c6472', '#3b4252']),
+        windowStyle: isJP ? pick(['shoji', 'round']) : pick(['colonial', 'modern']),
+        windowCount: pick([1, 2, 2, 3]),
+        windowColor: pick(PALETTES.glass),
+        windowFrameColor: pick(PALETTES.trim),
+        windowGlow: Math.random() > 0.45,
+        doorStyle: isJP ? pick(['sliding', 'panel']) : pick(['panel', 'double', 'arch']),
+        doorColor: pick(PALETTES.door),
+        roofStyle: isJP ? pick(['irimoya', 'pagoda']) : pick(['gable', 'hip', 'flat']),
+        roofColor: pick(PALETTES.roof),
+        roofHeight: +(1.1 + Math.random() * 1.1).toFixed(1),
+        chimney: !isJP && Math.random() > 0.35,
+        porch: Math.random() > 0.3,
+        lanterns: isJP && Math.random() > 0.25,
+        steps: true, porchRail: Math.random() > 0.35,
+        shutters: !isJP && Math.random() > 0.5,
+        flowerBoxes: Math.random() > 0.25, balcony: Math.random() > 0.72,
+        dormer: !isJP && Math.random() > 0.72, roofTiles: Math.random() > 0.55,
+        gutters: !isJP && Math.random() > 0.4, downspouts: Math.random() > 0.5,
+        mailbox: Math.random() > 0.2, addressSign: true,
+        exteriorLights: true, planters: Math.random() > 0.2,
+        gardenPath: Math.random() > 0.55, fence: Math.random() > 0.78,
+        bench: Math.random() > 0.75, tree: Math.random() > 0.65,
+        solarPanels: !isJP && Math.random() > 0.78, skylight: Math.random() > 0.82,
+        garage: !isJP && Math.random() > 0.82, awning: Math.random() > 0.75,
+        flag: !isJP && Math.random() > 0.88
+      };
+      renderInspector();
+      rebuildBuilding();
+      showToast('Randomized ' + (isJP ? 'Japanese' : 'American') + ' building');
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      buildingConfig = { ...STYLE_PRESETS[buildingConfig.style || 'american'], ...FEATURE_DEFAULTS };
+      renderInspector();
+      rebuildBuilding();
+      showToast('Reset buildingConfig to style default');
+    });
+
+    document.getElementById('btnSaveSlot').addEventListener('click', () => {
+      const slot = document.getElementById('slotSelect').value;
+      localStorage.setItem('lowpoly_building_editor_' + slot, JSON.stringify(buildingConfig));
+      showToast('Saved to ' + slot);
+    });
+
+    document.getElementById('btnLoadSlot').addEventListener('click', () => {
+      const slot = document.getElementById('slotSelect').value;
+      const raw = localStorage.getItem('lowpoly_building_editor_' + slot);
+      if (!raw) return showToast('Slot empty: ' + slot);
+      buildingConfig = Object.assign({}, STYLE_PRESETS.american, FEATURE_DEFAULTS, JSON.parse(raw));
+      renderInspector();
+      rebuildBuilding();
+      showToast('Loaded ' + slot);
+    });
+
+    document.getElementById('btnTurntable').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      e.target.textContent = 'Auto-Rotate: ' + (autoRotate ? 'ON' : 'OFF');
+      e.target.classList.toggle('active', autoRotate);
+    });
+
+    document.getElementById('btnResetCam').addEventListener('click', () => {
+      camera.position.set(7.5, 6.2, 9.5);
+      controls.target.set(0, 2.2, 0);
+      controls.update();
+    });
+
+    document.getElementById('btnBgToggle').addEventListener('click', (e) => {
+      bgMode = (bgMode + 1) % BG_MODES.length;
+      const m = BG_MODES[bgMode];
+      scene.background = new THREE.Color(m.hex);
+      scene.remove(gridHelper);
+      gridHelper = new THREE.GridHelper(24, 24, m.gridA, m.gridB);
+      scene.add(gridHelper);
+      e.target.textContent = m.label;
+    });
+
+    // Export / Import Modals
+    function buildInlineSnippet() {
+      return `<!-- COPY START: BUILDING MODEL -->
+<script>
+const buildingConfig = ${JSON.stringify(buildingConfig, null, 2)};
+
+${createBuilding.toString()}
+
+// Usage:
+// const building = createBuilding(buildingConfig, THREE);
+// scene.add(building);
+<\/script>
+<!-- COPY END: BUILDING MODEL -->`;
+    }
+
+    const exportModal = document.getElementById('exportModal');
+    const importModal = document.getElementById('importModal');
+
+    document.getElementById('btnOpenExport').addEventListener('click', () => {
+      document.getElementById('exportCodeArea').value = buildInlineSnippet();
+      exportModal.classList.add('open');
+    });
+    document.getElementById('btnCloseExport').addEventListener('click', () => exportModal.classList.remove('open'));
+    exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.remove('open'); });
+
+    document.getElementById('btnCopyCode').addEventListener('click', () => {
+      const area = document.getElementById('exportCodeArea');
+      area.select();
+      document.execCommand('copy');
+      showToast('Copied inline snippet to clipboard');
+    });
+
+    document.getElementById('btnDownloadHtml').addEventListener('click', () => {
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Exported Low-Poly Building</title>
+  <style>html,body{margin:0;height:100%;overflow:hidden;background:#181b21;}</style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+</head>
+<body>
+${buildInlineSnippet()}
+<script>
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x181b21);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 150);
+  camera.position.set(7.5, 6.2, 9.5);
+  camera.lookAt(0, 2.2, 0);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  scene.add(new THREE.GridHelper(24, 24, 0x478cbf, 0x262c36));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.85));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.9); dir.position.set(8, 14, 10); scene.add(dir);
+  const building = createBuilding(buildingConfig, THREE);
+  scene.add(building);
+  const clock = new THREE.Clock();
+  (function loop() {
+    requestAnimationFrame(loop);
+    building.rotation.y += clock.getDelta() * 0.25;
+    renderer.render(scene, camera);
+  })();
+<\/script>
+</body>
+</html>`;
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lowpoly_building.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded lowpoly_building.html');
+    });
+
+    document.getElementById('btnOpenImport').addEventListener('click', () => importModal.classList.add('open'));
+    document.getElementById('btnCloseImport').addEventListener('click', () => importModal.classList.remove('open'));
+    importModal.addEventListener('click', (e) => { if (e.target === importModal) importModal.classList.remove('open'); });
+
+    document.getElementById('btnApplyImport').addEventListener('click', () => {
+      try {
+        let raw = document.getElementById('importJsonArea').value.trim();
+        raw = raw.replace(/^const\s+buildingConfig\s*=\s*/i, '').replace(/;\s*$/, '');
+        buildingConfig = Object.assign({}, STYLE_PRESETS.american, FEATURE_DEFAULTS, JSON.parse(raw));
+        renderInspector();
+        rebuildBuilding();
+        importModal.classList.remove('open');
+        showToast('Imported buildingConfig successfully');
+      } catch (err) {
+        showToast('Error: Invalid JSON format');
+      }
+    });
+
+    /* =========================================================================
+       6. RENDER LOOP
+       ========================================================================= */
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      controls.update();
+      if (buildingMesh && autoRotate) {
+        buildingMesh.rotation.y += dt * 0.4;
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      resizeViewport();
+      renderInspector();
+      rebuildBuilding();
+      animate();
+    };
+  </script>
+</body>
+</html>

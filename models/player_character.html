@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Exported Low-Poly NPC</title>
+  <style>html,body{margin:0;height:100%;overflow:hidden;background:#181b21;}</style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<!-- COPY START: NPC MODEL -->
+<script>
+const npcConfig = {
+  "height": 1,
+  "build": 1,
+  "skinTone": "#e8be9e",
+  "hairStyle": "short",
+  "hairColor": "#3b2b1d",
+  "hatStyle": "none",
+  "hatColor": "#478cbf",
+  "shirtStyle": "tshirt",
+  "shirtColor": "#478cbf",
+  "shirtSecondary": "#d8dee9",
+  "pantsStyle": "jeans",
+  "pantsColor": "#2e3440",
+  "shoeColor": "#1f2329",
+  "glasses": "none",
+  "backpack": false,
+  "backpackColor": "#bf616a",
+  "scarf": false,
+  "scarfColor": "#ebcb8b"
+};
+
+function createNPC(config, THREE) {
+      const c = Object.assign({}, config);
+      const root = new THREE.Group();
+      root.name = 'NPC_Root';
+
+      const makeMat = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({
+        color: color,
+        flatShading: true,
+        roughness: 0.78,
+        metalness: 0.05
+      }, opts));
+
+      const addMesh = (parent, geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x || 0, y || 0, z || 0);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      };
+
+      const skinMat = makeMat(c.skinTone);
+      const hairMat = makeMat(c.hairColor, { roughness: 0.88 });
+      const hatMat = makeMat(c.hatColor);
+      const shirtMat = makeMat(c.shirtColor);
+      const shirtSecMat = makeMat(c.shirtSecondary || '#d8dee9');
+      const pantsMat = makeMat(c.pantsColor);
+      const shoeMat = makeMat(c.shoeColor);
+      const blackMat = makeMat('#0e1014', { roughness: 0.35 });
+
+      const build = c.build || 1.0;
+      const torsoW = 0.44 * build;
+      const torsoD = 0.24 * Math.min(1.25, 0.85 + build * 0.15);
+
+      // Torso (Pivot at hips y=0.88)
+      const torso = new THREE.Group();
+      torso.name = 'Torso';
+      torso.position.set(0, 0.88, 0);
+      root.add(torso);
+
+      addMesh(torso, new THREE.BoxGeometry(torsoW, 0.56, torsoD), shirtMat, 0, 0.28, 0);
+
+      // Shirt Details
+      if (c.shirtStyle === 'jacket') {
+        addMesh(torso, new THREE.BoxGeometry(torsoW * 0.38, 0.54, 0.03), shirtSecMat, 0, 0.28, torsoD / 2 + 0.005);
+        addMesh(torso, new THREE.BoxGeometry(torsoW + 0.03, 0.08, torsoD + 0.03), shirtMat, 0, 0.56, 0);
+      } else if (c.shirtStyle === 'hoodie') {
+        addMesh(torso, new THREE.BoxGeometry(torsoW + 0.04, 0.14, torsoD + 0.12), shirtMat, 0, 0.56, -0.05);
+        addMesh(torso, new THREE.BoxGeometry(torsoW * 0.62, 0.16, 0.03), shirtSecMat, 0, 0.14, torsoD / 2 + 0.01);
+        addMesh(torso, new THREE.BoxGeometry(0.02, 0.15, 0.02), shirtSecMat, -0.06, 0.42, torsoD / 2 + 0.02);
+        addMesh(torso, new THREE.BoxGeometry(0.02, 0.15, 0.02), shirtSecMat, 0.06, 0.42, torsoD / 2 + 0.02);
+      } else if (c.shirtStyle === 'vest') {
+        addMesh(torso, new THREE.BoxGeometry(torsoW * 0.96, 0.52, torsoD * 0.96), shirtSecMat, 0, 0.28, 0);
+        addMesh(torso, new THREE.BoxGeometry(torsoW + 0.03, 0.48, torsoD + 0.02), shirtMat, 0, 0.26, 0);
+      } else {
+        addMesh(torso, new THREE.BoxGeometry(0.2, 0.04, 0.16), shirtSecMat, 0, 0.555, 0);
+      }
+
+      // Neck & Head
+      addMesh(torso, new THREE.CylinderGeometry(0.065, 0.075, 0.1, 6), skinMat, 0, 0.6, 0);
+      const head = new THREE.Group();
+      head.name = 'Head';
+      head.position.set(0, 0.65, 0);
+      torso.add(head);
+
+      addMesh(head, new THREE.BoxGeometry(0.36, 0.36, 0.34), skinMat, 0, 0.18, 0);
+
+      // Hair
+      const hideHair = (c.hatStyle === 'beanie' || c.hatStyle === 'helmet');
+      if (c.hairStyle !== 'none' && !hideHair) {
+        if (c.hairStyle === 'short') {
+          addMesh(head, new THREE.BoxGeometry(0.385, 0.12, 0.365), hairMat, 0, 0.34, -0.01);
+          addMesh(head, new THREE.BoxGeometry(0.385, 0.2, 0.08), hairMat, 0, 0.22, -0.155);
+        } else if (c.hairStyle === 'spiky') {
+          addMesh(head, new THREE.BoxGeometry(0.385, 0.1, 0.36), hairMat, 0, 0.34, -0.01);
+          for (let i = -1; i <= 1; i++) {
+            addMesh(head, new THREE.ConeGeometry(0.075, 0.16, 4), hairMat, i * 0.11, 0.44, 0.01);
+          }
+        } else if (c.hairStyle === 'bob') {
+          addMesh(head, new THREE.BoxGeometry(0.4, 0.12, 0.38), hairMat, 0, 0.34, -0.01);
+          addMesh(head, new THREE.BoxGeometry(0.065, 0.33, 0.35), hairMat, -0.195, 0.17, -0.01);
+          addMesh(head, new THREE.BoxGeometry(0.065, 0.33, 0.35), hairMat, 0.195, 0.17, -0.01);
+          addMesh(head, new THREE.BoxGeometry(0.4, 0.35, 0.08), hairMat, 0, 0.16, -0.165);
+        } else if (c.hairStyle === 'ponytail') {
+          addMesh(head, new THREE.BoxGeometry(0.385, 0.11, 0.365), hairMat, 0, 0.34, -0.01);
+          const tail = addMesh(head, new THREE.BoxGeometry(0.12, 0.28, 0.12), hairMat, 0, 0.16, -0.22);
+          tail.rotation.x = 0.25;
+        } else if (c.hairStyle === 'afro') {
+          addMesh(head, new THREE.DodecahedronGeometry(0.28, 0), hairMat, 0, 0.31, -0.03);
+        }
+      }
+
+      // Hats & Headgear
+      if (c.hatStyle === 'cap') {
+        addMesh(head, new THREE.BoxGeometry(0.4, 0.13, 0.38), hatMat, 0, 0.38, -0.01);
+        addMesh(head, new THREE.BoxGeometry(0.36, 0.035, 0.21), hatMat, 0, 0.325, 0.21);
+      } else if (c.hatStyle === 'beanie') {
+        addMesh(head, new THREE.BoxGeometry(0.4, 0.15, 0.38), hatMat, 0, 0.37, -0.01);
+        addMesh(head, new THREE.BoxGeometry(0.42, 0.065, 0.4), shirtSecMat, 0, 0.315, -0.01);
+        addMesh(head, new THREE.DodecahedronGeometry(0.055, 0), shirtSecMat, 0, 0.48, -0.01);
+      } else if (c.hatStyle === 'tophat') {
+        addMesh(head, new THREE.CylinderGeometry(0.28, 0.28, 0.03, 10), hatMat, 0, 0.355, 0);
+        addMesh(head, new THREE.CylinderGeometry(0.18, 0.17, 0.32, 10), hatMat, 0, 0.52, 0);
+        addMesh(head, new THREE.CylinderGeometry(0.185, 0.18, 0.05, 10), shirtSecMat, 0, 0.4, 0);
+      } else if (c.hatStyle === 'fedora') {
+        addMesh(head, new THREE.CylinderGeometry(0.32, 0.34, 0.03, 8), hatMat, 0, 0.355, 0);
+        addMesh(head, new THREE.BoxGeometry(0.28, 0.16, 0.3), hatMat, 0, 0.43, 0);
+        addMesh(head, new THREE.BoxGeometry(0.29, 0.035, 0.31), blackMat, 0, 0.375, 0);
+      } else if (c.hatStyle === 'helmet') {
+        addMesh(head, new THREE.BoxGeometry(0.42, 0.25, 0.4), hatMat, 0, 0.34, -0.01);
+        addMesh(head, new THREE.BoxGeometry(0.44, 0.05, 0.42), makeMat('#8b94a5', { metalness: 0.4 }), 0, 0.27, -0.01);
+      } else if (c.hatStyle === 'crown') {
+        const crownMat = makeMat(c.hatColor, { metalness: 0.5, roughness: 0.3 });
+        addMesh(head, new THREE.CylinderGeometry(0.18, 0.17, 0.1, 8), crownMat, 0, 0.4, 0);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          addMesh(head, new THREE.ConeGeometry(0.04, 0.09, 4), crownMat, Math.cos(a) * 0.155, 0.48, Math.sin(a) * 0.155);
+        }
+      }
+
+      // Glasses
+      if (c.glasses && c.glasses !== 'none') {
+        const frameMat = blackMat;
+        const lensMat = c.glasses === 'sunglasses'
+          ? makeMat('#11141a', { roughness: 0.15, metalness: 0.5 })
+          : makeMat('#a8d8ff', { transparent: true, opacity: 0.35 });
+        const gx = 0.085;
+        if (c.glasses === 'round') {
+          addMesh(head, new THREE.CylinderGeometry(0.052, 0.052, 0.015, 10), frameMat, -gx, 0.20, 0.18).rotation.x = Math.PI / 2;
+          addMesh(head, new THREE.CylinderGeometry(0.052, 0.052, 0.015, 10), frameMat, gx, 0.20, 0.18).rotation.x = Math.PI / 2;
+        } else {
+          addMesh(head, new THREE.BoxGeometry(0.095, 0.072, 0.016), frameMat, -gx, 0.20, 0.18);
+          addMesh(head, new THREE.BoxGeometry(0.095, 0.072, 0.016), frameMat, gx, 0.20, 0.18);
+          addMesh(head, new THREE.BoxGeometry(0.075, 0.052, 0.02), lensMat, -gx, 0.20, 0.181);
+          addMesh(head, new THREE.BoxGeometry(0.075, 0.052, 0.02), lensMat, gx, 0.20, 0.181);
+        }
+        addMesh(head, new THREE.BoxGeometry(gx * 1.4, 0.014, 0.016), frameMat, 0, 0.205, 0.182);
+      }
+
+      // Backpack & Scarf
+      if (c.backpack) {
+        const bpMat = makeMat(c.backpackColor || '#bf616a');
+        addMesh(torso, new THREE.BoxGeometry(0.32, 0.38, 0.16), bpMat, 0, 0.29, -torsoD / 2 - 0.08);
+        addMesh(torso, new THREE.BoxGeometry(0.24, 0.16, 0.04), shirtSecMat, 0, 0.21, -torsoD / 2 - 0.165);
+      }
+      if (c.scarf) {
+        const scMat = makeMat(c.scarfColor || '#ebcb8b');
+        addMesh(torso, new THREE.BoxGeometry(torsoW * 0.72, 0.1, torsoD + 0.11), scMat, 0, 0.56, 0);
+        addMesh(torso, new THREE.BoxGeometry(0.085, 0.28, 0.035), scMat, 0.08, 0.4, torsoD / 2 + 0.04);
+      }
+
+      // Arms
+      const leftArm = new THREE.Group();
+      leftArm.name = 'LeftArm';
+      leftArm.position.set(-(torsoW / 2 + 0.08), 0.48, 0);
+      torso.add(leftArm);
+
+      const rightArm = new THREE.Group();
+      rightArm.name = 'RightArm';
+      rightArm.position.set(torsoW / 2 + 0.08, 0.48, 0);
+      torso.add(rightArm);
+
+      const longSleeve = (c.shirtStyle === 'jacket' || c.shirtStyle === 'hoodie');
+      [leftArm, rightArm].forEach(arm => {
+        if (longSleeve) {
+          addMesh(arm, new THREE.BoxGeometry(0.135, 0.42, 0.135), shirtMat, 0, -0.17, 0);
+        } else {
+          const slvMat = (c.shirtStyle === 'vest') ? shirtSecMat : shirtMat;
+          addMesh(arm, new THREE.BoxGeometry(0.135, 0.2, 0.135), slvMat, 0, -0.06, 0);
+          addMesh(arm, new THREE.BoxGeometry(0.115, 0.24, 0.115), skinMat, 0, -0.27, 0);
+        }
+        addMesh(arm, new THREE.BoxGeometry(0.105, 0.105, 0.105), skinMat, 0, -0.43, 0);
+      });
+
+      // Legs
+      const leftLeg = new THREE.Group();
+      leftLeg.name = 'LeftLeg';
+      leftLeg.position.set(-0.115 * Math.max(0.95, build), 0.88, 0);
+      root.add(leftLeg);
+
+      const rightLeg = new THREE.Group();
+      rightLeg.name = 'RightLeg';
+      rightLeg.position.set(0.115 * Math.max(0.95, build), 0.88, 0);
+      root.add(rightLeg);
+
+      if (c.pantsStyle === 'skirt') {
+        addMesh(torso, new THREE.CylinderGeometry(torsoW * 0.48, torsoW * 0.72, 0.34, 8), pantsMat, 0, -0.14, 0);
+      }
+
+      const legW = 0.16 * Math.min(1.2, 0.8 + build * 0.2);
+      [leftLeg, rightLeg].forEach(leg => {
+        if (c.pantsStyle === 'jeans') {
+          addMesh(leg, new THREE.BoxGeometry(legW, 0.76, legW), pantsMat, 0, -0.38, 0);
+        } else if (c.pantsStyle === 'shorts') {
+          addMesh(leg, new THREE.BoxGeometry(legW + 0.01, 0.34, legW + 0.01), pantsMat, 0, -0.17, 0);
+          addMesh(leg, new THREE.BoxGeometry(legW * 0.88, 0.42, legW * 0.88), skinMat, 0, -0.55, 0);
+        } else {
+          addMesh(leg, new THREE.BoxGeometry(legW * 0.88, 0.76, legW * 0.88), skinMat, 0, -0.38, 0);
+        }
+        addMesh(leg, new THREE.BoxGeometry(legW + 0.02, 0.12, 0.25), shoeMat, 0, -0.82, 0.045);
+      });
+
+      const s = c.height || 1.0;
+      root.scale.set(s, s, s);
+
+      let t = 0;
+      root.userData.update = function (delta, anim) {
+        t += delta;
+        const mode = anim || 'idle';
+        leftArm.rotation.set(0, 0, 0.05);
+        rightArm.rotation.set(0, 0, -0.05);
+        leftLeg.rotation.set(0, 0, 0);
+        rightLeg.rotation.set(0, 0, 0);
+        head.rotation.set(0, 0, 0);
+        torso.rotation.set(0, 0, 0);
+        torso.position.y = 0.88;
+
+        if (mode === 'idle') {
+          torso.position.y = 0.88 + Math.sin(t * 2.2) * 0.012;
+          head.rotation.y = Math.sin(t * 0.8) * 0.08;
+        } else if (mode === 'walk') {
+          const w = Math.sin(t * 7.2);
+          leftLeg.rotation.x = w * 0.5;
+          rightLeg.rotation.x = -w * 0.5;
+          leftArm.rotation.x = -w * 0.45;
+          rightArm.rotation.x = w * 0.45;
+          torso.position.y = 0.88 + Math.abs(Math.sin(t * 7.2)) * 0.04;
+        } else if (mode === 'run') {
+          const r = Math.sin(t * 13.5);
+          leftLeg.rotation.x = r * 0.85;
+          rightLeg.rotation.x = -r * 0.85;
+          leftArm.rotation.x = -r * 0.95 - 0.15;
+          rightArm.rotation.x = r * 0.95 - 0.15;
+          torso.rotation.x = 0.22;
+          head.rotation.x = -0.15;
+          torso.position.y = 0.88 + Math.abs(Math.sin(t * 13.5)) * 0.075;
+        } else if (mode === 'interact') {
+          const cycle = (t * 1.6) % (Math.PI * 2);
+          const reach = Math.max(0, Math.sin(cycle));
+          const ease = reach * reach * (3 - 2 * reach);
+          rightArm.rotation.x = -1.35 * ease;
+          rightArm.rotation.z = -0.05 + 0.12 * ease;
+          leftArm.rotation.x = -0.15 * ease;
+          torso.rotation.x = 0.16 * ease;
+          torso.rotation.y = -0.18 * ease;
+          head.rotation.x = 0.12 * ease;
+          head.rotation.y = 0.1 * ease;
+          torso.position.y = 0.88 - 0.02 * ease;
+        }
+      };
+
+      return root;
+    }
+
+// Usage:
+// const npc = createNPC(npcConfig, THREE);
+// scene.add(npc);
+// npc.userData.update(delta, 'idle'); // 'idle' | 'walk' | 'run' | 'interact'
+</script>
+<!-- COPY END: NPC MODEL -->
+<script>
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x181b21);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(1.5, 1.5, 3.5);
+  camera.lookAt(0, 0.9, 0);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  scene.add(new THREE.GridHelper(10, 20, 0x478cbf, 0x262c36));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.9));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.9); dir.position.set(3, 6, 4); scene.add(dir);
+  const npc = createNPC(npcConfig, THREE);
+  scene.add(npc);
+  const clock = new THREE.Clock();
+  (function loop() {
+    requestAnimationFrame(loop);
+    const dt = clock.getDelta();
+    npc.rotation.y += dt * 0.4;
+    npc.userData.update(dt, 'idle');
+    renderer.render(scene, camera);
+  })();
+</script>
+</body>
+</html>
