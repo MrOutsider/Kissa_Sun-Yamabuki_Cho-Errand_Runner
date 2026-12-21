@@ -297,12 +297,20 @@ T('stopping from high gear takes ~1 s, not 0.5', () =>
 key('KeyW'); step(130); // wind up in high gear again
 T('high gear remains engaged while coasting/stopped', () =>
   assert.strictEqual(Bike.gear, 'high'));
-key('KeyA'); step(6); rel('KeyA'); // ~0.1 s flick
-T('a brief flick does NOT drop high gear', () =>
+key('KeyA'); step(6); rel('KeyA'); step(30); // little correction, then straight
+key('KeyD'); step(6); rel('KeyD'); step(30); // a second little correction
+T('little corrections here and there keep high gear', () =>
   assert.strictEqual(Bike.gear, 'high'));
-key('KeyA'); step(45); rel('KeyA'); // ~0.75 s of hard turning
-T('turning too fast drops back to base gear', () =>
+T('the rider leans forward in high gear', () =>
+  assert.ok(Player.mesh.userData.upper.rotation.x > 0.2,
+    'lean=' + Player.mesh.userData.upper.rotation.x));
+key('KeyA'); step(90); rel('KeyA'); // ~1.5 s of hard turning
+T('trying to turn a lot drops back to base gear', () =>
   assert.strictEqual(Bike.gear, 'base'));
+step(40);
+T('...and the rider straightens back up', () =>
+  assert.ok(Player.mesh.userData.upper.rotation.x < 0.05,
+    'lean=' + Player.mesh.userData.upper.rotation.x));
 rel('KeyW'); step(90); // coast to a halt, then dismount
 key('Space'); step(2); rel('Space'); step(2);
 T('dismounted', () => assert.strictEqual(Player.onBike, false));
