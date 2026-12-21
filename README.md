@@ -32,9 +32,11 @@ Interiors: your apartment (with a walkable 2F balcony), Kissa Sun cafe, the
 sento, the mart, the post office, the bike repair shop (home of a very
 opinionated mechanic) and the station room.
 
-Six fetch-quest errands run through a small economy: coffee for grandma,
-coffee for the master, a parcel for the post office, milk for the mart,
-and so on — with a day cycle, coffee warmth meter, yen and an inventory.
+Every morning the cafe owner posts a fresh list of 3-5 fetch/deliver errands
+(coffee runs for the townsfolk, milk from the mart, parcels, charms, a lost
+handkerchief...) shown as a top-left todo list with fill-in checkboxes. Miss
+them all: the list dies at sundown. Yen, reputation and a day cycle tie it
+together.
 
 ## Contents
 
@@ -51,7 +53,7 @@ and so on — with a day cycle, coffee warmth meter, yen and an inventory.
 - **No build step.** `index.html` is the source of truth; commit per change.
 - **Tests:** `cd Game && bash tests/run_tests.sh` — boots the game module headlessly,
   simulates input, exercises collision (including oriented-box colliders for
-  rotated buildings), scene switching, the quest chain and the camera wall clamp.
+  rotated buildings), scene switching, the daily errand system and the camera wall clamp.
 - **Visual QA:** `node tools/screenshot.mjs` renders every view through a
   software rasterizer and writes PNGs to `screenshot/`. `THREE.Points` and
   `THREE.Line` do not rasterize, so particles/wires are verified with scene

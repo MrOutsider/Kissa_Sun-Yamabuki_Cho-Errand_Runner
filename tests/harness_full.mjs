@@ -54,50 +54,53 @@ press('KeyE');
 T('E enters, entered Kissa Sun 1F', () => assert.strictEqual(currentSceneName, 'cafe1f'));
 T('player mesh re-parented into interior scene', () => assert.strictEqual(Player.mesh.parent, World.scenes.cafe1f.scene));
 
-console.log('== talk to master, get coffee order ==');
-Player.mesh.position.set(0, 0, -1.4); step(3); // stand at counter, master in reach
-T('near master, TALK prompt', () => {
-  console.log('     focus:', focus && focus.label, focus && focus.ref && focus.ref.id || focus && focus.ref && focus.ref.label);
-  assert.ok(focus && focus.type === 'npc' && focus.ref.id === 'master');
+console.log('== daily errands: the owner posts a list ==');
+T('day 1 opens with 3-5 errands posted by the cafe owner', () =>
+  assert.ok(Quests.list.length >= 3 && Quests.list.length <= 5, 'n=' + Quests.list.length));
+T('the todo panel shows empty checkboxes top-left', () => {
+  const html = document.getElementById('quest-list').innerHTML;
+  assert.ok(html.includes('KISSA SUN ERRANDS') && html.includes('ql-box'), html.slice(0, 80));
+  assert.ok(!html.includes('ql-box">✔'), 'no filled boxes on day 1');
 });
-press('KeyE');
-T('dialogue with master opened', () => assert.strictEqual(UI.Dialogue.active, true));
-closeDialogue();
-T('coffee quest active', () => assert.ok(qActive('coffee')));
 
-console.log('== pick up coffee at counter ==');
-// walk south to door area then to counter (0,-1.2)
-Player.mesh.position.set(2.0, 0, -0.8); step(3);
-T('counter focus', () => { assert.ok(focus && focus.id === 'coffeeCounter' || (focus && focus.type==='obj')); });
-press('KeyE');
-T('carrying coffee', () => { assert.ok(hasItem('coffee')); assert.strictEqual(GameState.carryingCoffee, true); });
-T('coffee starts at 100 warmth', () => assert.strictEqual(GameState.coffeeWarmth, 100));
+console.log('== errands: fetch milk, hand it in at master ==');
+Quests.list = [{ id: 't1', kind: 'fetch', item: 'milk', from: 'milk', label: 'Fetch milk & sugar', state: 'open', clearedAt: 0 }];
+UI.QuestList.render();
+switchScene('mart', 3, 0.5, 0); step(3);
+Player.mesh.position.set(6.0, 0, -1.2); step(3); // the drink fridge spot
+T('milk fridge focus', () =>
+  assert.ok(focus && focus.type === 'obj' && focus.ref.id === 'milk', 'focus=' + (focus && focus.label)));
+press('KeyE'); closeDialogue();
+T('milk in the bag, errand still open', () =>
+  assert.ok(hasItem('milk') && Quests.openFor('milk', null, 'fetch')));
+switchScene('cafe1f', 0, -1.4, Math.PI); step(3);
+const mF = GameState.money;
+press('KeyE'); closeDialogue();
+T('master takes the milk, errand completed', () =>
+  assert.ok(!hasItem('milk') && Quests.list[0].state === 'done'));
+T('completion popup fired', () =>
+  assert.ok(/ERRAND COMPLETE/.test(Quests.lastPopup.text) && Quests.lastPopup.kind === 'reward'));
+T('the completed errand pays out', () => assert.ok(GameState.money > mF));
+step(180); // ~3 s of game time: the resolved row fades out
+T('the completed row clears from the list', () => assert.strictEqual(Quests.list.length, 0));
 
-console.log('== deliver to mart clerk ==');
-const moneyBefore = GameState.money;
+console.log('== errands: deliver coffee to the mart clerk ==');
+Quests.list = [{ id: 't2', kind: 'deliver', item: 'coffee', to: 'clerk', label: 'Deliver hot drip coffee to the Mart clerk', state: 'open', clearedAt: 0 }];
+UI.QuestList.render();
+switchScene('cafe1f', 2.0, -0.8, 0); step(3);
+T('counter focus', () => assert.ok(focus && focus.type === 'obj', 'focus=' + (focus && focus.label)));
+press('KeyE');
+T('fresh cup poured for the errand', () =>
+  assert.ok(hasItem('coffee') && !UI.Dialogue.active));
 switchScene('mart', 3, 0.5, 0); step(3);
 key('KeyW'); step(80); rel('KeyW');
-T('near clerk', () => {
-  console.log('     focus:', focus && focus.label);
-  assert.ok(focus && focus.type === 'npc' && focus.ref.id === 'clerk');
-});
+T('near clerk', () => assert.ok(focus && focus.type === 'npc' && focus.ref.id === 'clerk', 'focus=' + (focus && focus.label)));
+const mD = GameState.money;
 press('KeyE'); closeDialogue();
-console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
-T('coffee delivered, got tip', () => {
-  assert.ok(!hasItem('coffee'));
-  assert.strictEqual(GameState.carryingCoffee, false);
-  assert.ok(GameState.money > moneyBefore, 'money ' + moneyBefore + ' -> ' + GameState.money);
-  assert.ok(qDone('coffee'));
-});
-
-console.log('== milk run ==');
-press('KeyE'); closeDialogue(); // shouldn't crash even w/o focus
-switchScene('cafe1f', 0, 0, Math.PI); step(3);
-Player.mesh.position.set(0, 0, -1); step(3); // near master
-press('KeyE'); closeDialogue();
-console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
-T('milk quest active', () => assert.ok(qActive('milk') || hasItem('milk') === false));
-console.log('     QState:', JSON.stringify(QState));
+T('clerk receives the coffee, errand completed', () =>
+  assert.ok(!hasItem('coffee') && Quests.list[0].state === 'done' && GameState.money > mD));
+step(180);
+T('the delivered row clears from the list', () => assert.strictEqual(Quests.list.length, 0));
 
 console.log('== town map toggle ==');
 switchScene('town', 0, 0, 0); step(3);
@@ -352,23 +355,6 @@ key('Space'); step(2); rel('Space'); step(2);
 T('slow enough now, the rider hops off', () =>
   assert.strictEqual(Player.onBike, false));
 
-console.log('== handkerchief quest ==');
-switchScene('town', -19, 8, Math.PI); step(3);
-Player.mesh.position.set(-19, 0, 7.4); step(3);
-T('grandma focus', () => assert.ok(focus && focus.ref && focus.ref.id === 'grandma'));
-press('KeyE'); closeDialogue();
-console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
-T('hanky quest + spot spawned', () => { assert.ok(qActive('hanky')); assert.ok(hankySpot); });
-Player.mesh.position.set(hankySpot.x, 0, hankySpot.z + 0.5); step(3);
-press('KeyE'); closeDialogue();
-T('handkerchief obtained', () => assert.ok(hasItem('hanky')) && !hankySpot);
-Player.mesh.position.set(-19, 0, 7.4); step(3);
-const m3 = GameState.money;
-console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
-press('KeyE'); closeDialogue();
-console.log('     post-dbg money:', GameState.money, 'done:', qDone('hanky'), 'dlgActive:', UI.Dialogue.active, 'hasHanky:', hasItem('hanky'));
-T('grandma rewarded', () => assert.ok(GameState.money >= m3 + 300) && qDone('hanky'));
-
 console.log('== collision sanity ==');
 switchScene('town', -12, -4, 0); step(2);
 key('KeyW'); // walk north into Kissa Sun walls
@@ -381,55 +367,30 @@ T('player blocked by cafe building', () => {
 });
 
 
-console.log('== postcard quest ==');
-switchScene('postoffice', 0, 0, Math.PI); step(3);
-Player.mesh.position.set(0, 0, -1.2); step(3);
-T('postmaster focus', () => assert.ok(focus && focus.ref && focus.ref.id === 'postmaster'));
-press('KeyE'); closeDialogue();
-T('postcard obtained', () => qActive('postcard') && hasItem('postcard'));
-switchScene('town', -69, -35, 0); step(3);
-Player.mesh.position.set(-69, 0, -36.2); step(3);
-T('commuter focus', () => assert.ok(focus && focus.ref && focus.ref.id === 'commuter'));
-const mP = GameState.money;
-press('KeyE'); closeDialogue();
-T('postcard delivered', () => qDone('postcard') && !hasItem('postcard') && GameState.money >= mP + 250);
+console.log('== errands: sundown fails what is left ==');
+Quests.list = [{ id: 't3', kind: 'fetch', item: 'charm', from: 'offerings', label: 'Fetch a blessing charm', state: 'open', clearedAt: 0 }];
+Quests.failedDay = 0; // allow the sweep to fire again for this probe
+UI.QuestList.render();
+GameState.timeMin = QUEST_SUNDOWN - 2;
+for (let i = 0; i < 300 && Quests.list[0] && Quests.list[0].state === 'open'; i++) {
+  fakeT += 16.7; const q = globalThis.__frames.splice(0); for (const cb of q) cb();
+}
+T('sundown fails the open errand', () =>
+  assert.ok(Quests.list.length === 0 || Quests.list[0].state === 'failed'));
+T('failure popup fired', () =>
+  assert.ok(/ERRAND FAILED/.test(Quests.lastPopup.text) && Quests.lastPopup.kind === 'fail'));
+step(180);
+T('the failed row clears from the list', () => assert.strictEqual(Quests.list.length, 0));
 
-console.log('== parcel & charm via master ==');
-switchScene('cafe1f', 0, -1.4, Math.PI); step(3);
-press('KeyE'); closeDialogue(); // master offers parcel
-T('parcel quest active', () => qActive('parcel'));
-switchScene('postoffice', 3.5, -1.8, 0); step(3);
-T('parcel spot focus', () => assert.ok(focus && focus.type === 'obj' && focus.ref.id === 'parcel'));
-press('KeyE'); closeDialogue();
-T('parcel carried', () => hasItem('parcel'));
-switchScene('cafe1f', 0, -1.4, Math.PI); step(3);
-const mQ = GameState.money;
-press('KeyE'); closeDialogue();
-T('parcel returned + rewarded', () => qDone('parcel') && GameState.money >= mQ + 250);
-press('KeyE'); closeDialogue(); // master offers charm
-T('charm quest active', () => qActive('charm'));
-switchScene('town', 15, -61.5, 0); step(3);
-Player.mesh.position.set(15, 0, -62.2); step(3);
-T('offerings focus', () => assert.ok(focus && focus.type === 'obj' && focus.ref.id === 'offerings'));
-press('KeyE'); closeDialogue();
-T('charm obtained', () => hasItem('charm'));
-switchScene('cafe1f', 0, -1.4, Math.PI); step(3);
-const mR = GameState.money;
-press('KeyE'); closeDialogue();
-T('charm returned + rewarded', () => qDone('charm') && GameState.money >= mR + 300);
-
-console.log('== coffee goes cold ==');
-if (!qActive('coffee')) { Player.mesh.position.set(0, 0, -1.4); step(3); press('KeyE'); closeDialogue(); }
-Player.mesh.position.set(2.0, 0, -0.8); step(3);
-press('KeyE'); // pick up coffee
-assert.ok(!UI.Dialogue.active, 'pickup should not open dialogue');
-T('coffee picked again', () => hasItem('coffee'));
-GameState.coffeeWarmth = 2; // nearly cold, then let time pass
-for (let i = 0; i < 200 && hasItem('coffee'); i++) { fakeT += 100; const q = globalThis.__frames.splice(0); for (const cb of q) cb(); }
-console.log('     cold-dbg warmth:', GameState.coffeeWarmth, 'carrying:', GameState.carryingCoffee, 'dlg:', UI.Dialogue.active, 'dlgName:', UI.Dialogue.name, 'lines:', JSON.stringify(UI.Dialogue.lines), 'started:', gameStarted);
-T('cold coffee removed after time', () => assert.ok(!hasItem('coffee') && !GameState.carryingCoffee));
-closeDialogue();
-T('coffee quest reset after spill', () => assert.ok(!qActive('coffee')));
+console.log('== errands: a new day posts a fresh list ==');
+Quests.list = [{ id: 't4', kind: 'deliver', item: 'coffee', to: 'nurse', label: 'Deliver coffee to the Nurse', state: 'open', clearedAt: 0 }];
+sleepAndAdvanceDay();
+T('sleeping past sundown fails the leftover errand', () =>
+  assert.ok(Quests.lastPopup && /ERRAND FAILED/.test(Quests.lastPopup.text)));
+T('the new day brings a fresh 3-5 errand list', () =>
+  assert.ok(Quests.list.length >= 3 && Quests.list.length <= 5, 'n=' + Quests.list.length));
+T('every fresh row starts open', () =>
+  assert.ok(Quests.list.every((m) => m.state === 'open')));
 
 console.log('== system menu (Tab) + unstuck ==');
 switchScene('town', 0, 0, 0); step(2);

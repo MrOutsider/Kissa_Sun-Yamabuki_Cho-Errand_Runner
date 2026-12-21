@@ -9,11 +9,17 @@ const ctx2d = new Proxy({}, {
   },
   set() { return true; },
 });
+const _elemsById = new Map();
 globalThis.document = {
   createElement: (tag) => tag === 'canvas'
     ? { width: 0, height: 0, style: {}, getContext: () => ctx2d }
     : elemStub(),
-  getElementById: () => elemStub(),
+  // like the real DOM, every id hands back the SAME element every time,
+  // so tests can inspect what the UI wrote into it
+  getElementById: (id) => {
+    if (!_elemsById.has(id)) _elemsById.set(id, elemStub());
+    return _elemsById.get(id);
+  },
   querySelectorAll: () => [],
 };
 function elemStub() {

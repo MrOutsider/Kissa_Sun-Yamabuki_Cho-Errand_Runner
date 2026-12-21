@@ -35,18 +35,29 @@
     border:1px solid #d8b26a; }
   #status-bar .yen { color:#ffd54a; text-shadow:0 0 6px rgba(255,213,74,0.5); }
 
-  #quest-tracker { position:absolute; top:56px; left:50%; transform:translateX(-50%);
-    padding:5px 16px 5px 12px; font-size:12px; color:#cfe6ff; max-width:560px; text-align:center;
-    border-left:3px solid #6aa8e8; }
+  /* the day's errand list: a todo panel top-left with fill-in checkboxes */
+  #quest-list { position:absolute; top:12px; left:16px; padding:8px 14px 9px;
+    max-width:330px; font-size:12px; color:#cfe6ff; border-left:3px solid #6aa8e8; }
+  #quest-list .ql-title { font-size:11px; letter-spacing:1px; color:#ffd54a;
+    margin-bottom:5px; }
+  #quest-list .ql-row { display:flex; align-items:center; gap:7px; margin-top:3px; }
+  #quest-list .ql-box { flex:0 0 auto; width:11px; height:11px; border:1px solid #8ab4e8;
+    border-radius:2px; font-size:9px; line-height:9px; text-align:center; color:#20140a; }
+  #quest-list .ql-row.done .ql-box { background:#7ee08a; border-color:#7ee08a; }
+  #quest-list .ql-row.done .ql-text { color:#9fdc9f; }
+  #quest-list .ql-row.failed .ql-box { background:#e05050; border-color:#e05050; color:#fff; }
+  #quest-list .ql-row.failed .ql-text { color:#e08a8a; text-decoration:line-through; }
 
-  #coffee-wrap { position:absolute; top:86px; left:50%; transform:translateX(-50%);
-    padding:5px 14px; font-size:11px; color:#ffcf9a; display:flex; align-items:center; gap:8px; }
-  #coffee-bar-bg { width:140px; height:10px; background:#20140a; border:1px solid #8a6f4a;
-    border-radius:5px; overflow:hidden; box-shadow:inset 0 2px 3px rgba(0,0,0,0.6); }
-  #coffee-bar { height:100%; width:100%;
-    background:linear-gradient(180deg,#ffc860,#e05020 60%,#b03810);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,0.4);
-    transition:width 0.3s linear; }
+  /* completion / failure popup: a flash card under the status bar */
+  #quest-popup { position:absolute; top:52px; left:50%; transform:translateX(-50%);
+    padding:8px 22px; font-size:14px; letter-spacing:1px; color:#fff8e0;
+    border:1px solid #6aa8e8; border-radius:6px; background:rgba(10,12,20,0.92);
+    animation:questPop .28s ease-out; }
+  #quest-popup.reward { color:#ffd54a; border-color:#ffd54a;
+    text-shadow:0 0 8px rgba(255,213,74,0.45); }
+  #quest-popup.fail { color:#ff9a9a; border-color:#e05050; }
+  @keyframes questPop { from { transform:translateX(-50%) scale(.7); opacity:0; }
+                        to { transform:translateX(-50%) scale(1); opacity:1; } }
 
   #minimap-container { position:absolute; left:14px; bottom:14px; padding:6px; border-radius:50%;
     border:2px solid #d8b26a; }
@@ -239,8 +250,8 @@
 <!-- Retro HUD Overlay -->
 <div id="hud" class="hidden">
   <div id="status-bar" class="badge">--:-- --- | YAMABUKI-CHO | <span class="yen">¥500</span></div>
-  <div id="quest-tracker" class="badge hidden"></div>
-  <div id="coffee-wrap" class="badge hidden">☕ COFFEE <div id="coffee-bar-bg"><div id="coffee-bar"></div></div></div>
+  <div id="quest-list" class="badge hidden"></div>
+  <div id="quest-popup" class="hidden"></div>
   <div id="minimap-container" class="badge"><canvas id="minimap" width="150" height="150"></canvas><div id="minimap-n">N</div></div>
   <div id="inventory-bar" class="badge"></div>
   <div id="toast-stack"></div>
@@ -4382,6 +4393,8 @@ function startGame() {
   AudioSynth.init();
   AudioSynth.coinInsert();
   document.getElementById('hud').classList.remove('hidden');
+  // day 1: the owner posts this morning's errand list as soon as the doors open
+  Quests.rollForDay();
   // coin sound first; the title panel simply fades away to reveal the town
   document.getElementById('title-screen').classList.add('fade');
   setTimeout(() => document.getElementById('title-screen').classList.add('hidden'), 520);
@@ -4410,8 +4423,6 @@ const GameState = {
   timeMin: 9 * 60,      // minutes since midnight
   inventory: [],        // [{id, name, icon}]
   flags: {},            // free-form story flags
-  coffeeWarmth: 100,    // while carrying coffee
-  carryingCoffee: false,
 };
 
 const ITEMS = {
@@ -4424,47 +4435,94 @@ const ITEMS = {
   ticket:   { name: 'Train Ticket',    icon: '🎫' },
 };
 
-const QuestDB = {
-  coffee:   { title: 'COFFEE DELIVERY', desc: 'Master needs hot coffee delivered around town.' },
-  milk:     { title: 'MILK & SUGAR RUN', desc: 'Pick up milk & sugar from Yamabuki Mart.' },
-  parcel:   { title: 'BEAN PARCEL', desc: 'Collect the coffee bean parcel at the Post Office.' },
-  charm:    { title: 'SHRINE CHARM', desc: 'Fetch a blessing charm from Yakushi Shrine.' },
-  hanky:    { title: 'LOST HANDKERCHIEF', desc: 'Grandma lost her handkerchief near the bridge.' },
-  postcard: { title: 'POSTCARD FOR COMMUTER', desc: 'Deliver a postcard to the commuter at the platform.' },
-};
+/* ---------------------------------------------------------------------
+   DAILY ERRANDS — the cafe owner posts a fresh list of 3-5 fetch/deliver
+   missions every morning. The list lives top-left as a todo panel; every
+   errand dies at sundown if it isn't done. Rows clear a moment after a
+   completion/failure popup, and a whole unfinished list fails at sundown.
+   --------------------------------------------------------------------- */
+const QUEST_SUNDOWN = 18 * 60 + 30; // the list dies at 18:30
 
-const QState = {}; // id -> { status: 'active'|'done', data }
-function qActive(id) { return QState[id] && QState[id].status === 'active'; }
-function qDone(id) { return QState[id] && QState[id].status === 'done'; }
-function qStart(id) { QState[id] = { status: 'active' }; refreshTracker(); }
-function qFinish(id) { QState[id] = { status: 'done' }; refreshTracker(); }
+// deliver: Master packs the item, you hand it to a townsfolk
+// fetch:   you collect the item in town and carry it back to Master
+const ERRAND_CATALOG = [
+  { kind: 'deliver', item: 'coffee', to: 'clerk',         label: 'Deliver hot drip coffee to the Mart clerk' },
+  { kind: 'deliver', item: 'coffee', to: 'stationmaster', label: 'Deliver hot drip coffee to the Station Master' },
+  { kind: 'deliver', item: 'coffee', to: 'postmaster',    label: 'Deliver hot drip coffee to the Postmaster' },
+  { kind: 'deliver', item: 'coffee', to: 'nurse',         label: 'Deliver hot drip coffee to the Nurse' },
+  { kind: 'fetch', item: 'milk',   from: 'milk',        label: 'Fetch milk & sugar from Yamabuki Mart' },
+  { kind: 'fetch', item: 'parcel', from: 'parcel',      label: 'Haul the bean parcel back from the Post Office' },
+  { kind: 'fetch', item: 'charm',  from: 'offerings',   label: 'Fetch a blessing charm from Yakushi Shrine' },
+  { kind: 'fetch', item: 'hanky',  from: 'handkerchief', label: 'Retrieve grandma\u2019s handkerchief by the bridge' },
+];
 
-const COFFEE_TARGETS = ['stationmaster', 'postmaster', 'nurse', 'clerk'];
-const MASTER_TASKS = ['coffee', 'milk', 'parcel', 'charm'];
+const Quests = {
+  list: [],             // today's errands: {id, kind, item, to|from, label, state, clearedAt}
+  failedDay: 0,         // sundown fail fires once per day
+  lastPopup: null,      // {text, kind} — what the popup showed most recently
 
-function nextMasterTask() {
-  for (const t of MASTER_TASKS) {
-    if (!qActive(t) && !qDone(t)) return t;
-  }
-  // all done — coffee delivery is repeatable
-  if (!qActive('coffee')) return 'coffee';
-  return null;
-}
+  openFor(item, who, kind) {
+    return this.list.find((m) => m.state === 'open' && m.item === item &&
+      (kind ? m.kind === kind : true) &&
+      (who ? (m.to === who || m.from === who) : true));
+  },
 
-function refreshTracker() {
-  let txt = null;
-  for (const id in QState) {
-    if (QState[id].status === 'active') {
-      txt = 'ACTIVE: ' + QuestDB[id].title + ' — ' + QuestDB[id].desc;
-      break;
+  rollForDay() {
+    const n = 3 + Math.floor(Math.random() * 3); // 3-5 errands
+    const pool = ERRAND_CATALOG.slice();
+    for (let i = pool.length - 1; i > 0; i--) { // shuffle
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-  }
-  if (!txt) {
-    if (currentSceneName === 'cafe1f') txt = 'ACTIVE: Talk to Master behind the counter';
-    else txt = 'Tip: Visit Master at Kissa Sun for errands';
-  }
-  UI.setTracker(txt);
-}
+    this.list = pool.slice(0, n).map((def, i) => ({
+      ...def, id: 'err' + GameState.day + '-' + i, state: 'open', clearedAt: 0,
+    }));
+    this.failedDay = 0;
+    // the handkerchief errand only works if the cloth is out by the reeds
+    if (this.openFor('hanky', null, 'fetch') && !hankySpot) spawnHandkerchiefSpot();
+    UI.QuestList.render();
+    UI.toast('Master posted ' + n + ' errands for today', 'reward');
+  },
+
+  complete(m) {
+    if (m.state !== 'open') return;
+    m.state = 'done'; m.clearedAt = 0;
+    this.lastPopup = { text: 'ERRAND COMPLETE — ' + m.label, kind: 'reward' };
+    UI.popup(this.lastPopup.text, 'reward');
+    UI.QuestList.render();
+    AudioSynth.chime();
+    addRep(4);
+    earnYen(180 + Math.floor(Math.random() * 80));
+  },
+
+  fail(m) {
+    if (m.state !== 'open') return;
+    m.state = 'failed'; m.clearedAt = 0;
+    this.lastPopup = { text: 'ERRAND FAILED — ' + m.label, kind: 'fail' };
+    UI.popup(this.lastPopup.text, 'fail');
+    if (m.item === 'hanky' && hankySpot) removeHankySpot();
+  },
+
+  failAll() {
+    for (const m of this.list) this.fail(m);
+  },
+
+  // sundown sweep + fading out resolved rows (called from the game loop)
+  tick(dt) {
+    if (GameState.timeMin >= QUEST_SUNDOWN && this.failedDay !== GameState.day) {
+      this.failedDay = GameState.day;
+      this.failAll();
+    }
+    let changed = false;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const m = this.list[i];
+      if (m.state === 'open') continue;
+      m.clearedAt += dt;
+      if (m.clearedAt > 2.5) { this.list.splice(i, 1); changed = true; }
+    }
+    if (changed) UI.QuestList.render();
+  },
+};
 
 function hasItem(id) { return GameState.inventory.some((it) => it.id === id); }
 
@@ -4622,11 +4680,28 @@ const UI = {
     setTimeout(() => el.remove(), 2700);
   },
 
-  /* ---- quest tracker ---- */
-  setTracker(txt) {
-    const el = document.getElementById('quest-tracker');
-    if (!txt) el.classList.add('hidden');
-    else { el.classList.remove('hidden'); el.textContent = txt; }
+  /* ---- today's errand list: top-left todo panel with fill-in boxes ---- */
+  QuestList: {
+    render() {
+      const el = document.getElementById('quest-list');
+      if (!Quests.list.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      el.classList.remove('hidden');
+      el.innerHTML = '<div class="ql-title">KISSA SUN ERRANDS — DAY ' + GameState.day +
+        ' — DONE BY SUNDOWN</div>' +
+        Quests.list.map((m) =>
+          '<div class="ql-row ' + m.state + '"><span class="ql-box">' +
+          (m.state === 'done' ? '✔' : m.state === 'failed' ? '✘' : '') +
+          '</span><span class="ql-text">' + m.label + '</span></div>').join('');
+    },
+  },
+
+  /* ---- completion / failure popup ---- */
+  popup(text, kind) {
+    const el = document.getElementById('quest-popup');
+    el.textContent = text;
+    el.className = kind || '';
+    clearTimeout(this._popTimer);
+    this._popTimer = setTimeout(() => el.classList.add('hidden'), 2600);
   },
 
   /* ---- inventory ---- */
@@ -4651,15 +4726,6 @@ const UI = {
       `${h}:${m} ${wd} | DAY ${GameState.day} | YAMABUKI-CHO | <span class="yen">¥${GameState.money}</span> | ★${GameState.rep}`;
   },
 
-  /* ---- coffee warmth meter ---- */
-  updateCoffeeMeter() {
-    const wrap = document.getElementById('coffee-wrap');
-    if (GameState.carryingCoffee) {
-      wrap.classList.remove('hidden');
-      document.getElementById('coffee-bar').style.width = GameState.coffeeWarmth + '%';
-    } else wrap.classList.add('hidden');
-  },
-
   /* ---- contextual action prompt ---- */
   updatePrompt(f) {
     const el = document.getElementById('action-prompt');
@@ -4674,7 +4740,6 @@ const UI = {
     if (focus.type === 'door') {
       const d = focus.ref;
       switchScene(d.dest, d.sx, d.sz, d.sr, d.sy);
-      refreshTracker();
     } else if (focus.type === 'npc') {
       focus.ref.onTalk();
     } else if (focus.type === 'obj') {
@@ -4694,83 +4759,50 @@ const UI = {
    7. QUEST LOGIC & NPC CONVERSATIONS
    ===================================================================== */
 
-function giveCoffeeOrder() {
-  qStart('coffee');
-  UI.Dialogue.start('マスター Master', [
-    'Yo, kiddo! The morning roast is fresh.',
-    'Fill a cup at the counter and make a delivery round — Station Master, Postmaster, Nurse, or the Mart clerk.',
-    'But HURRY... cold coffee is nobody\'s coffee. The warmer it arrives, the bigger the tip!',
-  ], () => {
-    UI.toast('Fill a cup at the counter →', 'reward');
-  });
-}
-
-function completeCoffeeDelivery(targetNpc) {
-  const warmth = Math.round(GameState.coffeeWarmth);
-  const tip = 150 + Math.round(warmth * 1.5);
-  removeItem('coffee');
-  GameState.carryingCoffee = false;
-  UI.updateCoffeeMeter();
-  qFinish('coffee');
-  GameState.flags.coffeeDeliveries = (GameState.flags.coffeeDeliveries || 0) + 1;
-  addRep(5);
-  AudioSynth.chime();
-  earnYen(tip);
-  UI.toast(warmth > 70 ? 'Served piping hot! ★+5' : 'A bit cooled down... ★+5', 'reward');
+// hand a carried item to an open DELIVER errand aimed at this NPC; returns
+// the errand when one completed, null otherwise
+function deliverErrand(npcId) {
+  const m = Quests.list.find((e) => e.state === 'open' && e.kind === 'deliver' &&
+    e.to === npcId && hasItem(e.item));
+  if (!m) return null;
+  removeItem(m.item);
+  Quests.complete(m);
+  return m;
 }
 
 function talkMaster() {
-  if (hasItem('coffee')) {
-    UI.Dialogue.start('マスター Master', ['Careful now! That coffee won\'t deliver itself.', 'Running cools it faster than walking. You\'re done for if it goes cold!']);
+  // hand back anything collected for an open FETCH errand
+  let handed = 0;
+  for (const m of Quests.list.slice()) {
+    if (m.state === 'open' && m.kind === 'fetch' && hasItem(m.item)) {
+      removeItem(m.item);
+      Quests.complete(m);
+      handed++;
+    }
+  }
+  if (handed) {
+    UI.Dialogue.start('マスター Master', [handed === 1
+      ? 'Ah, perfect timing. Here — a yen for your trouble.'
+      : handed + ' items in one trip? You\'re a natural. Pocket money for all of it.']);
     return;
   }
-  if (qActive('coffee')) {
-    UI.Dialogue.start('マスター Master', ['Grab a cup from the counter, then head out!', 'Try the station, post office, clinic, or mart.']);
-    return;
-  }
-  if (hasItem('milk') && qActive('milk')) {
-    removeItem('milk'); qFinish('milk'); addRep(5); AudioSynth.chime(); earnYen(200);
-    UI.Dialogue.start('マスター Master', ['Ah, milk and sugar! Perfect timing.', 'Here\'s your pocket money. You\'re a natural, you know.']);
-    return;
-  }
-  if (hasItem('parcel') && qActive('parcel')) {
-    removeItem('parcel'); qFinish('parcel'); addRep(5); AudioSynth.chime(); earnYen(250);
-    UI.Dialogue.start('マスター Master', ['The bean shipment! Heavy work, that.', 'These are the best beans in all of Yamabuki-cho. Take a yen for your trouble.']);
-    return;
-  }
-  if (hasItem('charm') && qActive('charm')) {
-    removeItem('charm'); qFinish('charm'); addRep(8); AudioSynth.chime(); earnYen(300);
-    UI.Dialogue.start('マスター Master', ['A charm from Yakushi Shrine? ', 'Master gets blessed AND the shop gets lucky? Deal. Take this.']);
-    return;
-  }
-  const task = nextMasterTask();
-  if (task === 'milk') {
+  const open = Quests.list.filter((m) => m.state === 'open');
+  if (open.length) {
     UI.Dialogue.start('マスター Master', [
-      'We\'re out of milk and sugar. Yamabuki Mart, just across the way.',
-      'Grab a carton from the drink fridge and bring it home to me.',
-    ], () => qStart('milk'));
-  } else if (task === 'parcel') {
-    UI.Dialogue.start('マスター Master', [
-      'A coffee bean shipment arrived at the Post Office.',
-      'The parcel\'s by the stacked boxes inside — haul it back for me, will you?',
-    ], () => qStart('parcel'));
-  } else if (task === 'charm') {
-    UI.Dialogue.start('マスター Master', [
-      'Mrs. Tanaka swears by charms from Yakushi Shrine.',
-      'Fetch one from the offering box up the hill and I\'ll send her a pot of free drip.',
-    ], () => qStart('charm'));
-  } else if (task === 'coffee') {
-    giveCoffeeOrder();
+      'Today\'s errands are on your list — top left of your vision.',
+      'First up: ' + open[0].label.toLowerCase() + '.',
+      'Everything on that list dies at sundown, mind.',
+    ]);
   } else {
     UI.Dialogue.start('マスター Master', ['All errands done? Then the family nap... I mean, I\'ll rest too.', 'Come back tomorrow, and mind the 19:55 local at the station.']);
   }
 }
 
 function talkStationmaster() {
-  if (hasItem('coffee') && qActive('coffee')) {
+  if (deliverErrand('stationmaster')) {
     UI.Dialogue.start('駅長 Station Master', [
       'Ah! Fresh coffee for the evening shift! Ahh... that\'s the stuff.',
-    ], () => completeCoffeeDelivery('stationmaster'));
+    ]);
     return;
   }
   UI.Dialogue.start('駅長 Station Master', [
@@ -4780,39 +4812,24 @@ function talkStationmaster() {
 }
 
 function talkPostmaster() {
-  if (hasItem('coffee') && qActive('coffee')) {
-    UI.Dialogue.start('局長 Postmaster', ['Coffee at the post office? You are too kind!', 'Sorting mail tastes better with a good drip.'], () => completeCoffeeDelivery('postmaster'));
-    return;
-  }
-  if (!qActive('postcard') && !qDone('postcard') && !hasItem('postcard')) {
-    UI.Dialogue.start('局長 Postmaster', [
-      'A young visitor! I have a favor — a commuter on the platform',
-      'forgot to send this postcard to his granddaughter. Could you pass it along?',
-    ], () => { qStart('postcard'); if (addItem('postcard')) {} });
-    return;
-  }
-  if (hasItem('postcard') && qActive('postcard')) {
-    UI.Dialogue.start('局長 Postmaster', ['The commuter waits on the platform, near the benches. Mind the train!']);
-    return;
-  }
-  if (qDone('postcard')) {
-    UI.Dialogue.start('局長 Postmaster', ['She wrote back! "Grandma got it!" Ha. That\'s why we do this job.']);
+  if (deliverErrand('postmaster')) {
+    UI.Dialogue.start('局長 Postmaster', ['Coffee at the post office? You are too kind!', 'Sorting mail tastes better with a good drip.']);
     return;
   }
   UI.Dialogue.start('局長 Postmaster', ['Parcels, letters, and small town secrets. All sorted.']);
 }
 
 function talkNurse() {
-  if (hasItem('coffee') && qActive('coffee')) {
-    UI.Dialogue.start('看護師 Nurse', ['Just the caffeine I need before clinic hours!', 'Tell your grandpa the espresso machine he donated was wonderful.'], () => completeCoffeeDelivery('nurse'));
+  if (deliverErrand('nurse')) {
+    UI.Dialogue.start('看護師 Nurse', ['Just the caffeine I need before clinic hours!', 'Tell your grandpa the espresso machine he donated was wonderful.']);
     return;
   }
   UI.Dialogue.start('看護師 Nurse', ['Keep well, little one. Wash your hands before snack time!', 'Coffee for the grown-ups? Try Kissa Sun — the Master\'s drip is famous five towns over.']);
 }
 
 function talkClerk() {
-  if (hasItem('coffee') && qActive('coffee')) {
-    UI.Dialogue.start('店員 Clerk', ['Whoa, real kissaten coffee on night shift...', 'The cooler restock can wait five minutes. Thanks!'], () => completeCoffeeDelivery('clerk'));
+  if (deliverErrand('clerk')) {
+    UI.Dialogue.start('店員 Clerk', ['Whoa, real kissaten coffee on night shift...', 'The cooler restock can wait five minutes. Thanks!']);
     return;
   }
   UI.Dialogue.start('店員 Clerk', ['Welcome to Yamabuki Mart! Milk in the fridge, snacks in the aisle.', '...The microwave noodles are good too, if you\'re brave.']);
@@ -4829,29 +4846,11 @@ function talkAttendant() {
 }
 
 function talkGrandma() {
-  if (hasItem('hanky') && qActive('hanky')) {
-    UI.Dialogue.start('おばあさん Grandma', ['My handkerchief! Where did I drop it...', 'Oh! It\'s right here. Thank you, dear. Take this for your kindness.'], () => {
-      removeItem('hanky'); qFinish('hanky'); addRep(6); AudioSynth.chime(); earnYen(300);
-    });
-    return;
-  }
-  if (qActive('hanky')) {
-    UI.Dialogue.start('おばあさん Grandma', ['I was sitting by the Sayogawa Bridge this morning...', 'It must have slipped off near the railing. Could you look, dear?']);
-    return;
-  }
-  if (qDone('hanky')) {
-    UI.Dialogue.start('おばあさん Grandma', ['The river breeze is nice today, isn\'t it?', 'Come sit with me sometime. I\'ll tell you stories about old Yamabuki-cho.']);
-    return;
-  }
   UI.Dialogue.start('おばあさん Grandma', [
     'Oh my... you can\'t see me from here? I\'m right by the sento bench.',
     'Oh dear. My handkerchief... I think I dropped it near the Sayogawa Bridge.',
     'It\'s the one my late husband gave me. Would you find it, dear?',
-  ], () => {
-    qStart('hanky');
-    spawnHandkerchiefSpot();
-    UI.toast('Search near the bridge!', 'reward');
-  });
+  ]);
 }
 
 function talkMechanic() {
@@ -4868,12 +4867,6 @@ function talkMechanic() {
 }
 
 function talkCommuter() {
-  if (hasItem('postcard') && qActive('postcard')) {
-    UI.Dialogue.start('通勤客 Commuter', ['A postcard?! For my granddaughter?!', 'I completely forgot to mail it. You\'re a lifesaver!'], () => {
-      removeItem('postcard'); qFinish('postcard'); addRep(4); AudioSynth.chime(); earnYen(250);
-    });
-    return;
-  }
   UI.Dialogue.start('通勤客 Commuter', ['Two trains a day out to the city. Long rides, quiet cars.', 'The best seat is by the window, opposite the sunset.']);
 }
 
@@ -4881,13 +4874,12 @@ function talkCommuter() {
 function interactObject(id) {
   switch (id) {
     case 'coffeeCounter': {
-      if (qActive('coffee') && !hasItem('coffee')) {
+      // Master packed a cup for an open DELIVER errand? Fill it here.
+      const m = Quests.openFor('coffee', null, 'deliver');
+      if (m && !hasItem('coffee')) {
         if (addItem('coffee')) {
-          GameState.carryingCoffee = true;
-          GameState.coffeeWarmth = 100;
           AudioSynth.coffeePour();
-          UI.updateCoffeeMeter();
-          UI.toast('Deliver it while it\'s HOT!', 'reward');
+          UI.toast('Fresh cup for the round!', 'reward');
         }
       } else {
         UI.Dialogue.start('', ['Two siphon coffee makers hiss and bubble softly.', 'The whole cafe smells like a warm hug.']);
@@ -4895,15 +4887,17 @@ function interactObject(id) {
       break;
     }
     case 'milk': {
-      if (qActive('milk') && !hasItem('milk')) {
+      const m = Quests.openFor('milk', null, 'fetch');
+      if (m && !hasItem('milk')) {
         if (addItem('milk')) UI.toast('Milk & sugar for the cafe!', 'reward');
       } else {
-        UI.Dialogue.start('', ['The drink fridge glows with cold bottles.', qActive('milk') ? '' : 'Master didn\'t ask for milk today...']);
+        UI.Dialogue.start('', ['The drink fridge glows with cold bottles.', m ? '' : 'Nothing on today\'s list needs milk...']);
       }
       break;
     }
     case 'parcel': {
-      if (qActive('parcel') && !hasItem('parcel')) {
+      const m = Quests.openFor('parcel', null, 'fetch');
+      if (m && !hasItem('parcel')) {
         if (addItem('parcel')) UI.toast('Heavy... but it smells like roasted beans.', 'reward');
       } else {
         UI.Dialogue.start('', ['Stacks of parcels for the whole town.', 'Someone\'s rice, someone\'s New Year cards...']);
@@ -4911,7 +4905,8 @@ function interactObject(id) {
       break;
     }
     case 'offerings': {
-      if (qActive('charm') && !hasItem('charm')) {
+      const m = Quests.openFor('charm', null, 'fetch');
+      if (m && !hasItem('charm')) {
         if (addItem('charm')) UI.toast('A lucky charm from Yakushi Shrine!', 'reward');
       } else {
         UI.Dialogue.start('', ['Coins clink softly in the offering box.', 'You wish for lemon ice cream and a sunny tomorrow.']);
@@ -4919,10 +4914,11 @@ function interactObject(id) {
       break;
     }
     case 'handkerchief': {
-      if (qActive('hanky')) {
+      const m = Quests.openFor('hanky', null, 'fetch');
+      if (m) {
         removeHankySpot();
         addItem('hanky');
-        UI.Dialogue.start('', ['There it is — caught on a reed by the railing.', 'It smells faintly of river water and lavender.']);
+        UI.Dialogue.start('', ['There it is — caught on a reed by the railing.', 'It smells faintly of river water and lavender.', 'Back to Master with it!']);
       }
       break;
     }
@@ -4970,14 +4966,14 @@ function sleepUntilEvening() {
 }
 
 function sleepAndAdvanceDay() {
+  // slept straight past sundown: whatever was left on the list failed
+  if (Quests.list.some((m) => m.state === 'open')) Quests.failAll();
   GameState.day++;
   GameState.timeMin = 7 * 60;
-  // repeatable coffee delivery resets overnight
-  if (qDone('coffee')) delete QState.coffee;
   AudioSynth.chime();
   UI.toast('Day ' + GameState.day + ' begins over Kissa Sun...', 'reward');
   UI.updateStatus();
-  refreshTracker();
+  Quests.rollForDay(); // the owner posts a fresh list every morning
 }
 
 /* ---- handkerchief quest spot ---- */
@@ -5028,30 +5024,13 @@ const GameLoop = {
       const outdoor = World.scenes[currentSceneName].outdoor;
       const rate = outdoor ? (Player.speed > 0 ? 0.9 : 0.45) : 0.5; // game-min per sec
       if (!UI.Debug.open) GameState.timeMin += dt * rate * (Player.onBike ? 1.3 : 1); // paused while the debug menu is up
-      // coffee cools: walking 1.1/s, biking 3.2/s
-      if (GameState.carryingCoffee) {
-        const cool = Player.onBike ? 3.2 : (Player.speed > 0 ? 1.1 : 0.25);
-        GameState.coffeeWarmth = Math.max(0, GameState.coffeeWarmth - dt * cool);
-        if (GameState.coffeeWarmth <= 0 && !GameState.flags.coffeeGone) {
-          GameState.flags.coffeeGone = true;
-          removeItem('coffee');
-          GameState.carryingCoffee = false;
-          UI.updateCoffeeMeter();
-          UI.toast('The coffee went cold... Master will understand. (Mostly.)', '');
-          UI.Dialogue.start('', ['The last drop is lukewarm.', 'Well... you can\'t Un-Deliver coffee. Back to Master empty-handed!'], () => {
-            delete QState.coffee;
-            refreshTracker();
-            GameState.flags.coffeeGone = false;
-          });
-        }
-      }
+      Quests.tick(dt); // sundown sweep + resolved rows fading out
     }
     // HUD refresh ~4x/sec
     this.acc += dt;
     if (this.acc > 0.25) {
       this.acc = 0;
       UI.updateStatus();
-      UI.updateCoffeeMeter();
     }
   },
 };
@@ -5101,23 +5080,6 @@ UI.updateStatus();
 // above the centre with north up, plus a red dot marking the player
 const MAP_CAM_Y = 150; // fov 60 at this height covers ~±87 m — whole town incl. the north row
 const MAP_DOT_Y = 14;  // hover the marker above the rooftops so it always reads
-
-// objective markers for the current quest state
-function questMarkers() {
-  const marks = [];
-  for (const id in QState) {
-    if (QState[id].status !== 'active') continue;
-    if (id === 'coffee') {
-      marks.push({ x: -60, z: -38 }, { x: 14, z: -12 }, { x: 8.5, z: 9.5 }, { x: 22, z: 10 });
-    } else if (id === 'milk') marks.push({ x: 22, z: 10 });
-    else if (id === 'parcel') marks.push({ x: 14, z: -12 });
-    else if (id === 'charm') marks.push({ x: 15, z: -62 });
-    else if (id === 'hanky') marks.push(hankySpot ? { x: hankySpot.x, z: hankySpot.z } : { x: -19, z: 9 });
-    else if (id === 'postcard') marks.push({ x: -69, z: -37.5 });
-  }
-  if (marks.length === 0) marks.push({ x: -12, z: -8 }); // home sweet home
-  return marks;
-}
 
 UI.Map = {
   open: false,
@@ -5207,18 +5169,6 @@ UI.Map = {
         g.fillStyle = '#ffd54a';
         g.fillRect((d.x - p.x) * scale - 1.5, (d.z - p.z) * scale - 1.5, 3, 3);
       }
-      // quest markers with "!"
-      for (const m of questMarkers()) {
-        let mx = (m.x - p.x) * scale, mz = (m.z - p.z) * scale;
-        const dist = Math.hypot(mx, mz);
-        const maxR = C - 12;
-        if (dist > maxR) { mx = (mx / dist) * maxR; mz = (mz / dist) * maxR; }
-        g.fillStyle = '#ffd54a';
-        g.beginPath(); g.arc(mx, mz, 5.5, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#201408';
-        g.font = 'bold 9px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('!', mx, mz + 0.5);
-      }
       g.restore();
       // player heading arrow (center)
       g.save();
@@ -5263,10 +5213,6 @@ UI.Map = {
           g.strokeStyle = '#201408'; g.lineWidth = 1;
           g.strokeRect(dx - 4, dz - 4, 8, 8);
         }
-      }
-      // quest target dots
-      for (const m of questMarkers()) {
-        // interior has no world coords — skip unless it's a return-home hint
       }
       // player
       g.fillStyle = '#fff';
