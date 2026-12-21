@@ -140,9 +140,14 @@
   #title-screen h2 { position:relative; font-size:15px; letter-spacing:4px; color:#a8c4e8;
     margin-bottom:8px; padding:6px 22px;
     border-top:1px solid rgba(168,196,232,0.5); border-bottom:1px solid rgba(168,196,232,0.5); }
-  #title-screen .press-start { position:relative; font-size:18px; margin-top:30px;
-    color:#ffe9c4; animation:blink 1.2s steps(2) infinite;
-    text-shadow:0 0 10px rgba(255,213,74,0.5); }
+  /* main-menu buttons on the title panel */
+  #title-screen .title-menu { position:relative; margin-top:26px; width:330px;
+    display:flex; flex-direction:column; gap:10px; }
+  #title-screen .title-menu .menu-btn { text-align:center; font-size:15px;
+    padding:12px 14px; }
+  .menu-btn:disabled { opacity:0.45; cursor:default; }
+  .menu-btn:disabled:hover { background:linear-gradient(#26355a, #1c2844);
+    border-color:#50679a; color:#cfe0ff; transform:none; }
   #title-screen .controls { position:relative; margin-top:26px; font-size:12px; color:#9fb0d0;
     line-height:2.0; border-top:1px solid rgba(120,140,190,0.35); padding:12px 6px 0; }
 
@@ -326,7 +331,11 @@
   <div class="title-panel">
     <h1>喫茶サン</h1>
     <h2>KISSA SUN — YAMABUKI-CHO ERRAND RUNNER</h2>
-    <div class="press-start">— CLICK TO START —</div>
+    <div class="title-menu">
+      <button class="menu-btn" id="btn-title-new">▶ START NEW GAME</button>
+      <button class="menu-btn" id="btn-title-continue" disabled>▶ CONTINUE</button>
+      <button class="menu-btn" id="btn-title-options">⚙ OPTIONS</button>
+    </div>
     <div class="controls">
       WASD / Arrows: Move &nbsp;•&nbsp; SHIFT: Sprint &nbsp;•&nbsp; SPACE: Bike (toggle) &nbsp;•&nbsp; E: Interact<br/>
       MOUSE: Look around (click or drag) &nbsp;•&nbsp; WHEEL: Zoom<br/>
@@ -3269,7 +3278,11 @@ window.addEventListener('keydown', (e) => {
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'BracketLeft') setLookSens(LOOK_SENS / 1.25);
   if (e.code === 'BracketRight') setLookSens(LOOK_SENS * 1.25);
-  if (!gameStarted) return; // the title screen only starts on a click
+  if (!gameStarted) { // the title screen only starts on a button click; if the
+    // title Options button opened the menu, TAB closes it again
+    if (UI.Menu.open && e.code === Binds.menu) { UI.Menu.close(); e.preventDefault(); }
+    return;
+  }
   if (UI.Menu.rebinding) { // capturing a key for rebinding; ESC is dead in this game
     if (e.code !== 'Escape') UI.Menu.assignKey(e.code);
     e.preventDefault();
@@ -5132,6 +5145,13 @@ function startGame() {
 // scanline sweep fades through as the town is revealed — an old TV
 // warming up from a single point of light
 document.getElementById('title-screen').addEventListener('click', startGame);
+// main-menu buttons: NEW GAME starts (the whole-screen click handler is the
+// fallback), OPTIONS borrows the in-game menu's options view, CONTINUE is a stub
+document.getElementById('btn-title-new').addEventListener('click', startGame);
+document.getElementById('btn-title-options').addEventListener('click', (e) => {
+  e.stopPropagation(); // don't let the panel click start the game
+  UI.Menu.openOptions();
+});
 /* =====================================================================
    5. GAME STATE & QUEST DATABASE
    ===================================================================== */
@@ -5997,6 +6017,15 @@ UI.Menu = {
     this.open = !this.open;
     if (this.open) { this.rebinding = null; this.showView('main'); }
     this.modal.classList.toggle('hidden', !this.open);
+    AudioSynth.doorOpen();
+  },
+  // the title screen's OPTIONS button lands straight in the options view
+  // (✕ CLOSE drops back to the title); TAB closes it too, once gameStarted-free
+  openOptions() {
+    this.open = true;
+    this.rebinding = null;
+    this.showView('options');
+    this.modal.classList.remove('hidden');
     AudioSynth.doorOpen();
   },
   showView(v) {
