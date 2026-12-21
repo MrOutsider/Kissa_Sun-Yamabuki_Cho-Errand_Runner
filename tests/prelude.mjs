@@ -17,10 +17,12 @@ globalThis.document = {
   querySelectorAll: () => [],
 };
 function elemStub() {
+  const store = {};
   return new Proxy(function () {}, {
     get(t, p) {
       if (p === 'classList') return { add() {}, remove() {}, toggle() {} };
-      if (p === 'style') return {};
+      if (p === 'style') return (store.style = store.style || {});
+      if (p in store) return store[p]; // assignments stick, so tests can stub methods
       if (p === 'getContext') return () => ctx2d;
       if (p === Symbol.toPrimitive) return () => 0;
       if (p === 'addEventListener') return () => {};
@@ -28,7 +30,7 @@ function elemStub() {
       if (p === 'innerHTML' || p === 'textContent') return '';
       return elemStub();
     },
-    set() { return true; },
+    set(t, p, v) { store[p] = v; return true; },
     apply() { return elemStub(); },
     construct() { return elemStub(); },
   });

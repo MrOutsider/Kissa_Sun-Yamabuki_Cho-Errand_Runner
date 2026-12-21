@@ -3110,6 +3110,9 @@ window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
 
 /* ---------- Mouse look: pointer lock (click) or click-drag fallback ---------- */
 let mouseDrag = null;
+/* set when a modal (dialogue/map/debug) forced the pointer lock free; while it
+   is set, closing the modal re-captures the mouse for gameplay */
+let lockForModal = false;
 /* Mouse-look sensitivity — tunable in Map menu → Options, or with [ / ] keys;
    persisted across sessions. */
 let LOOK_SENS = 1;
@@ -4160,8 +4163,16 @@ function animate() {
   if (gameStarted && !UI.Dialogue.active && !UI.Map.open) {
     updatePlayer(dt);
   }
-  if ((UI.Dialogue.active || UI.Map.open || UI.Debug.open) && document.pointerLockElement === canvas && document.exitPointerLock) {
-    document.exitPointerLock(); // free the cursor for UI clicks
+  const modalUp = UI.Dialogue.active || UI.Map.open || UI.Debug.open;
+  if (modalUp && document.pointerLockElement === canvas && document.exitPointerLock) {
+    lockForModal = true; // we are the ones freeing the cursor for UI clicks
+    document.exitPointerLock();
+  } else if (!modalUp && lockForModal && gameStarted) {
+    lockForModal = false;
+    // the dialogue/map/debug just finished: recapture the mouse for gameplay
+    if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+      try { canvas.requestPointerLock(); } catch (err) { /* drag-look still works */ }
+    }
   }
   if (gameStarted) GameLoop.tick(dt, !UI.Dialogue.active && !UI.Map.open);
   updateFocus();

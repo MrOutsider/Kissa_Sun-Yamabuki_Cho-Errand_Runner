@@ -568,6 +568,19 @@ T('mountain skirts are solid — no clipping into the cone', () => {
   assert.ok(p.z > -62.5, 'sank into the mountain, z=' + p.z.toFixed(2));
 });
 
+console.log('== pointer lock: recapture after dialogue ==');
+// stub the pointer-lock API onto the game's canvas object
+canvas.requestPointerLock = () => { document.pointerLockElement = canvas; };
+document.exitPointerLock = () => { document.pointerLockElement = null; };
+document.pointerLockElement = canvas;
+UI.Dialogue.active = true; step(1);
+T('an open dialogue frees the mouse for UI clicks', () =>
+  assert.strictEqual(document.pointerLockElement, null));
+UI.Dialogue.active = false; step(1);
+T('finishing the dialogue recaptures the mouse', () =>
+  assert.strictEqual(document.pointerLockElement, canvas));
+delete document.exitPointerLock;
+
 console.log('== mouse sens range ==');
 T('look sens clamps to 0.25..2 with 1.0 default', () => {
   setLookSens(1);
