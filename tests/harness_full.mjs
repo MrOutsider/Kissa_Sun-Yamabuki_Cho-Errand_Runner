@@ -217,12 +217,13 @@ T('tank controls: W drives along the heading, not the camera', () => {
   assert.ok(p.z > -1.3, 'z=' + p.z.toFixed(2));
   assert.ok(Math.abs(p.x + 12) < 0.01, 'x drifted: ' + p.x);
 });
-T('momentum: W accelerates gradually toward the 10.5 cruise', () => {
+T('momentum: W accelerates gradually toward the 10.5 base cruise', () => {
   Bike.vel = 0;
+  Bike.gear = 'base'; Bike.straightFor = 0;
   Player.mesh.position.set(-12, 0, -2);
   key('KeyW'); step(60); // ~1 s of throttle
   assert.ok(Player.speed > 5 && Player.speed < 10.5, 'speed=' + Player.speed);
-  step(60); // another second: capped at the cruise speed
+  step(55); // still inside the 2 s straight-line window: base cap holds
   assert.ok(Math.abs(Player.speed - 10.5) < 1e-9, 'speed=' + Player.speed);
   rel('KeyW');
 });
@@ -235,7 +236,8 @@ T('skidding at speed blows tire smoke off the rear wheel', () => {
   const alive = [...BikeSmoke.life].filter((l) => l > 0).length;
   assert.ok(alive > 0, 'no live smoke particles while coasting at ' + Bike.vel.toFixed(1));
 });
-T('coasting from cruise scrubs to a stop within 0.5 s', () => {
+T('coasting from cruise scrubs to a stop within 0.5 s (base gear)', () => {
+  Bike.gear = 'base'; Bike.straightFor = 0;
   Bike.vel = 10.5;
   let frames = 0;
   while (Bike.vel > 0 && frames < 60) { step(1); frames++; }
@@ -253,6 +255,49 @@ T('bike + smoke re-home into the scene after a switch', () =>
   assert.ok(Bike.mesh.parent === World.scenes.town.scene && BikeSmoke.pts.parent === World.scenes.town.scene));
 key('Space'); step(2); rel('Space'); step(2);
 T('final toggle dismounts', () => assert.strictEqual(Player.onBike, false));
+
+console.log('== bike: high gear, pedals & indoors ==');
+switchScene('town', -12, -2, 0); step(2);
+key('Space'); step(2); rel('Space'); step(2);
+T('mounted for the gear test', () => assert.strictEqual(Player.onBike, true));
+T('fresh mount starts in base gear', () => assert.strictEqual(Bike.gear, 'base'));
+key('KeyW'); step(125); // ~2.08 s of clean straight-line throttle
+T('two seconds of straight-line riding shifts into high gear', () =>
+  assert.strictEqual(Bike.gear, 'high'));
+T('the pedals spin the other way round now', () => {
+  const c0 = Bike.crank.rotation.x;
+  step(5);
+  assert.ok(Bike.crank.rotation.x > c0, 'crank delta=' + (Bike.crank.rotation.x - c0));
+});
+step(95); // wind up to the tall top speed
+T('high gear tops higher than the base cruise', () =>
+  assert.ok(Bike.vel > 10.5 && Bike.vel <= 15.75, 'vel=' + Bike.vel));
+rel('KeyW');
+let gearFrames = 0;
+while (Bike.vel > 0 && gearFrames < 200) { step(1); gearFrames++; }
+T('stopping from high gear takes ~1 s, not 0.5', () =>
+  assert.ok(gearFrames > 40 && gearFrames <= 65, 'frames=' + gearFrames));
+key('KeyW'); step(130); // back into high gear
+T('re-shifts into high gear', () => assert.strictEqual(Bike.gear, 'high'));
+key('KeyA'); step(5); rel('KeyA');
+T('steering drops the bike back to base gear', () =>
+  assert.strictEqual(Bike.gear, 'base'));
+rel('KeyW'); step(90); // coast to a halt, then dismount
+key('Space'); step(2); rel('Space'); step(2);
+T('dismounted', () => assert.strictEqual(Player.onBike, false));
+// indoors: entering forces a dismount, mounting is refused
+key('Space'); step(2); rel('Space'); step(2);
+T('mounted outdoors again', () => assert.strictEqual(Player.onBike, true));
+switchScene('cafe1f', 0, -1.4, 0); step(2);
+T('going indoors forces the rider off', () =>
+  assert.strictEqual(Player.onBike, false));
+T('bike despawns indoors', () => assert.ok(!Bike.mesh.parent));
+key('Space'); step(3); rel('Space'); step(2);
+T('and cannot be mounted indoors', () => assert.strictEqual(Player.onBike, false));
+switchScene('town', -12, -2, 0); step(2);
+key('Space'); step(3); rel('Space'); step(2);
+T('...but again outdoors', () => assert.strictEqual(Player.onBike, true));
+key('Space'); step(2); rel('Space'); step(2);
 
 console.log('== handkerchief quest ==');
 switchScene('town', -19, 8, Math.PI); step(3);

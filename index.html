@@ -3295,7 +3295,11 @@ function makeChildMesh(shirtColor = '#f0f0e8', shortsColor = '#3a5a9a', hairColo
    the player's feet and despawns (leaves the scene graph) the moment
    shift is released. Same flat-colored box/cylinder construction as the
    parked bikes around town, scaled to a child's ride. */
-const Bike = { mesh: null, wheels: [], crank: null, spin: 0, vel: 0 };
+// gear: 'base' tops at 10.5 m/s (0.5 s to stop); two clean seconds of
+// straight-line riding wind into 'high' — 15.75 m/s top and a full second
+// to stop. Any steering drops it back to base.
+const BIKE_GEAR_HIGH = 15.75;
+const Bike = { mesh: null, wheels: [], crank: null, spin: 0, vel: 0, gear: 'base', straightFor: 0 };
 
 /* ---------- Tire smoke: a small particle pool for skids ----------
    Same THREE.Points style as the bath steam / river foam. Puffs are
@@ -3428,6 +3432,8 @@ function mountBike() {
   }
   Bike.spin = 0;
   Bike.vel = 0; // fresh start from a standstill each time it is summoned
+  Bike.gear = 'base';
+  Bike.straightFor = 0;
   // spawn: the bike (and its smoke pool) only live in the scene graph while ridden
   if (Bike.mesh.parent !== currentScene) currentScene.add(Bike.mesh);
   BikeSmoke.show(currentScene);
@@ -3903,6 +3909,8 @@ function switchScene(name, sx, sz, sr, sy) {
   if (!target) return;
   currentSceneName = name;
   currentScene = target.scene;
+  // the bike is an outdoor toy: stepping inside forces the rider off
+  if (Player.onBike && !target.outdoor) dismountBike();
   // re-parent the player mesh into the target scene (Three.js objects
   // can only live in one scene graph at a time)
   target.scene.add(Player.mesh);
@@ -3936,16 +3944,18 @@ function updatePlayer(dt) {
 
   // bike: SPACE TOGGLES it on/off (rising edge only — holding the key
   // down never spam-mounts). No stamina bar — the bike has no limits.
+  // Indoors there is no bike: mounting is refused and entering dismounts.
   const wantBike = !!Keys['Space'];
   if (wantBike && !Player.bikeHeld) {
-    if (Player.onBike) dismountBike(); else mountBike();
+    if (Player.onBike) dismountBike();
+    else if (outdoor) mountBike();
   }
   Player.bikeHeld = wantBike;
 
   // SHIFT sprints at 25% over the walk — and no stamina system gates it.
-  // The 10.5 bike cruise tops both.
+  // The bike (10.5 base, 15.75 in high gear) tops both.
   const sprinting = !Player.onBike && !!(Keys['ShiftLeft'] || Keys['ShiftRight']);
-  const maxSpeed = Player.onBike ? 10.5 : (sprinting ? 3.1 * 1.25 : 3.1);
+  const maxSpeed = sprinting ? 3.1 * 1.25 : 3.1;
 
   if (Player.onBike) {
     // TANK CONTROLS + momentum: A/D swing the heading; W winds the speed
@@ -3953,14 +3963,28 @@ function updatePlayer(dt) {
     // to a stop, puffing tire smoke while it skids. On foot the normal
     // camera-relative scheme below applies instead.
     if (hasInput) Player.facing += -ix * 2.5 * dt; // A steers left, D steers right
-    if (iz < 0) Bike.vel = Math.min(maxSpeed, Bike.vel + 7.0 * dt); // throttle
+    // high gear: two clean seconds of straight-line riding wind the bike into
+    // a taller ratio; any steering (or losing speed) drops it straight back
+    if (ix === 0 && Bike.vel > 0.5) {
+      Bike.straightFor += dt;
+      if (Bike.straightFor >= 2 && Bike.gear !== 'high') {
+        Bike.gear = 'high';
+        UI.toast('HIGH GEAR — hold the line!', '');
+      }
+    } else {
+      Bike.straightFor = 0;
+      if (Bike.gear === 'high') Bike.gear = 'base';
+    }
+    const bikeTop = Bike.gear === 'high' ? BIKE_GEAR_HIGH : 10.5;
+    // coasting friction scales with the gear: base scrubs to a halt in half a
+    // second (10.5 / 21), high gear takes a full second (15.75 / 15.75)
+    const coastFriction = Bike.gear === 'high' ? BIKE_GEAR_HIGH : 21.0;
+    if (iz < 0) Bike.vel = Math.min(bikeTop, Bike.vel + 7.0 * dt); // throttle
     else if (iz > 0) {
       if (Bike.vel > 0.5) Bike.vel = Math.max(0, Bike.vel - 11.0 * dt); // brake
       else Bike.vel = Math.max(-5.5, Bike.vel - 4.2 * dt);              // reverse
     } else {
-      // coasting friction: from the 10.5 cruise the bike scrubs to a halt
-      // in half a second (10.5 / 21 = 0.5 s)
-      const drop = 21.0 * dt;
+      const drop = coastFriction * dt;
       Bike.vel = Math.abs(Bike.vel) <= drop ? 0 : Bike.vel - Math.sign(Bike.vel) * drop;
     }
     Player.mesh.position.x += Math.sin(Player.facing) * Bike.vel * dt;
@@ -4014,7 +4038,7 @@ function updatePlayer(dt) {
     Bike.mesh.rotation.y = Player.facing;
     Bike.spin += (Player.speed / 0.28) * dt;
     for (const w of Bike.wheels) w.rotation.x = Bike.spin; // wheels spin this way round
-    Bike.crank.rotation.x = -Bike.spin;
+    Bike.crank.rotation.x = Bike.spin; // pedals spin the other way round now
   } else if (Player.speed > 0) {
     Player.walkPhase += dt * Player.speed * 2.4;
     const s = Math.sin(Player.walkPhase) * 0.55;
