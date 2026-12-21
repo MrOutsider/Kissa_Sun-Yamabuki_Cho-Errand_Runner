@@ -185,6 +185,9 @@
     animation:blink 0.8s steps(2) infinite; }
   .menu-row-btns { display:flex; gap:8px; margin-top:14px; }
   .menu-row-btns .menu-btn { width:auto; flex:1; text-align:center; }
+  /* always-visible CLOSE at the bottom of the box, outside the scroll area */
+  #menu-footer { margin-top:14px; border-top:1px solid #7a5a30; padding-top:12px; }
+  #menu-footer .menu-btn { text-align:center; }
   #map-hint { position:absolute; left:16px; top:16px; font-size:12px; color:#cfe0ff;
     background:rgba(10,12,20,0.85); padding:9px 16px; border-radius:8px;
     border:1px solid #50679a; box-shadow:0 4px 12px rgba(0,0,0,0.5); }
@@ -277,6 +280,9 @@
           <button class="menu-btn" id="btn-menu-reset">↺ RESET ALL KEYS</button>
         </div>
       </div>
+    </div>
+    <div id="menu-footer">
+      <button class="menu-btn" id="btn-menu-close">✕ CLOSE</button>
     </div>
   </div>
 </div>
@@ -5247,6 +5253,13 @@ UI.Menu = {
     this.cancelRebind();
   },
   cancelRebind() { this.rebinding = null; this.hint('Click a key to rebind · ESC cancels'); this.renderRebinds(); },
+  close() { // the bottom ✕ CLOSE button (TAB/ESC do the same)
+    if (!this.open) return;
+    this.rebinding = null;
+    this.open = false;
+    this.modal.classList.toggle('hidden', true);
+    AudioSynth.doorOpen();
+  },
   resetAll() { Binds = Object.assign({}, DEFAULT_BINDS); saveBinds(); this.cancelRebind(); },
   renderRebinds() {
     const list = document.getElementById('rebind-list');
@@ -5268,6 +5281,7 @@ UI.Menu = {
   document.getElementById('btn-menu-options').addEventListener('click', () => { UI.Menu.showView('options'); AudioSynth.doorOpen(); });
   document.getElementById('btn-menu-back').addEventListener('click', () => { UI.Menu.cancelRebind(); UI.Menu.showView('main'); AudioSynth.doorOpen(); });
   document.getElementById('btn-menu-reset').addEventListener('click', () => UI.Menu.resetAll());
+  document.getElementById('btn-menu-close').addEventListener('click', () => UI.Menu.close());
   const sensSlider = document.getElementById('sens-slider');
   sensSlider.addEventListener('input', () => setLookSens(parseFloat(sensSlider.value) / 100));
   setLookSens(LOOK_SENS); // sync slider + readout to the persisted value

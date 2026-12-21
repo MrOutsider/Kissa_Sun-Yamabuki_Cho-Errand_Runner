@@ -437,8 +437,10 @@ T('ESC cancels rebinding without assigning', () =>
   assert.strictEqual(UI.Menu.rebinding, null) && assert.strictEqual(Binds.forward, 'KeyJ'));
 UI.Menu.resetAll();
 T('reset all restores the default binds', () => assert.strictEqual(Binds.forward, 'KeyW'));
+UI.Menu.close();
+T('the bottom CLOSE button action shuts the menu', () =>
+  assert.strictEqual(UI.Menu.open, false));
 // UNSTUCK used to be a button in the map panel; it is a key now
-press('Tab'); // close the menu so KeyU reaches the game
 switchScene('town', 0, 20, 0); step(2);
 press('KeyU'); step(2);
 T('UNSTUCK key returns you to Kissa Sun', () =>
